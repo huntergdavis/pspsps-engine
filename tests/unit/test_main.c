@@ -1637,12 +1637,25 @@ static void test_shell_goal_completion_routes_to_run_complete(void)
 
     p3_shell_step(&shell, input_frame(&input, 0u));
 
-    EXPECT_TRUE(shell.state == P3_SHELL_RUN_COMPLETE);
-    EXPECT_TRUE(strcmp(p3_shell_state_name(shell.state), "run_complete") == 0);
+    EXPECT_TRUE(shell.state == P3_SHELL_NAME_ENTRY);
+    EXPECT_TRUE(strcmp(p3_shell_state_name(shell.state), "name_entry") == 0);
     EXPECT_TRUE(shell.completed_score == 1234);
     EXPECT_TRUE(shell.completed_frame == shell.game.completion_frame);
     EXPECT_TRUE(shell.completed_ranked == 1u);
     EXPECT_TRUE(shell.completed_rank == 1u);
+    EXPECT_TRUE(strcmp(shell.name_entry, "RUN") == 0);
+    EXPECT_TRUE(shell.name_entry_cursor == 0u);
+    EXPECT_TRUE(shell.save.scores.count == 0u);
+    p3_shell_build_render_list(&shell, &render);
+    EXPECT_TRUE(render_contains_text(&render, "ENTER INITIALS"));
+    EXPECT_TRUE(render_contains_text(&render, "SCORE 001234"));
+    EXPECT_TRUE(render_contains_text(&render, "RANK 01"));
+    EXPECT_TRUE(counting.loads == 0u);
+    EXPECT_TRUE(counting.saves == 0u);
+
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CROSS));
+    EXPECT_TRUE(shell.state == P3_SHELL_RUN_COMPLETE);
+    EXPECT_TRUE(strcmp(p3_shell_state_name(shell.state), "run_complete") == 0);
     EXPECT_TRUE(shell.save.scores.count == 1u);
     entry = p3_scores_entry(&shell.save.scores, 0u);
     EXPECT_TRUE(entry != 0);
@@ -1653,6 +1666,7 @@ static void test_shell_goal_completion_routes_to_run_complete(void)
     EXPECT_TRUE(counting.loads == 0u);
     EXPECT_TRUE(counting.saves == 0u);
 
+    p3_shell_step(&shell, input_frame(&input, 0u));
     p3_shell_step(&shell, input_frame(&input, 0u));
     EXPECT_TRUE(shell.state == P3_SHELL_RUN_COMPLETE);
     EXPECT_TRUE(shell.save.scores.count == 1u);
@@ -1698,6 +1712,114 @@ static void test_shell_name_entry_prompt_rendering(void)
     EXPECT_TRUE(!render_contains_text(&render, "RUN COMPLETE"));
 }
 
+static void test_shell_name_entry_controls_confirm_score(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    CountingStorage counting = {0u, 0u};
+    P3Storage storage = {&counting, counting_load, counting_save};
+    P3Shell shell;
+    P3Input input = {0u, 0u, 0u};
+    P3AudioList audio;
+    const P3ScoreEntry *entry;
+
+    make_goal_at_spawn_level(&payloads, &level);
+
+    p3_shell_init_with_storage(&shell, &storage);
+    p3_shell_set_level(&shell, &level);
+    shell.state = P3_SHELL_GAMEPLAY;
+    shell.game.score = 1357u;
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    EXPECT_TRUE(shell.state == P3_SHELL_NAME_ENTRY);
+    EXPECT_TRUE(shell.save.scores.count == 0u);
+
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_UP));
+    p3_shell_build_audio_list(&shell, &audio);
+    EXPECT_TRUE(strcmp(shell.name_entry, "SUN") == 0);
+    EXPECT_TRUE(audio_contains_event(&audio, P3_AUDIO_SFX_UI_MOVE));
+
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_RIGHT));
+    EXPECT_TRUE(shell.name_entry_cursor == 1u);
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_DOWN));
+    EXPECT_TRUE(strcmp(shell.name_entry, "STN") == 0);
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_RIGHT));
+    EXPECT_TRUE(shell.name_entry_cursor == 2u);
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_UP));
+    EXPECT_TRUE(strcmp(shell.name_entry, "STO") == 0);
+
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_START));
+    p3_shell_build_audio_list(&shell, &audio);
+
+    EXPECT_TRUE(shell.state == P3_SHELL_RUN_COMPLETE);
+    EXPECT_TRUE(shell.completed_ranked == 1u);
+    EXPECT_TRUE(shell.completed_rank == 1u);
+    EXPECT_TRUE(shell.save.scores.count == 1u);
+    entry = p3_scores_entry(&shell.save.scores, 0u);
+    EXPECT_TRUE(entry != 0);
+    if (entry != 0) {
+        EXPECT_TRUE(entry->value == 1357);
+        EXPECT_TRUE(strcmp(entry->name, "STO") == 0);
+    }
+    EXPECT_TRUE(counting.loads == 0u);
+    EXPECT_TRUE(counting.saves == 0u);
+    EXPECT_TRUE(audio_contains_event(&audio, P3_AUDIO_SFX_UI_CONFIRM));
+}
+
+static void test_shell_name_entry_circle_skip_uses_default_initials(void)
+{
+    P3Shell shell;
+    P3Input input = {0u, 0u, 0u};
+    P3AudioList audio;
+    const P3ScoreEntry *entry;
+
+    p3_shell_init(&shell);
+    shell.state = P3_SHELL_NAME_ENTRY;
+    shell.completed_score = 999;
+    shell.completed_ranked = 1u;
+    shell.completed_rank = 1u;
+    shell.name_entry[0] = 'S';
+    shell.name_entry[1] = 'T';
+    shell.name_entry[2] = 'O';
+    shell.name_entry[3] = '\0';
+
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CIRCLE));
+    p3_shell_build_audio_list(&shell, &audio);
+
+    EXPECT_TRUE(shell.state == P3_SHELL_RUN_COMPLETE);
+    EXPECT_TRUE(shell.save.scores.count == 1u);
+    entry = p3_scores_entry(&shell.save.scores, 0u);
+    EXPECT_TRUE(entry != 0);
+    if (entry != 0) {
+        EXPECT_TRUE(entry->value == 999);
+        EXPECT_TRUE(strcmp(entry->name, "RUN") == 0);
+    }
+    EXPECT_TRUE(audio_contains_event(&audio, P3_AUDIO_SFX_UI_BACK));
+}
+
+static void test_shell_name_entry_cursor_and_letter_wrap(void)
+{
+    P3Shell shell;
+    P3Input input = {0u, 0u, 0u};
+
+    p3_shell_init(&shell);
+    shell.state = P3_SHELL_NAME_ENTRY;
+    shell.completed_score = 100;
+    shell.completed_ranked = 1u;
+    shell.completed_rank = 1u;
+
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_LEFT));
+    EXPECT_TRUE(shell.name_entry_cursor == 2u);
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_DOWN));
+    EXPECT_TRUE(strcmp(shell.name_entry, "RUM") == 0);
+    shell.name_entry[2] = 'A';
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_DOWN));
+    EXPECT_TRUE(strcmp(shell.name_entry, "RUZ") == 0);
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_UP));
+    EXPECT_TRUE(strcmp(shell.name_entry, "RUA") == 0);
+}
+
 static void test_shell_goal_completion_clamps_score(void)
 {
     TestLevelPayloads payloads;
@@ -1715,8 +1837,11 @@ static void test_shell_goal_completion_clamps_score(void)
 
     p3_shell_step(&shell, input_frame(&input, 0u));
 
-    EXPECT_TRUE(shell.state == P3_SHELL_RUN_COMPLETE);
+    EXPECT_TRUE(shell.state == P3_SHELL_NAME_ENTRY);
     EXPECT_TRUE(shell.completed_score == 2147483647);
+    EXPECT_TRUE(shell.save.scores.count == 0u);
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CROSS));
+    EXPECT_TRUE(shell.state == P3_SHELL_RUN_COMPLETE);
     entry = p3_scores_entry(&shell.save.scores, 0u);
     EXPECT_TRUE(entry != 0);
     if (entry != 0) {
@@ -1838,10 +1963,14 @@ static void test_shell_completion_save_action_persists_score(void)
     shell.game.score = 2468u;
 
     p3_shell_step(&shell, input_frame(&input, 0u));
-    EXPECT_TRUE(shell.state == P3_SHELL_RUN_COMPLETE);
+    EXPECT_TRUE(shell.state == P3_SHELL_NAME_ENTRY);
     EXPECT_TRUE(fake.has_save == 0);
     EXPECT_TRUE(shell.completion_save_attempted == 0u);
+    EXPECT_TRUE(shell.save.scores.count == 0u);
 
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CROSS));
+    EXPECT_TRUE(shell.state == P3_SHELL_RUN_COMPLETE);
+    EXPECT_TRUE(shell.save.scores.count == 1u);
     p3_shell_step(&shell, input_frame(&input, 0u));
     p3_shell_step(&shell, input_frame(&input, P3_BUTTON_SQUARE));
     p3_shell_build_audio_list(&shell, &audio);
@@ -1974,6 +2103,13 @@ static void test_shell_completion_save_prompt_clears_between_runs(void)
     EXPECT_TRUE(shell.completion_save_attempted == 0u);
 
     p3_shell_step(&shell, input_frame(&input, 0u));
+    EXPECT_TRUE(shell.state == P3_SHELL_NAME_ENTRY);
+    EXPECT_TRUE(shell.completion_save_attempted == 0u);
+    p3_shell_build_render_list(&shell, &render);
+    EXPECT_TRUE(!render_contains_text(&render, "SAVE failed"));
+    EXPECT_TRUE(!render_contains_text(&render, "SAVE ok"));
+
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CROSS));
     EXPECT_TRUE(shell.state == P3_SHELL_RUN_COMPLETE);
     EXPECT_TRUE(shell.completion_save_attempted == 0u);
     p3_shell_build_render_list(&shell, &render);
@@ -2001,9 +2137,16 @@ static void test_shell_completion_rank_feedback(void)
 
     p3_shell_step(&shell, input_frame(&input, 0u));
 
-    EXPECT_TRUE(shell.state == P3_SHELL_RUN_COMPLETE);
+    EXPECT_TRUE(shell.state == P3_SHELL_NAME_ENTRY);
     EXPECT_TRUE(shell.completed_ranked == 1u);
     EXPECT_TRUE(shell.completed_rank == 2u);
+    EXPECT_TRUE(shell.save.scores.count == 2u);
+    p3_shell_build_render_list(&shell, &render);
+    EXPECT_TRUE(render_contains_text(&render, "RANK 02"));
+
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CROSS));
+    EXPECT_TRUE(shell.state == P3_SHELL_RUN_COMPLETE);
+    EXPECT_TRUE(shell.save.scores.count == 3u);
     entry = p3_scores_entry(&shell.save.scores, 1u);
     EXPECT_TRUE(entry != 0);
     if (entry != 0) {
@@ -2098,7 +2241,7 @@ static void test_shell_audio_forwards_goal_before_completion(void)
     p3_shell_step(&shell, input_frame(&input, 0u));
     p3_shell_build_audio_list(&shell, &audio);
 
-    EXPECT_TRUE(shell.state == P3_SHELL_RUN_COMPLETE);
+    EXPECT_TRUE(shell.state == P3_SHELL_NAME_ENTRY);
     EXPECT_TRUE(audio.count == 1u);
     EXPECT_TRUE(audio_contains_event(&audio, P3_AUDIO_SFX_GOAL));
 }
@@ -5691,6 +5834,9 @@ int main(void)
     test_shell_start_game_uses_installed_level();
     test_shell_goal_completion_routes_to_run_complete();
     test_shell_name_entry_prompt_rendering();
+    test_shell_name_entry_controls_confirm_score();
+    test_shell_name_entry_circle_skip_uses_default_initials();
+    test_shell_name_entry_cursor_and_letter_wrap();
     test_shell_goal_completion_clamps_score();
     test_shell_completion_actions_route_and_audio();
     test_shell_completion_save_prompt_rendering();

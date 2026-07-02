@@ -103,6 +103,28 @@ static void reset_name_entry(P3Shell *shell)
     shell->name_entry_cursor = 0u;
 }
 
+static int preview_completed_rank(const P3Shell *shell, int32_t score, uint32_t *out_rank)
+{
+    P3ScoreTable preview = shell->save.scores;
+
+    return p3_scores_insert_rank(&preview, score, "RUN", out_rank);
+}
+
+static void finish_name_entry(P3Shell *shell, const char *name)
+{
+    uint32_t rank = 0u;
+
+    if (shell->completed_ranked != 0u &&
+        p3_scores_insert_rank(&shell->save.scores, shell->completed_score, name, &rank)) {
+        shell->completed_rank = rank;
+    } else {
+        shell->completed_ranked = 0u;
+        shell->completed_rank = 0u;
+    }
+    shell->state = P3_SHELL_RUN_COMPLETE;
+    reset_idle(shell);
+}
+
 static void go_title(P3Shell *shell)
 {
     shell->state = P3_SHELL_TITLE;
@@ -496,6 +518,84 @@ static void step_attract(P3Shell *shell, const P3Input *input)
     }
 }
 
+static void cycle_name_entry_letter(P3Shell *shell, int direction)
+{
+    uint8_t slot = shell->name_entry_cursor;
+    int letter;
+
+    if (slot >= P3_SCORE_NAME_LEN) {
+        slot = 0u;
+        shell->name_entry_cursor = 0u;
+    }
+
+    letter = (int)shell->name_entry[slot];
+    if (letter < 'A' || letter > 'Z') {
+        letter = 'A';
+    }
+    letter = (letter - 'A') + direction;
+    if (letter < 0) {
+        letter = 25;
+    } else if (letter > 25) {
+        letter = 0;
+    }
+    shell->name_entry[slot] = (char)('A' + letter);
+}
+
+static void move_name_entry_cursor(P3Shell *shell, int direction)
+{
+    int cursor = (int)shell->name_entry_cursor;
+
+    if (cursor < 0 || cursor >= (int)P3_SCORE_NAME_LEN) {
+        cursor = 0;
+    }
+    cursor += direction;
+    if (cursor < 0) {
+        cursor = (int)P3_SCORE_NAME_LEN - 1;
+    } else if (cursor >= (int)P3_SCORE_NAME_LEN) {
+        cursor = 0;
+    }
+    shell->name_entry_cursor = (uint8_t)cursor;
+}
+
+static void step_name_entry(P3Shell *shell, const P3Input *input)
+{
+    if ((input->pressed & P3_BUTTON_UP) != 0u) {
+        cycle_name_entry_letter(shell, 1);
+        shell_play_sfx(shell, P3_AUDIO_SFX_UI_MOVE);
+        reset_idle(shell);
+        return;
+    }
+    if ((input->pressed & P3_BUTTON_DOWN) != 0u) {
+        cycle_name_entry_letter(shell, -1);
+        shell_play_sfx(shell, P3_AUDIO_SFX_UI_MOVE);
+        reset_idle(shell);
+        return;
+    }
+    if ((input->pressed & P3_BUTTON_RIGHT) != 0u) {
+        move_name_entry_cursor(shell, 1);
+        shell_play_sfx(shell, P3_AUDIO_SFX_UI_MOVE);
+        reset_idle(shell);
+        return;
+    }
+    if ((input->pressed & P3_BUTTON_LEFT) != 0u) {
+        move_name_entry_cursor(shell, -1);
+        shell_play_sfx(shell, P3_AUDIO_SFX_UI_MOVE);
+        reset_idle(shell);
+        return;
+    }
+    if ((input->pressed & (P3_BUTTON_CROSS | P3_BUTTON_START)) != 0u) {
+        finish_name_entry(shell, shell->name_entry);
+        shell_play_sfx(shell, P3_AUDIO_SFX_UI_CONFIRM);
+        return;
+    }
+    if ((input->pressed & P3_BUTTON_CIRCLE) != 0u) {
+        finish_name_entry(shell, "RUN");
+        shell_play_sfx(shell, P3_AUDIO_SFX_UI_BACK);
+        return;
+    }
+    reset_idle(shell);
+}
+
 static void complete_gameplay_run(P3Shell *shell)
 {
     int32_t score = INT32_MAX;
@@ -505,11 +605,16 @@ static void complete_gameplay_run(P3Shell *shell)
     }
 
     shell->completed_rank = 0u;
-    shell->completed_ranked = p3_scores_insert_rank(&shell->save.scores, score, "RUN", &shell->completed_rank) ? 1u : 0u;
+    shell->completed_ranked = preview_completed_rank(shell, score, &shell->completed_rank) ? 1u : 0u;
     shell->completed_score = score;
     shell->completed_frame = shell->game.completion_frame;
     shell->completion_save_attempted = 0u;
-    shell->state = P3_SHELL_RUN_COMPLETE;
+    if (shell->completed_ranked != 0u) {
+        reset_name_entry(shell);
+        shell->state = P3_SHELL_NAME_ENTRY;
+    } else {
+        shell->state = P3_SHELL_RUN_COMPLETE;
+    }
     reset_idle(shell);
 }
 
@@ -631,7 +736,7 @@ void p3_shell_step(P3Shell *shell, const P3Input *input)
         return;
 
     case P3_SHELL_NAME_ENTRY:
-        reset_idle(shell);
+        step_name_entry(shell, input);
         return;
 
     case P3_SHELL_RUN_COMPLETE:
