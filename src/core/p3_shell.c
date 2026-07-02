@@ -73,13 +73,19 @@ static void boot_load_save(P3Shell *shell)
     apply_save_settings(shell);
 }
 
-static int state_can_idle_to_attract(P3ShellState state)
+static int shell_can_idle_to_attract(const P3Shell *shell)
 {
-    return state == P3_SHELL_TITLE ||
-           state == P3_SHELL_MAIN_MENU ||
-           state == P3_SHELL_SAVE_LOAD ||
-           state == P3_SHELL_HIGH_SCORES ||
-           state == P3_SHELL_OPTIONS;
+    switch (shell->state) {
+    case P3_SHELL_TITLE:
+    case P3_SHELL_MAIN_MENU:
+    case P3_SHELL_SAVE_LOAD:
+    case P3_SHELL_HIGH_SCORES:
+        return 1;
+    case P3_SHELL_OPTIONS:
+        return shell->options_return_state != P3_SHELL_PAUSE;
+    default:
+        return 0;
+    }
 }
 
 static void reset_idle(P3Shell *shell)
@@ -152,7 +158,7 @@ static void enter_attract(P3Shell *shell)
 
 static void step_idle_timer(P3Shell *shell, const P3Input *input)
 {
-    if (!state_can_idle_to_attract(shell->state)) {
+    if (!shell_can_idle_to_attract(shell)) {
         reset_idle(shell);
         return;
     }
@@ -501,6 +507,7 @@ void p3_shell_step(P3Shell *shell, const P3Input *input)
 
     case P3_SHELL_SAVE_LOAD:
         step_save_load(shell, input);
+        step_idle_timer(shell, input);
         return;
 
     case P3_SHELL_HIGH_SCORES:
@@ -513,6 +520,7 @@ void p3_shell_step(P3Shell *shell, const P3Input *input)
 
     case P3_SHELL_OPTIONS:
         step_options(shell, input);
+        step_idle_timer(shell, input);
         return;
 
     case P3_SHELL_ATTRACT:

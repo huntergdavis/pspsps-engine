@@ -674,6 +674,42 @@ static void test_shell_save_load_menu_failure_status(void)
     EXPECT_TRUE(render_contains_text(&render, "failed"));
 }
 
+static void test_shell_submenus_idle_to_attract(void)
+{
+    P3Shell shell;
+    P3Input input = {0u, 0u, 0u};
+
+    p3_shell_init(&shell);
+    shell.state = P3_SHELL_SAVE_LOAD;
+    shell.idle_frames = P3_SHELL_ATTRACT_IDLE_FRAMES - 1u;
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    EXPECT_TRUE(shell.state == P3_SHELL_ATTRACT);
+    EXPECT_TRUE(shell.idle_frames == 0u);
+    EXPECT_TRUE(shell.attract_frames == 0u);
+    EXPECT_TRUE(shell.game.frame == 0u);
+
+    p3_shell_init(&shell);
+    shell.state = P3_SHELL_OPTIONS;
+    shell.options_return_state = P3_SHELL_MAIN_MENU;
+    shell.idle_frames = P3_SHELL_ATTRACT_IDLE_FRAMES - 1u;
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    EXPECT_TRUE(shell.state == P3_SHELL_ATTRACT);
+    EXPECT_TRUE(shell.idle_frames == 0u);
+    EXPECT_TRUE(shell.attract_frames == 0u);
+    EXPECT_TRUE(shell.game.frame == 0u);
+
+    p3_shell_init(&shell);
+    shell.state = P3_SHELL_SAVE_LOAD;
+    shell.idle_frames = P3_SHELL_ATTRACT_IDLE_FRAMES - 1u;
+
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CROSS));
+    EXPECT_TRUE(shell.state == P3_SHELL_SAVE_LOAD);
+    EXPECT_TRUE(shell.idle_frames == 0u);
+    EXPECT_TRUE(p3_shell_last_storage_status(&shell) == P3_STORAGE_FAILED);
+}
+
 static void test_shell_attract_timeout_and_exit(void)
 {
     P3Shell shell;
@@ -5040,6 +5076,7 @@ int main(void)
     test_shell_menu_routes();
     test_shell_save_load_menu_roundtrip();
     test_shell_save_load_menu_failure_status();
+    test_shell_submenus_idle_to_attract();
     test_shell_attract_timeout_and_exit();
     test_shell_attract_replay_loops_and_preserves_save();
     test_shell_attract_does_not_touch_storage();
