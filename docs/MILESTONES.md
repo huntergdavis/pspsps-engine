@@ -1,16 +1,15 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-47 implemented and headless-verified; Milestone 48 in
-progress.
+Status: Milestones 0-48 implemented and headless-verified.
 
 Current pass scope:
 
-- Make title/menu subscreens consistently idle into attract mode.
+- Title/menu subscreens now consistently idle into attract mode.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: in progress.
+Result: completed.
 
 Latest headless verification:
 
@@ -29,7 +28,7 @@ Passed:
   storage/SPI symbols, tile collision helper symbols, shell/audio symbols, PS1
   resident audio symbols/budget, sprite VRAM budget, and text/data/bss budget,
   plus `P2D` bundle headers/chunks/CRCs/budgets and PS1 CD probe symbols.
-- Latest PS1 ELF size: text 67064, data 34, bss 68788, total 135886 bytes.
+- Latest PS1 ELF size: text 67352, data 34, bss 68788, total 136174 bytes.
 - Latest resident audio budget: SPU start `0x1010`, 8 voices, 64-byte samples,
   512-byte resident bank.
 - Latest resident SFX manifest: 8 slots, 512-byte bank, 64-byte samples,
@@ -2417,3 +2416,21 @@ Red-team notes and resolutions:
 - Concern: emulator proof would conflict with the Johnny long-run test.
   Resolution: verification remains host/Docker/headless only; DuckStation is
   not launched.
+
+Implemented runtime behavior:
+
+- Save/Load now runs the shared shell idle timer on frames with no handled
+  input, so it enters attract after the same 30-second timeout as Title and
+  Main Menu.
+- Options opened from Main Menu now runs the shared shell idle timer and enters
+  attract after 30 seconds of no input.
+- Options opened from Pause is explicitly excluded from idle-to-attract by the
+  shell-aware idle eligibility helper.
+- Pressed Save/Load or Options inputs still reset idle; a save/load action at
+  the threshold does not immediately enter attract on the same frame.
+- Pause-origin Options keeps gameplay frozen at the idle threshold: no attract
+  transition, no attract frame advance, and no gameplay frame advance.
+- Artifact validation now guards the shell-aware idle helper, the pause-options
+  exclusion, and the submenu idle unit test.
+- Full headless validation passed with host tests, Docker PS1 build, CD image
+  generation, and artifact validation; DuckStation was not launched.
