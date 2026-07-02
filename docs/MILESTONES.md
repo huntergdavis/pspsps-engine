@@ -1,14 +1,17 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-9 implemented and headless-verified.
+Status: Milestones 0-9 implemented and headless-verified; Milestone 10 in
+progress.
 
 Current pass scope:
 
-- Build the first real PS1 textured asset path: 4bpp scamper sprite data,
-  CLUTs, atlas metadata, VRAM upload, and textured `SPRT` rendering.
+- Wire the title/menu shell to the existing save, storage, high-score, and
+  fidelity systems before implementing PS1 memory-card IO.
+- Keep persistence testable through the host fake storage backend; PS1 can pass
+  `NULL` storage until the card backend exists.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: completed.
+Result: in progress.
 
 Latest headless verification:
 
@@ -201,3 +204,39 @@ Implemented runtime behavior:
   primitive fallback path.
 - Headless validation now fails if the atlas/CLUT data is missing from the map
   or if the generated sprite pack exceeds the declared VRAM/frame budgets.
+
+## Milestone 10: Shell Persistence Wiring
+
+Goal: make the existing title/menu shell perform real core-level save/load,
+high-score display, and fidelity option changes through the storage interface.
+This is the runtime slice before PS1 memory-card IO.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 10.1 | Milestone plan and red-team notes | Reviewable doc commit | `docs: plan shell persistence slice` |
+| 10.2 | `P3Shell` owns save data and can boot-load through injected `P3Storage` | Host unit tests for OK/no-save/corrupt/fail | `core: load shell save data` |
+| 10.3 | Save/load menu has selectable Save, Load, Continue actions | Host unit tests prove fake storage roundtrip and failure status | `core: wire save load menu` |
+| 10.4 | High-score screen renders actual fixed-table entries | Host render-list tests inspect score rows | `core: render high score records` |
+| 10.5 | Options screen cycles the current runtime fidelity tier and persists the setting | Host unit tests prove render-only tier changes are selectable | `core: wire options fidelity` |
+| 10.6 | Full headless validation evidence recorded | `./scripts/build-all.sh` | `docs: record shell persistence milestone` |
+
+Red-team notes and resolutions:
+
+- Concern: memory-card operations can stall pad polling and gameplay on real
+  hardware. Resolution: this slice only invokes storage from boot and menu
+  states; gameplay never calls storage.
+- Concern: PS1 has no memory-card backend yet. Resolution: storage is injected
+  and optional; a `NULL` backend uses defaults and reports no-save/failed
+  statuses without blocking the PS1 build.
+- Concern: corrupt loads could erase useful in-memory progress. Resolution:
+  manual load mutates shell save data only on `P3_STORAGE_OK`; corrupt/no-save
+  statuses are rendered but do not overwrite current data.
+- Concern: the design document still names a four-tier fidelity ladder while
+  the current runtime implements three concrete tiers. Resolution: loaded legacy
+  tier values are clamped to the best current tier, and Options writes the
+  concrete runtime enum value selected by the player.
+- Concern: save bytes must not depend on compiler struct layout. Resolution:
+  the existing versioned save encoder/decoder with CRC remains the only storage
+  serialization path.
