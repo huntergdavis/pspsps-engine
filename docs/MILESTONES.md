@@ -1,16 +1,15 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-11 implemented and headless-verified; Milestone 12 in
-progress.
+Status: Milestones 0-12 implemented and headless-verified.
 
 Current pass scope:
 
-- Build deterministic attract-mode replay so the title/menu idle path shows a
-  real gameplay demo instead of a static placeholder.
-- Prove attract mode cannot mutate save/high-score state.
+- Deterministic attract-mode replay is implemented and headless-tested.
+- Attract mode now shows a real gameplay demo and is proven not to call storage
+  or mutate encoded save/high-score data.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: in progress.
+Result: completed.
 
 Latest headless verification:
 
@@ -26,7 +25,7 @@ Passed:
 - Artifact validator: executable/image layout, PS1 runtime symbols, generated
   sprite asset symbols, PS1 storage/SPI symbols, sprite VRAM budget, and
   text/data/bss budget.
-- Latest PS1 ELF size: text 55764, data 20, bss 13356, total 69140 bytes.
+- Latest PS1 ELF size: text 56156, data 20, bss 13356, total 69532 bytes.
 - Latest sprite asset budget: 4 sprites, 46 frames, 23808-byte atlas, 128-byte
   CLUTs, 23936 bytes total VRAM.
 
@@ -340,3 +339,16 @@ Red-team notes and resolutions:
 - Concern: a never-ending demo could drift into strange state. Resolution: the
   replay loops at a fixed frame count by reinitializing the demo game and
   reapplying saved fidelity settings.
+
+Implemented runtime behavior:
+
+- Title/menu idle still enters attract after 30 seconds, but the state now
+  initializes a demo `P3Game` and feeds deterministic replay input derived from
+  `attract_frames`.
+- Attract render output is the normal gameplay render list plus an attract
+  label, so host tests and PS1 runtime exercise the same gameplay renderer.
+- Attract exits to title on any pressed button.
+- Attract loops every 20 seconds by reinitializing the demo game and reapplying
+  the saved fidelity setting.
+- Host tests prove attract advances the game frame/player state, preserves the
+  encoded save payload, and does not call storage after boot.
