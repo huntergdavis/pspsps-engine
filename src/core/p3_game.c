@@ -1093,6 +1093,10 @@ static void push_loaded_level(const P3Game *game, P3RenderList *out, uint16_t ti
         int16_t x = (int16_t)(entity->x * P3_TILE_SIZE - camera_x);
         int16_t y = (int16_t)(entity->y * P3_TILE_SIZE);
 
+        if (strcmp(kind, "lift") == 0) {
+            y = lift_surface_y_at(entity, game->frame, i);
+        }
+
         if (entity_is_collected(game, i) && entity_kind_is_collectible(kind)) {
             continue;
         }

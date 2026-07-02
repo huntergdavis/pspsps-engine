@@ -2200,6 +2200,49 @@ static void test_game_loaded_level_lift_requires_top_overlap(void)
     EXPECT_TRUE(game.player_on_ground == 0u);
 }
 
+static void test_game_render_loaded_lift_entity_moves(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3RenderList render;
+    const P3RenderCommand *lift;
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    configure_lift_level(&level);
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    game.frame = 30u;
+
+    p3_game_build_render_list(&game, &render);
+    lift = render_find_command(&render, P3_RENDER_SPRITE, "lift");
+
+    EXPECT_TRUE(lift != 0);
+    if (lift != 0) {
+        EXPECT_TRUE(lift->x == 16);
+        EXPECT_TRUE(lift->y == 32);
+    }
+
+    level.width_tiles = 64u;
+    level.spawn_x = 40u;
+    level.entities[0].x = 45u;
+
+    p3_game_set_level(&game, &level);
+    game.frame = 30u;
+    EXPECT_TRUE(game.camera_x == 520);
+
+    p3_game_build_render_list(&game, &render);
+    lift = render_find_command(&render, P3_RENDER_SPRITE, "lift");
+
+    EXPECT_TRUE(lift != 0);
+    if (lift != 0) {
+        EXPECT_TRUE(lift->x == 200);
+        EXPECT_TRUE(lift->y == 32);
+    }
+}
+
 static void configure_hazard_level(P3Level *level, const char *hazard_kind)
 {
     level->height_tiles = 6u;
@@ -2786,6 +2829,7 @@ int main(void)
     test_game_loaded_level_lift_lands_from_above();
     test_game_loaded_level_lift_rides_vertical_delta();
     test_game_loaded_level_lift_requires_top_overlap();
+    test_game_render_loaded_lift_entity_moves();
     test_game_loaded_level_hazard_ids_respawn_on_contact();
     test_game_loaded_level_hazard_respawns_at_checkpoint_preserving_state();
     test_game_loaded_level_non_hazard_overlap_does_not_respawn();
