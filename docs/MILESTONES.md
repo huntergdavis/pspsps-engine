@@ -1,11 +1,10 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-53 implemented and headless-verified; Milestone 54 in
-progress.
+Status: Milestones 0-54 implemented and headless-verified.
 
 Current pass scope:
 
-- Difficulty is being promoted from a saved preference to runtime tuning.
+- Difficulty now acts as runtime tuning instead of only a saved preference.
 - High-score initials entry now runs between completion and the run-complete
   action screen.
 - Pause now has the explicit save path promised by the shell design.
@@ -14,7 +13,7 @@ Current pass scope:
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: Milestone 54 plan committed; implementation pending.
+Result: completed.
 
 Latest headless verification:
 
@@ -33,7 +32,7 @@ Passed:
   storage/SPI symbols, tile collision helper symbols, shell/audio symbols, PS1
   resident audio symbols/budget, sprite VRAM budget, and text/data/bss budget,
   plus `P2D` bundle headers/chunks/CRCs/budgets and PS1 CD probe symbols.
-- Latest PS1 ELF size: text 69796, data 34, bss 68788, total 138618 bytes.
+- Latest PS1 ELF size: text 69968, data 34, bss 68788, total 138790 bytes.
 - Latest resident audio budget: SPU start `0x1010`, 8 voices, 64-byte samples,
   512-byte resident bank.
 - Latest resident SFX manifest: 8 slots, 512-byte bank, 64-byte samples,
@@ -2778,3 +2777,27 @@ Red-team notes and resolutions:
 - Concern: emulator proof would conflict with the Johnny long-run test.
   Resolution: verification remains host/Docker/headless only; DuckStation is
   not launched.
+
+Implemented runtime behavior:
+
+- `P3Game` now owns a clamped Easy/Normal/Hard difficulty byte and exposes
+  `p3_game_set_difficulty`.
+- Difficulty participates in `p3_game_state_hash`; fidelity remains render-only.
+- Shell `apply_save_settings` now applies saved difficulty on boot, start,
+  load, retry/load, attract reset, and gameplay restarts.
+- Cycling the Difficulty row in Options immediately updates both
+  `save.settings.difficulty` and the current shell game difficulty, including
+  pause-opened Options without stepping gameplay.
+- Loaded-level respawns now apply score-only penalties by difficulty: Easy
+  keeps score unchanged, Normal subtracts 100, Hard subtracts 250, and penalties
+  saturate at zero.
+- Pickup, stomp, completion scoring, jump velocity, gravity, trampoline bounce,
+  and glide constants are unchanged.
+- Invalid saved/runtime difficulty bytes clamp to Normal for gameplay.
+- Host tests cover difficulty hash state, clamp behavior, immediate shell
+  application, save/load persistence, respawn penalties, saturation, and
+  unchanged jump velocity.
+- Artifact validation now guards the difficulty game API, respawn penalty
+  helper, shell hash test, respawn penalty test, and jump-velocity test.
+- Full headless validation passed with host tests, Docker PS1 build, CD image
+  generation, and artifact validation; DuckStation was not launched.
