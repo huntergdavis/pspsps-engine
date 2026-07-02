@@ -67,6 +67,27 @@ static int render_contains_text(const P3RenderList *render, const char *id)
     return 0;
 }
 
+typedef struct CountingStorage {
+    uint32_t loads;
+    uint32_t saves;
+} CountingStorage;
+
+static P3StorageStatus counting_load(void *user, P3SaveData *out_save)
+{
+    CountingStorage *storage = (CountingStorage *)user;
+    storage->loads++;
+    p3_save_defaults(out_save);
+    return P3_STORAGE_OK;
+}
+
+static P3StorageStatus counting_save(void *user, const P3SaveData *save)
+{
+    CountingStorage *storage = (CountingStorage *)user;
+    (void)save;
+    storage->saves++;
+    return P3_STORAGE_OK;
+}
+
 static void test_shell_title_menu_gameplay_pause(void)
 {
     P3Shell shell;
@@ -322,6 +343,33 @@ static void test_shell_attract_replay_loops_and_preserves_save(void)
     after_size = p3_save_encode(&shell.save, after, sizeof(after));
     EXPECT_TRUE(after_size == before_size);
     EXPECT_TRUE(memcmp(before, after, before_size) == 0);
+}
+
+static void test_shell_attract_does_not_touch_storage(void)
+{
+    CountingStorage counting = {0u, 0u};
+    P3Storage storage = {&counting, counting_load, counting_save};
+    P3Shell shell;
+    P3Input input = {0u, 0u, 0u};
+
+    p3_shell_init_with_storage(&shell, &storage);
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    EXPECT_TRUE(counting.loads == 1u);
+    EXPECT_TRUE(counting.saves == 0u);
+
+    counting.loads = 0u;
+    shell.state = P3_SHELL_MAIN_MENU;
+    for (uint32_t i = 0u; i < P3_SHELL_ATTRACT_IDLE_FRAMES; i++) {
+        p3_shell_step(&shell, input_frame(&input, 0u));
+    }
+    EXPECT_TRUE(shell.state == P3_SHELL_ATTRACT);
+
+    for (uint32_t i = 0u; i < 60u; i++) {
+        p3_shell_step(&shell, input_frame(&input, 0u));
+    }
+
+    EXPECT_TRUE(counting.loads == 0u);
+    EXPECT_TRUE(counting.saves == 0u);
 }
 
 static void test_shell_render_hashes(void)
@@ -687,6 +735,7 @@ int main(void)
     test_shell_save_load_menu_failure_status();
     test_shell_attract_timeout_and_exit();
     test_shell_attract_replay_loops_and_preserves_save();
+    test_shell_attract_does_not_touch_storage();
     test_shell_render_hashes();
     test_shell_high_scores_render_records();
     test_shell_high_scores_render_empty();
