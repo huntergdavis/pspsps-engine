@@ -3016,7 +3016,7 @@ static void test_game_render_tiny_scene_commands(void)
     EXPECT_TRUE(render.commands[render.count - 1u].type == P3_RENDER_SPRITE);
     EXPECT_TRUE(strcmp(render.commands[render.count - 1u].id, "munchii") == 0);
     EXPECT_TRUE(p3_render_list_hash(&render) == 1901655288u);
-    EXPECT_TRUE(p3_game_state_hash(&game) == 3789701940u);
+    EXPECT_TRUE(p3_game_state_hash(&game) == 3408906972u);
 }
 
 static void test_game_level_camera_bounds(void)
@@ -5757,7 +5757,7 @@ static void test_game_player_controller_replay(void)
 
     EXPECT_TRUE(game.player_on_ground == 1u);
     EXPECT_TRUE(game.player_y == P3_PLAYER_GROUND_Y);
-    EXPECT_TRUE(p3_game_state_hash(&game) == 3798448618u);
+    EXPECT_TRUE(p3_game_state_hash(&game) == 1397336926u);
 }
 
 static void test_game_fidelity_switching_changes_render_only(void)
@@ -5783,6 +5783,29 @@ static void test_game_fidelity_switching_changes_render_only(void)
     EXPECT_TRUE(strcmp(p3_game_fidelity_name(P3_FIDELITY_MONO), "mono") == 0);
     p3_game_set_fidelity_tier(&game, P3_FIDELITY_COUNT);
     EXPECT_TRUE(game.fidelity_tier == P3_FIDELITY_INDEXED);
+}
+
+static void test_game_difficulty_state_hash_and_clamp(void)
+{
+    P3Game easy;
+    P3Game hard;
+    uint32_t easy_hash;
+
+    p3_game_init(&easy);
+    p3_game_init(&hard);
+    EXPECT_TRUE(easy.difficulty == P3_DIFFICULTY_EASY);
+
+    easy_hash = p3_game_state_hash(&easy);
+    p3_game_set_difficulty(&hard, P3_DIFFICULTY_HARD);
+    EXPECT_TRUE(hard.difficulty == P3_DIFFICULTY_HARD);
+    EXPECT_TRUE(easy_hash != p3_game_state_hash(&hard));
+
+    p3_game_set_difficulty(&hard, 99u);
+    EXPECT_TRUE(hard.difficulty == P3_DIFFICULTY_NORMAL);
+    EXPECT_TRUE(easy_hash != p3_game_state_hash(&hard));
+
+    p3_game_set_difficulty(&hard, P3_DIFFICULTY_EASY);
+    EXPECT_TRUE(easy_hash == p3_game_state_hash(&hard));
 }
 
 int main(void)
@@ -5953,6 +5976,7 @@ int main(void)
     test_game_loaded_level_respawns_at_checkpoint_preserving_state();
     test_game_player_controller_replay();
     test_game_fidelity_switching_changes_render_only();
+    test_game_difficulty_state_hash_and_clamp();
 
     if (failures != 0) {
         fprintf(stderr, "%d test failure(s)\n", failures);

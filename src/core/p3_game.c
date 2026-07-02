@@ -85,6 +85,14 @@ static int16_t level_world_width(const P3Game *game)
     return (int16_t)(game->level->width_tiles * P3_TILE_SIZE);
 }
 
+static uint8_t clamp_difficulty(uint8_t difficulty)
+{
+    if (difficulty > P3_DIFFICULTY_HARD) {
+        return P3_DIFFICULTY_NORMAL;
+    }
+    return difficulty;
+}
+
 static int16_t player_max_x(const P3Game *game)
 {
     int16_t world_w;
@@ -1114,6 +1122,7 @@ void p3_game_init(P3Game *game)
     game->player_y = P3_PLAYER_GROUND_Y;
     game->player_on_ground = 1u;
     game->fidelity_tier = P3_FIDELITY_INDEXED;
+    game->difficulty = P3_DIFFICULTY_EASY;
     update_camera(game);
 }
 
@@ -1286,6 +1295,11 @@ void p3_game_set_reduced_camera_motion(P3Game *game, uint8_t enabled)
     update_camera(game);
 }
 
+void p3_game_set_difficulty(P3Game *game, uint8_t difficulty)
+{
+    game->difficulty = clamp_difficulty(difficulty);
+}
+
 static void push_tiny_scene(P3RenderList *out, uint16_t tier_flags)
 {
     for (uint32_t i = 0u; i < (uint32_t)(sizeof(TINY_SCENE_TILES) / sizeof(TINY_SCENE_TILES[0])); i++) {
@@ -1433,6 +1447,7 @@ uint32_t p3_game_state_hash(const P3Game *game)
     hash = hash_u16(hash, (uint16_t)game->camera_x);
     hash = hash_u16(hash, (uint16_t)game->camera_y);
     hash = hash_byte(hash, game->player_on_ground);
+    hash = hash_byte(hash, game->difficulty);
     if (game_has_loaded_level(game)) {
         hash = hash_u64(hash, game->collected_entities_mask);
         hash = hash_u64(hash, game->activated_entities_mask);
