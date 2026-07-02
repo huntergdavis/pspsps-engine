@@ -1,16 +1,16 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-12 implemented and headless-verified; Milestone 13 in
-progress.
+Status: Milestones 0-13 implemented and headless-verified.
 
 Current pass scope:
 
-- Build and ship initial `P2D` asset bundles in the PS1 CD image.
-- Keep runtime loading as the next slice after the bundle format and CD layout
-  are stable and validated.
+- Initial `P2D` asset bundles are generated, validated, and packed into the PS1
+  CD image.
+- Runtime CD loading remains the next slice now that the bundle format and CD
+  layout are stable.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: in progress.
+Result: completed.
 
 Latest headless verification:
 
@@ -22,13 +22,15 @@ Passed:
 
 - Host CTest suite: `p3_unit_tests` and `assetc_initial_sprites`.
 - Docker PS1 build: `build-ps1/pspsps.exe` at 58 KB.
-- Docker CD image generation: `pspsps.bin` and `pspsps.cue`.
+- Docker CD image generation: `pspsps.bin` at 182 KB and `pspsps.cue`.
 - Artifact validator: executable/image layout, PS1 runtime symbols, generated
   sprite asset symbols, PS1 storage/SPI symbols, sprite VRAM budget, and
-  text/data/bss budget.
+  text/data/bss budget, plus `P2D` bundle headers/chunks/CRCs/budgets.
 - Latest PS1 ELF size: text 56156, data 20, bss 13356, total 69532 bytes.
 - Latest sprite asset budget: 4 sprites, 46 frames, 23808-byte atlas, 128-byte
   CLUTs, 23936 bytes total VRAM.
+- Latest P2D bundle budget: `COMMON.P2D` 32768 bytes / 4 chunks,
+  `LEVEL001.P2D` 20480 bytes / 9 chunks.
 
 DuckStation was not launched.
 
@@ -385,3 +387,19 @@ Red-team notes and resolutions:
 - Concern: asset sizes could silently grow beyond early RAM/VRAM budgets.
   Resolution: manifest budgets are validated by both asset tests and
   `scripts/validate-artifacts.sh`.
+
+Implemented artifact behavior:
+
+- `assetc p2d-bundles` emits binary, little-endian, sector-aligned `P2D`
+  bundles and an external manifest.
+- `COMMON.P2D` contains sprite atlas, CLUT, frame table, and sprite asset table
+  chunks derived from the same scamper sprite data used by the embedded PS1
+  renderer.
+- `LEVEL001.P2D` contains level header, tile/entity string tables, tile spans,
+  entity rows, checkpoints, and entity property chunks for the yard-romp level.
+- `scripts/build-assets.sh` regenerates `build-assets/COMMON.P2D`,
+  `build-assets/LEVEL001.P2D`, and `build-assets/p2d_bundles_manifest.json`.
+- `config/ps1/cd_layout.xml` packs both bundles into the CD image.
+- `scripts/validate-artifacts.sh` fails if bundle files are missing, headers are
+  invalid, chunk offsets are not 2048-byte aligned, CRCs mismatch, manifests
+  drift from goldens, or bundle budgets are exceeded.
