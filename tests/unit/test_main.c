@@ -1747,6 +1747,122 @@ static void test_game_loaded_level_hides_collected_pickups(void)
     EXPECT_TRUE(render_contains_text(&after, "SC 000100 TR 01"));
 }
 
+static void configure_question_block_level(P3Level *level, const char *contents)
+{
+    level->height_tiles = 6u;
+    level->spawn_x = 1u;
+    level->spawn_y = 3u;
+    level->goal_x = 5u;
+    level->goal_y = 3u;
+    level->checkpoint_count = 0u;
+    level->tile_span_count = 1u;
+    level->tile_cell_count = 6u;
+    level->tile_spans[0].x = 0u;
+    level->tile_spans[0].y = 4u;
+    level->tile_spans[0].len = 6u;
+    level->tile_spans[0].kind = 0u;
+    strcpy(level->entity_kinds[0], "question");
+    level->entity_count = 1u;
+    level->entities[0].x = 1u;
+    level->entities[0].y = 1u;
+    level->entities[0].kind = 0u;
+    level->entities[0].prop_count = 1u;
+    level->prop_count = 1u;
+    level->prop_key_count = 1u;
+    level->prop_value_count = 1u;
+    strcpy(level->prop_keys[0], "contains");
+    strcpy(level->prop_values[0], contents);
+    level->props[0].entity = 0u;
+    level->props[0].key = 0u;
+    level->props[0].value = 0u;
+}
+
+static void jump_into_question_block(P3Game *game, P3Input *input)
+{
+    p3_game_step(game, input_frame(input, P3_BUTTON_CROSS));
+    p3_game_step(game, input_frame(input, 0u));
+}
+
+static void test_game_loaded_level_question_block_rewards_once(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3Input input = {0u, 0u, 0u};
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    configure_question_block_level(&level, "kibble");
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    EXPECT_TRUE(game.player_on_ground == 1u);
+    EXPECT_TRUE(game.activated_entities_mask == 0u);
+
+    jump_into_question_block(&game, &input);
+
+    EXPECT_TRUE(game.player_y == 32);
+    EXPECT_TRUE(game.player_vy == 0);
+    EXPECT_TRUE(game.player_on_ground == 0u);
+    EXPECT_TRUE(game.score == 100u);
+    EXPECT_TRUE(game.treats == 1u);
+    EXPECT_TRUE(game.activated_entities_mask == 1u);
+    EXPECT_TRUE(game.collected_entities_mask == 0u);
+
+    game.player_y = 48;
+    game.player_vy = 0;
+    game.player_on_ground = 1u;
+    jump_into_question_block(&game, &input);
+
+    EXPECT_TRUE(game.score == 100u);
+    EXPECT_TRUE(game.treats == 1u);
+    EXPECT_TRUE(game.activated_entities_mask == 1u);
+}
+
+static void test_game_loaded_level_question_block_uses_big_kibble(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3Input input = {0u, 0u, 0u};
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    configure_question_block_level(&level, "big_kibble");
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    jump_into_question_block(&game, &input);
+
+    EXPECT_TRUE(game.score == 500u);
+    EXPECT_TRUE(game.treats == 5u);
+    EXPECT_TRUE(game.activated_entities_mask == 1u);
+}
+
+static void test_game_loaded_level_question_block_requires_upward_hit(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3Input input = {0u, 0u, 0u};
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    configure_question_block_level(&level, "kibble");
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    game.player_y = 16;
+    game.player_vy = 1;
+    game.player_on_ground = 0u;
+
+    p3_game_step(&game, input_frame(&input, 0u));
+
+    EXPECT_TRUE(game.score == 0u);
+    EXPECT_TRUE(game.treats == 0u);
+    EXPECT_TRUE(game.activated_entities_mask == 0u);
+}
+
 static void test_game_loaded_level_latches_goal_once(void)
 {
     TestLevelPayloads payloads;
@@ -2056,6 +2172,9 @@ int main(void)
     test_game_loaded_level_collects_pickups_once();
     test_game_loaded_level_ignores_non_pickup_overlap();
     test_game_loaded_level_hides_collected_pickups();
+    test_game_loaded_level_question_block_rewards_once();
+    test_game_loaded_level_question_block_uses_big_kibble();
+    test_game_loaded_level_question_block_requires_upward_hit();
     test_game_loaded_level_latches_goal_once();
     test_game_loaded_level_initializes_spawn_respawn();
     test_game_loaded_level_activates_checkpoint();

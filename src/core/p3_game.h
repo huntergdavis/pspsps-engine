@@ -42,6 +42,7 @@ typedef struct P3Game {
     int16_t respawn_x;
     int16_t respawn_y;
     uint64_t collected_entities_mask;
+    uint64_t activated_entities_mask;
     uint32_t completion_frame;
     uint32_t respawn_count;
     uint16_t active_checkpoint;

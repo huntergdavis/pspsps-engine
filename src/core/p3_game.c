@@ -123,6 +123,21 @@ static void mark_entity_collected(P3Game *game, uint16_t index)
     }
 }
 
+static int entity_is_activated(const P3Game *game, uint16_t index)
+{
+    if (index >= 64u) {
+        return 0;
+    }
+    return (game->activated_entities_mask & (UINT64_C(1) << index)) != 0u;
+}
+
+static void mark_entity_activated(P3Game *game, uint16_t index)
+{
+    if (index < 64u) {
+        game->activated_entities_mask |= (UINT64_C(1) << index);
+    }
+}
+
 static int16_t player_right_x(const P3Game *game)
 {
     return (int16_t)(game->player_x + P3_PLAYER_COLLISION_W - 1);
@@ -169,6 +184,26 @@ static int pickup_reward(const char *kind, uint32_t *out_score, uint16_t *out_tr
         *out_treats = 1u;
         return 1;
     }
+    return 0;
+}
+
+static const char *entity_prop_value(const P3Level *level, uint16_t entity_index, const char *key)
+{
+    if (level == 0 || key == 0 || entity_index >= level->entity_count) {
+        return 0;
+    }
+
+    for (uint16_t i = 0u; i < level->prop_count; i++) {
+        const P3LevelProp *prop = &level->props[i];
+        if (prop->entity != entity_index ||
+            prop->key >= level->prop_key_count ||
+            prop->value >= level->prop_value_count ||
+            strcmp(level->prop_keys[prop->key], key) != 0) {
+            continue;
+        }
+        return level->prop_values[prop->value];
+    }
+
     return 0;
 }
 
@@ -522,6 +557,76 @@ static int find_loaded_ceiling_bottom_y(
     return 1;
 }
 
+static int question_crossed_player_head(
+    const P3Game *game,
+    const P3LevelEntity *entity,
+    int16_t current_y,
+    int16_t previous_y,
+    int16_t *out_bottom_y
+)
+{
+    int16_t entity_left = (int16_t)(entity->x * P3_TILE_SIZE);
+    int16_t entity_top = (int16_t)(entity->y * P3_TILE_SIZE);
+    int16_t entity_right = (int16_t)(entity_left + P3_TILE_SIZE - 1);
+    int16_t entity_bottom = (int16_t)(entity_top + P3_TILE_SIZE - 1);
+
+    if (out_bottom_y == 0 ||
+        player_right_x(game) < entity_left ||
+        game->player_x > entity_right ||
+        previous_y <= entity_bottom ||
+        current_y > entity_bottom) {
+        return 0;
+    }
+
+    *out_bottom_y = entity_bottom;
+    return 1;
+}
+
+static int hit_loaded_question_block(P3Game *game, int16_t previous_y)
+{
+    int16_t best_bottom_y = -32768;
+    uint16_t best_index = UINT16_MAX;
+
+    if (!game_has_loaded_level(game)) {
+        return 0;
+    }
+
+    for (uint16_t i = 0u; i < game->level->entity_count; i++) {
+        const P3LevelEntity *entity = &game->level->entities[i];
+        const char *kind = p3_level_entity_kind(game->level, entity->kind);
+        int16_t bottom_y;
+
+        if (strcmp(kind, "question") != 0 ||
+            !question_crossed_player_head(game, entity, game->player_y, previous_y, &bottom_y)) {
+            continue;
+        }
+
+        if (bottom_y > best_bottom_y) {
+            best_bottom_y = bottom_y;
+            best_index = i;
+        }
+    }
+
+    if (best_index == UINT16_MAX) {
+        return 0;
+    }
+
+    if (!entity_is_activated(game, best_index)) {
+        const char *contents = entity_prop_value(game->level, best_index, "contains");
+        uint32_t score = 0u;
+        uint16_t treats = 0u;
+
+        if (pickup_reward(contents, &score, &treats)) {
+            add_pickup_reward(game, score, treats);
+            mark_entity_activated(game, best_index);
+        }
+    }
+
+    game->player_y = (int16_t)(best_bottom_y + 1);
+    game->player_vy = 0;
+    return 1;
+}
+
 static void update_camera(P3Game *game)
 {
     int16_t world_w = level_world_width(game);
@@ -564,6 +669,7 @@ void p3_game_set_level(P3Game *game, const P3Level *level)
     if (level == 0 || level->loaded == 0u) {
         game->level = 0;
         game->collected_entities_mask = 0u;
+        game->activated_entities_mask = 0u;
         game->goal_reached = 0u;
         game->completion_frame = 0u;
         game->respawn_count = 0u;
@@ -576,6 +682,7 @@ void p3_game_set_level(P3Game *game, const P3Level *level)
 
     game->level = level;
     game->collected_entities_mask = 0u;
+    game->activated_entities_mask = 0u;
     game->goal_reached = 0u;
     game->completion_frame = 0u;
     game->respawn_count = 0u;
@@ -639,7 +746,8 @@ void p3_game_step(P3Game *game, const P3Input *input)
             }
         } else if (game_has_loaded_level(game) && game->player_y < previous_y) {
             int16_t ceiling_bottom_y;
-            if (find_loaded_ceiling_bottom_y(game, game->player_y, previous_y, &ceiling_bottom_y)) {
+            if (!hit_loaded_question_block(game, previous_y) &&
+                find_loaded_ceiling_bottom_y(game, game->player_y, previous_y, &ceiling_bottom_y)) {
                 game->player_y = (int16_t)(ceiling_bottom_y + 1);
                 game->player_vy = 0;
             }
@@ -792,6 +900,7 @@ uint32_t p3_game_state_hash(const P3Game *game)
     hash = hash_byte(hash, game->player_on_ground);
     if (game_has_loaded_level(game)) {
         hash = hash_u64(hash, game->collected_entities_mask);
+        hash = hash_u64(hash, game->activated_entities_mask);
         hash = hash_byte(hash, game->goal_reached);
         hash = hash_u32(hash, game->completion_frame);
         hash = hash_u16(hash, (uint16_t)game->respawn_x);
