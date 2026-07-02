@@ -1,16 +1,16 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-17 implemented and headless-verified; Milestone 18 in progress.
+Status: Milestones 0-18 implemented and headless-verified.
 
 Current pass scope:
 
-- Core shell will own a Select-toggle debug overlay whose text commands are part
+- Core shell now owns a Select-toggle debug overlay whose text commands are part
   of deterministic render-list hashing.
-- Platform-specific memory/VRAM/fatal data will enter through explicit debug
+- Platform-specific memory/VRAM/fatal data enters through explicit debug
   stats fields instead of being invented by gameplay code.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: in progress.
+Result: completed.
 
 Latest headless verification:
 
@@ -28,7 +28,7 @@ Passed:
   embedded atlas/CLUT symbols, runtime P2D level loading symbols, PS1
   storage/SPI symbols, sprite VRAM budget, and text/data/bss budget, plus `P2D`
   bundle headers/chunks/CRCs/budgets and PS1 CD probe symbols.
-- Latest PS1 ELF size: text 49956, data 30, bss 66736, total 116722 bytes.
+- Latest PS1 ELF size: text 50380, data 30, bss 66736, total 117146 bytes.
 - Latest sprite asset budget: 4 sprites, 46 frames, 23808-byte atlas, 128-byte
   CLUTs, 23936 bytes total VRAM.
 - Latest P2D bundle budget: `COMMON.P2D` 32768 bytes / 4 chunks,
@@ -636,3 +636,18 @@ Red-team notes and resolutions:
 - Concern: emulator proof would conflict with the Johnny long-run test.
   Resolution: verification remains host/Docker/headless only; DuckStation is not
   launched.
+
+Implemented runtime behavior:
+
+- Select toggles `P3Shell.debug_overlay_enabled` without consuming the input
+  from gameplay or shell state transitions.
+- `P3DebugStats` carries platform-fed memory high-water bytes, VRAM page use,
+  and last fatal code; default stats are zero and can be reset explicitly.
+- `p3_shell_build_render_list` appends four debug text rows when enabled:
+  frame/base-command count, tier/camera, memory/VRAM, and fatal code.
+- Overlay command count reports the pre-overlay render-list count to avoid
+  recursive count drift.
+- Host tests prove Select toggle behavior, stats reset/set behavior, overlay
+  text contents, overlay count delta, and render-list hash changes.
+- PS1 feeds the debug stats setter each frame with current sprite VRAM page use,
+  and artifact validation now requires `p3_shell_set_debug_stats` in the map.
