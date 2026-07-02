@@ -87,6 +87,12 @@ require_text "P3_OPTIONS_MENU_CONTROLS" src/core/p3_shell.h
 require_text "JUMP SQUARE" src/core/p3_shell.c
 require_text "gameplay_input_for_settings" src/core/p3_shell.c
 require_text "test_shell_control_scheme_maps_gameplay_jump" tests/unit/test_main.c
+require_text "reduced_camera_motion" src/core/p3_save.c
+require_text "P3_OPTIONS_MENU_CAMERA" src/core/p3_shell.h
+require_text "CAM LOCK" src/core/p3_shell.c
+require_text "p3_game_set_reduced_camera_motion" src/core/p3_game.h
+require_text "test_game_reduced_camera_motion_locks_loaded_camera" tests/unit/test_main.c
+require_text "test_shell_camera_motion_applies_to_current_game" tests/unit/test_main.c
 
 if [ -f build-ps1/pspsps.elf ]; then
     require_file build-ps1/pspsps.elf
@@ -99,6 +105,7 @@ if [ -f build-ps1/pspsps.map ]; then
     require_text "p3_shell_step" build-ps1/pspsps.map
     require_text "p3_shell_set_debug_stats" build-ps1/pspsps.map
     require_text "p3_game_step" build-ps1/pspsps.map
+    require_text "p3_game_set_reduced_camera_motion" build-ps1/pspsps.map
     require_text "p3_level_parse_chunks" build-ps1/pspsps.map
     require_text "p3_level_tile_is_solid" build-ps1/pspsps.map
     require_text "p3_shell_set_level" build-ps1/pspsps.map
