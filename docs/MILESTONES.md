@@ -1,14 +1,11 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-8 implemented and headless-verified.
+Status: Milestones 0-9 implemented and headless-verified.
 
 Current pass scope:
 
-- Close the open Milestone 5 asset import steps with checked-in golden
-  fixtures: initial scamper sprites and `yard-romp-1` level IR.
-- Close the open Milestone 6/7 vertical-slice steps with host-tested gameplay
-  state, render commands, player control, fidelity tier switching, and shell
-  flow.
+- Build the first real PS1 textured asset path: 4bpp scamper sprite data,
+  CLUTs, atlas metadata, VRAM upload, and textured `SPRT` rendering.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
 Result: completed.
@@ -22,11 +19,13 @@ Latest headless verification:
 Passed:
 
 - Host CTest suite: `p3_unit_tests` and `assetc_initial_sprites`.
-- Docker PS1 build: `build-ps1/pspsps.exe` at 26 KB.
+- Docker PS1 build: `build-ps1/pspsps.exe` at 50 KB.
 - Docker CD image generation: `pspsps.bin` and `pspsps.cue`.
-- Artifact validator: executable/image layout, PS1 runtime symbols, and
-  text/data/bss budget.
-- Latest PS1 ELF size: text 22632, data 20, bss 4672, total 27324 bytes.
+- Artifact validator: executable/image layout, PS1 runtime symbols, generated
+  sprite asset symbols, sprite VRAM budget, and text/data/bss budget.
+- Latest PS1 ELF size: text 48832, data 20, bss 4804, total 53656 bytes.
+- Latest sprite asset budget: 4 sprites, 46 frames, 23808-byte atlas, 128-byte
+  CLUTs, 23936 bytes total VRAM.
 
 DuckStation was not launched.
 
@@ -177,3 +176,28 @@ Implemented runtime behavior:
   edges via the SPI controller poller.
 - Gameplay, pause, and title/menu transitions now run from the same core state
   used by host replay tests.
+
+## Milestone 9: PS1 Textured Sprite Assets
+
+Goal: replace primitive sprite stand-ins with generated 4bpp PS1 texture data
+for the first scamper sprite set.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 9.1 | `assetc scamper-ps1-sprites` emits atlas, CLUTs, metadata, C/header, and manifest | Host asset test compares manifest and generated symbols | `tools: emit ps1 sprite assets` |
+| 9.2 | `p3_ps1_assets` uploads generated atlas and CLUTs into fixed VRAM | `./scripts/build-ps1.sh clean` | `ps1: upload sprite assets` |
+| 9.3 | PS1 renderer draws indexed-tier sprites with textured `SPRT`s and keeps primitive fallback | PS1 build succeeds with uploaded assets | `ps1: render textured sprites` |
+| 9.4 | Validator checks generated assets, linked atlas/CLUT symbols, sprite VRAM budget, and ELF size | `./scripts/validate-artifacts.sh` | `scripts: validate ps1 sprite assets` |
+
+Implemented runtime behavior:
+
+- `munchii`, `prickle`, `steak`, and `swooper` are generated from scamper glyph
+  frames into a scaled 4bpp texture atlas.
+- Runtime uploads the atlas to VRAM at `(640, 0)` and four CLUT rows at
+  `(640, 240)`.
+- Indexed fidelity uses textured sprites; mono/glyph fidelity still uses the
+  primitive fallback path.
+- Headless validation now fails if the atlas/CLUT data is missing from the map
+  or if the generated sprite pack exceeds the declared VRAM/frame budgets.
