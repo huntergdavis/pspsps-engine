@@ -78,6 +78,9 @@ require_text "go_options(shell, P3_SHELL_PAUSE)" src/core/p3_shell.c
 require_text "P3_OPTIONS_MENU_DIFFICULTY" src/core/p3_shell.h
 require_text "DIFF HARD" src/core/p3_shell.c
 require_text "cycle_difficulty" src/core/p3_shell.c
+require_text "shell_can_idle_to_attract" src/core/p3_shell.c
+require_text "options_return_state != P3_SHELL_PAUSE" src/core/p3_shell.c
+require_text "test_shell_submenus_idle_to_attract" tests/unit/test_main.c
 
 if [ -f build-ps1/pspsps.elf ]; then
     require_file build-ps1/pspsps.elf
