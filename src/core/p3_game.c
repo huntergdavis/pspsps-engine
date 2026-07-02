@@ -196,7 +196,8 @@ static int entity_kind_is_collectible(const char *kind)
         return 0;
     }
     return pickup_reward(kind, &score, &treats) ||
-           strcmp(kind, "star_bone") == 0;
+           strcmp(kind, "star_bone") == 0 ||
+           strcmp(kind, "flutter_collar") == 0;
 }
 
 static int entity_kind_is_hazard(const char *kind)
@@ -309,6 +310,10 @@ static int apply_collectible_effect(P3Game *game, const char *kind)
     }
     if (strcmp(kind, "star_bone") == 0) {
         game->star_frames = P3_STAR_BONE_FRAMES;
+        return 1;
+    }
+    if (strcmp(kind, "flutter_collar") == 0) {
+        game->flutter_unlocked = 1u;
         return 1;
     }
     return 0;
@@ -785,6 +790,7 @@ void p3_game_set_level(P3Game *game, const P3Level *level)
         game->completion_frame = 0u;
         game->respawn_count = 0u;
         game->star_frames = 0u;
+        game->flutter_unlocked = 0u;
         game->active_checkpoint = UINT16_MAX;
         game->respawn_x = game->player_x;
         game->respawn_y = game->player_y;
@@ -799,6 +805,7 @@ void p3_game_set_level(P3Game *game, const P3Level *level)
     game->completion_frame = 0u;
     game->respawn_count = 0u;
     game->star_frames = 0u;
+    game->flutter_unlocked = 0u;
     game->active_checkpoint = UINT16_MAX;
     set_loaded_respawn(game, level->spawn_x, level->spawn_y);
     game->player_x = (int16_t)(level->spawn_x * P3_TILE_SIZE);
@@ -847,10 +854,22 @@ void p3_game_step(P3Game *game, const P3Input *input)
 
     if (game->player_on_ground == 0u) {
         int16_t previous_y = game->player_y;
+        if (game_has_loaded_level(game) &&
+            game->flutter_unlocked != 0u &&
+            (input->held & P3_BUTTON_CROSS) != 0u &&
+            game->player_vy > P3_PLAYER_GLIDE_FALL_SPEED) {
+            game->player_vy = P3_PLAYER_GLIDE_FALL_SPEED;
+        }
         game->player_y = (int16_t)(game->player_y + game->player_vy);
         game->player_vy = (int16_t)(game->player_vy + P3_PLAYER_GRAVITY);
         if (game->player_vy > P3_PLAYER_MAX_FALL_SPEED) {
             game->player_vy = P3_PLAYER_MAX_FALL_SPEED;
+        }
+        if (game_has_loaded_level(game) &&
+            game->flutter_unlocked != 0u &&
+            (input->held & P3_BUTTON_CROSS) != 0u &&
+            game->player_vy > P3_PLAYER_GLIDE_FALL_SPEED) {
+            game->player_vy = P3_PLAYER_GLIDE_FALL_SPEED;
         }
         if (game_has_loaded_level(game) && game->player_y >= previous_y) {
             int16_t trampoline_top_y;
@@ -1028,6 +1047,7 @@ uint32_t p3_game_state_hash(const P3Game *game)
         hash = hash_u64(hash, game->collected_entities_mask);
         hash = hash_u64(hash, game->activated_entities_mask);
         hash = hash_byte(hash, game->goal_reached);
+        hash = hash_byte(hash, game->flutter_unlocked);
         hash = hash_u32(hash, game->completion_frame);
         hash = hash_u16(hash, game->star_frames);
         hash = hash_u16(hash, (uint16_t)game->respawn_x);

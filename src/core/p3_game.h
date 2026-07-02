@@ -21,6 +21,7 @@
 #define P3_PLAYER_TRAMPOLINE_VELOCITY -16
 #define P3_PLAYER_GRAVITY 1
 #define P3_PLAYER_MAX_FALL_SPEED 12
+#define P3_PLAYER_GLIDE_FALL_SPEED 3
 #define P3_STAR_BONE_FRAMES 480u
 #define P3_CAMERA_TARGET_X 120
 
@@ -50,6 +51,7 @@ typedef struct P3Game {
     uint16_t star_frames;
     uint16_t active_checkpoint;
     uint8_t goal_reached;
+    uint8_t flutter_unlocked;
     uint8_t player_on_ground;
     P3FidelityTier fidelity_tier;
     const P3Level *level;

@@ -2257,6 +2257,95 @@ static void test_game_loaded_level_star_bone_suppresses_hazards_until_expiry(voi
     EXPECT_TRUE(game.player_on_ground == 1u);
 }
 
+static void configure_flutter_collar_level(P3Level *level)
+{
+    level->height_tiles = 8u;
+    level->spawn_x = 1u;
+    level->spawn_y = 2u;
+    level->goal_x = 5u;
+    level->goal_y = 2u;
+    level->checkpoint_count = 0u;
+    level->tile_span_count = 1u;
+    level->tile_cell_count = 6u;
+    level->tile_spans[0].x = 0u;
+    level->tile_spans[0].y = 6u;
+    level->tile_spans[0].len = 6u;
+    level->tile_spans[0].kind = 0u;
+    strcpy(level->entity_kinds[0], "flutter_collar");
+    level->entity_count = 1u;
+    level->entities[0].x = 1u;
+    level->entities[0].y = 2u;
+    level->entities[0].kind = 0u;
+    level->entities[0].prop_count = 0u;
+    level->prop_count = 0u;
+}
+
+static void test_game_loaded_level_flutter_collar_unlocks_glide(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3Input input = {0u, 0u, 0u};
+    P3RenderList render;
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    configure_flutter_collar_level(&level);
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    p3_game_step(&game, input_frame(&input, 0u));
+
+    EXPECT_TRUE(game.flutter_unlocked == 1u);
+    EXPECT_TRUE(game.collected_entities_mask == 1u);
+
+    p3_game_build_render_list(&game, &render);
+    EXPECT_TRUE(!render_contains_command(&render, P3_RENDER_SPRITE, "flutter_collar"));
+
+    game.player_y = 0;
+    game.player_vy = P3_PLAYER_MAX_FALL_SPEED;
+    game.player_on_ground = 0u;
+    p3_game_step(&game, input_frame(&input, P3_BUTTON_CROSS));
+
+    EXPECT_TRUE(game.player_y == P3_PLAYER_GLIDE_FALL_SPEED);
+    EXPECT_TRUE(game.player_vy == P3_PLAYER_GLIDE_FALL_SPEED);
+    EXPECT_TRUE(game.player_on_ground == 0u);
+}
+
+static void test_game_loaded_level_glide_requires_collar_and_held_jump(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3Input input = {0u, 0u, 0u};
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    configure_flutter_collar_level(&level);
+    level.entity_count = 0u;
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    game.player_y = 0;
+    game.player_vy = P3_PLAYER_MAX_FALL_SPEED;
+    game.player_on_ground = 0u;
+    p3_game_step(&game, input_frame(&input, P3_BUTTON_CROSS));
+
+    EXPECT_TRUE(game.flutter_unlocked == 0u);
+    EXPECT_TRUE(game.player_y == P3_PLAYER_MAX_FALL_SPEED);
+    EXPECT_TRUE(game.player_vy == P3_PLAYER_MAX_FALL_SPEED);
+
+    p3_game_set_level(&game, &level);
+    game.flutter_unlocked = 1u;
+    game.player_y = 0;
+    game.player_vy = P3_PLAYER_MAX_FALL_SPEED;
+    game.player_on_ground = 0u;
+    p3_game_step(&game, input_frame(&input, 0u));
+
+    EXPECT_TRUE(game.player_y == P3_PLAYER_MAX_FALL_SPEED);
+    EXPECT_TRUE(game.player_vy == P3_PLAYER_MAX_FALL_SPEED);
+}
+
 static void test_game_loaded_level_latches_goal_once(void)
 {
     TestLevelPayloads payloads;
@@ -2579,6 +2668,8 @@ int main(void)
     test_game_loaded_level_hazard_respawns_at_checkpoint_preserving_state();
     test_game_loaded_level_non_hazard_overlap_does_not_respawn();
     test_game_loaded_level_star_bone_suppresses_hazards_until_expiry();
+    test_game_loaded_level_flutter_collar_unlocks_glide();
+    test_game_loaded_level_glide_requires_collar_and_held_jump();
     test_game_loaded_level_latches_goal_once();
     test_game_loaded_level_initializes_spawn_respawn();
     test_game_loaded_level_activates_checkpoint();
