@@ -1,5 +1,6 @@
 #include "p3_game.h"
 #include "p3_input.h"
+#include "p3_level.h"
 #include "p3_p2d.h"
 #include "p3_render.h"
 #include "p3_save.h"
@@ -64,6 +65,16 @@ static void write_test_u32(uint8_t *out, uint32_t value)
     out[1] = (uint8_t)((value >> 8u) & 0xFFu);
     out[2] = (uint8_t)((value >> 16u) & 0xFFu);
     out[3] = (uint8_t)((value >> 24u) & 0xFFu);
+}
+
+static void write_test_fixed(uint8_t *out, size_t width, const char *text)
+{
+    size_t len = strlen(text);
+    memset(out, 0, width);
+    if (len >= width) {
+        len = width - 1u;
+    }
+    memcpy(out, text, len);
 }
 
 static void write_test_p2d_header(uint8_t *sector, uint16_t kind)
@@ -135,6 +146,159 @@ static void test_p2d_rejects_bad_headers(void)
     write_test_u32(&sector[44], 16u);
     write_test_u32(&sector[48], 24u);
     EXPECT_TRUE(p3_p2d_parse_header(sector, sizeof(sector), P3_P2D_KIND_LEVEL, &info) == P3_P2D_UNSUPPORTED);
+}
+
+typedef struct TestLevelPayloads {
+    uint8_t header[72];
+    uint8_t tile_kinds[4 + 2 * P3_LEVEL_KIND_CAPACITY];
+    uint8_t entity_kinds[4 + 2 * P3_LEVEL_KIND_CAPACITY];
+    uint8_t tile_spans[4 + 2 * 8];
+    uint8_t entities[4 + 2 * 8];
+    uint8_t checkpoints[4 + 1 * 4];
+    uint8_t props[4 + 1 * 8];
+    uint8_t prop_keys[4 + 1 * P3_LEVEL_KIND_CAPACITY];
+    uint8_t prop_values[4 + 1 * P3_LEVEL_KIND_CAPACITY];
+    P3LevelChunks chunks;
+} TestLevelPayloads;
+
+static void write_test_string_table(uint8_t *out, uint16_t count, const char **values)
+{
+    write_test_u16(&out[0], count);
+    write_test_u16(&out[2], P3_LEVEL_KIND_CAPACITY);
+    for (uint16_t i = 0u; i < count; i++) {
+        write_test_fixed(&out[4u + (size_t)i * P3_LEVEL_KIND_CAPACITY], P3_LEVEL_KIND_CAPACITY, values[i]);
+    }
+}
+
+static void build_test_level_payloads(TestLevelPayloads *payloads)
+{
+    const char *tile_kinds[] = {"ground", "brick"};
+    const char *entity_kinds[] = {"prickle", "swooper"};
+    const char *prop_keys[] = {"contains"};
+    const char *prop_values[] = {"kibble"};
+
+    memset(payloads, 0, sizeof(*payloads));
+
+    write_test_fixed(&payloads->header[0], P3_LEVEL_ID_CAPACITY, "test-level");
+    write_test_fixed(&payloads->header[32], P3_LEVEL_THEME_CAPACITY, "overworld");
+    write_test_u16(&payloads->header[48], 8u);
+    write_test_u16(&payloads->header[50], 4u);
+    write_test_u16(&payloads->header[52], 1u);
+    write_test_u16(&payloads->header[54], 2u);
+    write_test_u16(&payloads->header[56], 7u);
+    write_test_u16(&payloads->header[58], 1u);
+    write_test_u16(&payloads->header[60], 18u);
+    write_test_u16(&payloads->header[62], 32u);
+    write_test_u16(&payloads->header[64], 2u);
+    write_test_u16(&payloads->header[66], 5u);
+    write_test_u16(&payloads->header[68], 2u);
+    write_test_u16(&payloads->header[70], 1u);
+
+    write_test_string_table(payloads->tile_kinds, 2u, tile_kinds);
+    write_test_string_table(payloads->entity_kinds, 2u, entity_kinds);
+    write_test_string_table(payloads->prop_keys, 1u, prop_keys);
+    write_test_string_table(payloads->prop_values, 1u, prop_values);
+
+    write_test_u16(&payloads->tile_spans[0], 2u);
+    write_test_u16(&payloads->tile_spans[2], 8u);
+    write_test_u16(&payloads->tile_spans[4], 0u);
+    write_test_u16(&payloads->tile_spans[6], 3u);
+    write_test_u16(&payloads->tile_spans[8], 4u);
+    write_test_u16(&payloads->tile_spans[10], 0u);
+    write_test_u16(&payloads->tile_spans[12], 4u);
+    write_test_u16(&payloads->tile_spans[14], 2u);
+    write_test_u16(&payloads->tile_spans[16], 1u);
+    write_test_u16(&payloads->tile_spans[18], 1u);
+
+    write_test_u16(&payloads->entities[0], 2u);
+    write_test_u16(&payloads->entities[2], 8u);
+    write_test_u16(&payloads->entities[4], 3u);
+    write_test_u16(&payloads->entities[6], 2u);
+    write_test_u16(&payloads->entities[8], 0u);
+    write_test_u16(&payloads->entities[10], 0u);
+    write_test_u16(&payloads->entities[12], 5u);
+    write_test_u16(&payloads->entities[14], 1u);
+    write_test_u16(&payloads->entities[16], 1u);
+    write_test_u16(&payloads->entities[18], 1u);
+
+    write_test_u16(&payloads->checkpoints[0], 1u);
+    write_test_u16(&payloads->checkpoints[2], 4u);
+    write_test_u16(&payloads->checkpoints[4], 1u);
+    write_test_u16(&payloads->checkpoints[6], 2u);
+
+    write_test_u16(&payloads->props[0], 1u);
+    write_test_u16(&payloads->props[2], 8u);
+    write_test_u16(&payloads->props[4], 1u);
+    write_test_u16(&payloads->props[6], 0u);
+    write_test_u16(&payloads->props[8], 0u);
+    write_test_u16(&payloads->props[10], 0u);
+
+    payloads->chunks.header.data = payloads->header;
+    payloads->chunks.header.size = sizeof(payloads->header);
+    payloads->chunks.tile_kinds.data = payloads->tile_kinds;
+    payloads->chunks.tile_kinds.size = sizeof(payloads->tile_kinds);
+    payloads->chunks.entity_kinds.data = payloads->entity_kinds;
+    payloads->chunks.entity_kinds.size = sizeof(payloads->entity_kinds);
+    payloads->chunks.tile_spans.data = payloads->tile_spans;
+    payloads->chunks.tile_spans.size = sizeof(payloads->tile_spans);
+    payloads->chunks.entities.data = payloads->entities;
+    payloads->chunks.entities.size = sizeof(payloads->entities);
+    payloads->chunks.checkpoints.data = payloads->checkpoints;
+    payloads->chunks.checkpoints.size = sizeof(payloads->checkpoints);
+    payloads->chunks.props.data = payloads->props;
+    payloads->chunks.props.size = sizeof(payloads->props);
+    payloads->chunks.prop_keys.data = payloads->prop_keys;
+    payloads->chunks.prop_keys.size = sizeof(payloads->prop_keys);
+    payloads->chunks.prop_values.data = payloads->prop_values;
+    payloads->chunks.prop_values.size = sizeof(payloads->prop_values);
+}
+
+static void test_level_parse_chunks(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3LevelStatus status;
+
+    build_test_level_payloads(&payloads);
+    status = p3_level_parse_chunks(&level, &payloads.chunks);
+
+    EXPECT_TRUE(status == P3_LEVEL_OK);
+    EXPECT_TRUE(level.loaded == 1u);
+    EXPECT_TRUE(strcmp(level.id, "test-level") == 0);
+    EXPECT_TRUE(strcmp(level.theme, "overworld") == 0);
+    EXPECT_TRUE(level.width_tiles == 8u);
+    EXPECT_TRUE(level.height_tiles == 4u);
+    EXPECT_TRUE(level.spawn_x == 1u && level.spawn_y == 2u);
+    EXPECT_TRUE(level.tile_span_count == 2u);
+    EXPECT_TRUE(level.tile_cell_count == 5u);
+    EXPECT_TRUE(strcmp(p3_level_tile_kind(&level, level.tile_spans[1].kind), "brick") == 0);
+    EXPECT_TRUE(level.entity_count == 2u);
+    EXPECT_TRUE(strcmp(p3_level_entity_kind(&level, level.entities[1].kind), "swooper") == 0);
+    EXPECT_TRUE(level.entities[1].prop_count == 1u);
+    EXPECT_TRUE(level.prop_count == 1u);
+    EXPECT_TRUE(strcmp(level.prop_keys[level.props[0].key], "contains") == 0);
+    EXPECT_TRUE(strcmp(level.prop_values[level.props[0].value], "kibble") == 0);
+    EXPECT_TRUE(strcmp(p3_level_status_name(P3_LEVEL_BAD_REFERENCE), "bad_reference") == 0);
+}
+
+static void test_level_rejects_bad_chunks(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+
+    build_test_level_payloads(&payloads);
+    payloads.chunks.header.size = sizeof(payloads.header) - 1u;
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_BAD_SIZE);
+
+    build_test_level_payloads(&payloads);
+    write_test_u16(&payloads.tile_spans[18], 99u);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_BAD_REFERENCE);
+
+    build_test_level_payloads(&payloads);
+    write_test_u16(&payloads.props[4], 0u);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_BAD_COUNT);
+
+    EXPECT_TRUE(p3_level_parse_chunks(0, &payloads.chunks) == P3_LEVEL_BAD_ARGUMENT);
 }
 
 static P3Input *input_frame(P3Input *input, uint32_t held)
@@ -815,6 +979,8 @@ int main(void)
     test_input_edges();
     test_p2d_parse_header();
     test_p2d_rejects_bad_headers();
+    test_level_parse_chunks();
+    test_level_rejects_bad_chunks();
     test_shell_title_menu_gameplay_pause();
     test_shell_boot_loads_save_data();
     test_shell_boot_load_statuses_keep_defaults();
