@@ -512,6 +512,55 @@ static int find_loaded_floor_top_y(
     return 1;
 }
 
+static int find_loaded_trampoline_top_y(
+    const P3Game *game,
+    int16_t min_foot_y,
+    int16_t max_foot_y,
+    int16_t *out_top_y
+)
+{
+    int16_t best_top_y = 32767;
+    int found = 0;
+
+    if (!game_has_loaded_level(game) || out_top_y == 0 || max_foot_y <= min_foot_y) {
+        return 0;
+    }
+
+    for (uint16_t i = 0u; i < game->level->entity_count; i++) {
+        const P3LevelEntity *entity = &game->level->entities[i];
+        const char *kind = p3_level_entity_kind(game->level, entity->kind);
+        int16_t entity_left;
+        int16_t entity_top;
+        int16_t entity_right;
+
+        if (strcmp(kind, "trampoline") != 0) {
+            continue;
+        }
+
+        entity_left = (int16_t)(entity->x * P3_TILE_SIZE);
+        entity_top = (int16_t)(entity->y * P3_TILE_SIZE);
+        entity_right = (int16_t)(entity_left + P3_TILE_SIZE - 1);
+
+        if (player_right_x(game) < entity_left ||
+            game->player_x > entity_right ||
+            entity_top < min_foot_y ||
+            entity_top > max_foot_y ||
+            entity_top >= best_top_y) {
+            continue;
+        }
+
+        best_top_y = entity_top;
+        found = 1;
+    }
+
+    if (!found) {
+        return 0;
+    }
+
+    *out_top_y = (int16_t)(best_top_y - P3_PLAYER_COLLISION_H);
+    return 1;
+}
+
 static int player_has_loaded_floor(const P3Game *game, int16_t *out_top_y)
 {
     int16_t foot_y = (int16_t)(game->player_y + P3_PLAYER_COLLISION_H);
@@ -736,10 +785,15 @@ void p3_game_step(P3Game *game, const P3Input *input)
             game->player_vy = P3_PLAYER_MAX_FALL_SPEED;
         }
         if (game_has_loaded_level(game) && game->player_y >= previous_y) {
+            int16_t trampoline_top_y;
             int16_t floor_top_y;
             int16_t previous_foot_y = (int16_t)(previous_y + P3_PLAYER_COLLISION_H);
             int16_t current_foot_y = (int16_t)(game->player_y + P3_PLAYER_COLLISION_H);
-            if (find_loaded_floor_top_y(game, previous_foot_y, current_foot_y, &floor_top_y)) {
+            if (find_loaded_trampoline_top_y(game, previous_foot_y, current_foot_y, &trampoline_top_y)) {
+                game->player_y = trampoline_top_y;
+                game->player_vy = P3_PLAYER_TRAMPOLINE_VELOCITY;
+                game->player_on_ground = 0u;
+            } else if (find_loaded_floor_top_y(game, previous_foot_y, current_foot_y, &floor_top_y)) {
                 game->player_y = floor_top_y;
                 game->player_vy = 0;
                 game->player_on_ground = 1u;

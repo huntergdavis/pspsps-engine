@@ -1890,6 +1890,128 @@ static void test_game_render_loaded_question_empty_after_activation(void)
     EXPECT_TRUE(render_contains_text(&render, "SC 000100 TR 01"));
 }
 
+static void configure_trampoline_level(P3Level *level)
+{
+    level->height_tiles = 8u;
+    level->spawn_x = 1u;
+    level->spawn_y = 0u;
+    level->goal_x = 5u;
+    level->goal_y = 3u;
+    level->checkpoint_count = 0u;
+    level->tile_span_count = 1u;
+    level->tile_cell_count = 6u;
+    level->tile_spans[0].x = 0u;
+    level->tile_spans[0].y = 4u;
+    level->tile_spans[0].len = 6u;
+    level->tile_spans[0].kind = 0u;
+    strcpy(level->entity_kinds[0], "trampoline");
+    level->entity_count = 1u;
+    level->entities[0].x = 1u;
+    level->entities[0].y = 3u;
+    level->entities[0].kind = 0u;
+    level->entities[0].prop_count = 0u;
+    level->prop_count = 0u;
+}
+
+static void test_game_loaded_level_trampoline_bounces_from_above(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3Input input = {0u, 0u, 0u};
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    configure_trampoline_level(&level);
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    EXPECT_TRUE(game.player_on_ground == 0u);
+
+    for (uint32_t i = 0u; i < 20u && game.player_vy != P3_PLAYER_TRAMPOLINE_VELOCITY; i++) {
+        p3_game_step(&game, input_frame(&input, 0u));
+    }
+
+    EXPECT_TRUE(game.player_y == 32);
+    EXPECT_TRUE(game.player_vy == P3_PLAYER_TRAMPOLINE_VELOCITY);
+    EXPECT_TRUE(game.player_on_ground == 0u);
+
+    p3_game_step(&game, input_frame(&input, 0u));
+
+    EXPECT_TRUE(game.player_y < 32);
+    EXPECT_TRUE(game.player_vy < 0);
+}
+
+static void test_game_loaded_level_trampoline_uses_earliest_crossed_top(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3Input input = {0u, 0u, 0u};
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    configure_trampoline_level(&level);
+    level.tile_span_count = 0u;
+    level.tile_cell_count = 1u;
+    level.entity_count = 2u;
+    level.entities[0].x = 1u;
+    level.entities[0].y = 2u;
+    level.entities[0].kind = 0u;
+    level.entities[0].prop_count = 0u;
+    level.entities[1].x = 1u;
+    level.entities[1].y = 3u;
+    level.entities[1].kind = 0u;
+    level.entities[1].prop_count = 0u;
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    game.player_y = 0;
+    game.player_vy = 50;
+    game.player_on_ground = 0u;
+
+    p3_game_step(&game, input_frame(&input, 0u));
+
+    EXPECT_TRUE(game.player_y == 16);
+    EXPECT_TRUE(game.player_vy == P3_PLAYER_TRAMPOLINE_VELOCITY);
+    EXPECT_TRUE(game.player_on_ground == 0u);
+}
+
+static void test_game_loaded_level_trampoline_requires_falling_overlap(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3Input input = {0u, 0u, 0u};
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    configure_trampoline_level(&level);
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    game.player_x = 48;
+
+    for (uint32_t i = 0u; i < 20u && game.player_on_ground == 0u; i++) {
+        p3_game_step(&game, input_frame(&input, 0u));
+    }
+
+    EXPECT_TRUE(game.player_y == 48);
+    EXPECT_TRUE(game.player_vy == 0);
+    EXPECT_TRUE(game.player_on_ground == 1u);
+
+    p3_game_set_level(&game, &level);
+    game.player_y = 64;
+    game.player_vy = P3_PLAYER_JUMP_VELOCITY;
+    game.player_on_ground = 0u;
+
+    p3_game_step(&game, input_frame(&input, 0u));
+
+    EXPECT_TRUE(game.player_vy != P3_PLAYER_TRAMPOLINE_VELOCITY);
+    EXPECT_TRUE(game.player_y < 64);
+    EXPECT_TRUE(game.player_on_ground == 0u);
+}
+
 static void test_game_loaded_level_latches_goal_once(void)
 {
     TestLevelPayloads payloads;
@@ -2203,6 +2325,9 @@ int main(void)
     test_game_loaded_level_question_block_uses_big_kibble();
     test_game_loaded_level_question_block_requires_upward_hit();
     test_game_render_loaded_question_empty_after_activation();
+    test_game_loaded_level_trampoline_bounces_from_above();
+    test_game_loaded_level_trampoline_uses_earliest_crossed_top();
+    test_game_loaded_level_trampoline_requires_falling_overlap();
     test_game_loaded_level_latches_goal_once();
     test_game_loaded_level_initializes_spawn_respawn();
     test_game_loaded_level_activates_checkpoint();
