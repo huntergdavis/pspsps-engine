@@ -1,16 +1,16 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-46 implemented and headless-verified.
+Status: Milestones 0-46 implemented and headless-verified; Milestone 47 in
+progress.
 
 Current pass scope:
 
-- Pause can now open Options with Triangle and return to Pause without
-  advancing gameplay.
+- Add a persisted difficulty row to Options without changing gameplay balance.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: completed.
+Result: in progress.
 
 Latest headless verification:
 
@@ -2333,3 +2333,37 @@ Implemented runtime behavior:
   state, and pause-entry route in shared shell sources.
 - Full headless validation passed with host tests, Docker PS1 build, CD image
   generation, and artifact validation; DuckStation was not launched.
+
+## Milestone 47: Options Difficulty Row
+
+Goal: expose the existing saved difficulty setting in Options as a deterministic
+runtime preference, without changing gameplay balance or save format.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 47.1 | Milestone plan and red-team notes | Reviewable doc commit | `docs: plan options difficulty row` |
+| 47.2 | Options menu renders and navigates a Difficulty row | Host tests cover row order, labels, and safe render text | `core: render options difficulty row` |
+| 47.3 | Left/Right/Cross cycle difficulty and persist through existing save/load | Host tests cover clamp/wrap, save/load persistence, and no gameplay-balance mutation | `core: wire options difficulty setting` |
+| 47.4 | Artifact validation and full evidence recorded | `./scripts/build-all.sh` | `docs: record options difficulty row` |
+
+Red-team notes and resolutions:
+
+- Concern: difficulty is already serialized, so changing its meaning could break
+  old saves. Resolution: keep the save schema unchanged and clamp invalid
+  runtime values at the options UI boundary.
+- Concern: a difficulty row could silently rebalance gameplay before design is
+  ready. Resolution: this slice only edits `save.settings.difficulty`; gameplay
+  physics, scoring, hazards, and hashes do not consume it yet.
+- Concern: options row navigation could regress fidelity or sound controls.
+  Resolution: tests cover all three rows and existing controls.
+- Concern: labels could overflow the 320x240-safe text area.
+  Resolution: use short fixed labels: `DIFF EASY`, `DIFF NORMAL`, and
+  `DIFF HARD`.
+- Concern: pause-opened Options could start saving settings from gameplay.
+  Resolution: difficulty changes remain in memory until existing explicit save
+  paths run.
+- Concern: emulator proof would conflict with the Johnny long-run test.
+  Resolution: verification remains host/Docker/headless only; DuckStation is
+  not launched.
