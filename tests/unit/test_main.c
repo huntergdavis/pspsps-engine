@@ -2606,6 +2606,149 @@ static void test_game_render_loaded_chaser_lunge_position(void)
     }
 }
 
+static void test_game_loaded_level_chaser_does_not_lunge_out_of_range(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3RenderList render;
+    const P3RenderCommand *chaser;
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    configure_moving_hazard_level(&level, "chaser");
+    level.width_tiles = 16u;
+    level.tile_span_count = 1u;
+    level.tile_cell_count = 16u;
+    level.tile_spans[0].x = 0u;
+    level.tile_spans[0].y = 3u;
+    level.tile_spans[0].len = 16u;
+    level.entities[0].x = 8u;
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    game.player_x = 16;
+    game.player_y = 32;
+
+    p3_game_build_render_list(&game, &render);
+    chaser = render_find_command(&render, P3_RENDER_SPRITE, "chaser");
+
+    EXPECT_TRUE(chaser != 0);
+    if (chaser != 0) {
+        EXPECT_TRUE(chaser->x == 128);
+        EXPECT_TRUE(chaser->y == 32);
+    }
+}
+
+static void test_game_loaded_level_chaser_requires_vertical_band(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3RenderList render;
+    const P3RenderCommand *chaser;
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    configure_moving_hazard_level(&level, "chaser");
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    game.player_x = 25;
+    game.player_y = 80;
+
+    p3_game_build_render_list(&game, &render);
+    chaser = render_find_command(&render, P3_RENDER_SPRITE, "chaser");
+
+    EXPECT_TRUE(chaser != 0);
+    if (chaser != 0) {
+        EXPECT_TRUE(chaser->x == 64);
+        EXPECT_TRUE(chaser->y == 32);
+    }
+}
+
+static void test_game_loaded_level_chaser_lunge_does_not_affect_boneling_patrol(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3RenderList render;
+    const P3RenderCommand *boneling;
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    configure_moving_hazard_level(&level, "boneling");
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    game.frame = P3_HAZARD_PATROL_PERIOD_FRAMES / 2u;
+    game.player_x = 25;
+    game.player_y = 32;
+
+    p3_game_build_render_list(&game, &render);
+    boneling = render_find_command(&render, P3_RENDER_SPRITE, "boneling");
+
+    EXPECT_TRUE(boneling != 0);
+    if (boneling != 0) {
+        EXPECT_TRUE(boneling->x == 32);
+        EXPECT_TRUE(boneling->y == 32);
+    }
+}
+
+static void test_game_loaded_level_can_stomp_lunging_chaser(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3Input input = {0u, 0u, 0u};
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    configure_moving_hazard_level(&level, "chaser");
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    game.player_x = 25;
+    game.player_y = 8;
+    game.player_vy = 9;
+    game.player_on_ground = 0u;
+
+    p3_game_step(&game, input_frame(&input, 0u));
+
+    EXPECT_TRUE(game.respawn_count == 0u);
+    EXPECT_TRUE(game.defeated_entities_mask == 1u);
+    EXPECT_TRUE(game.score == P3_ENEMY_STOMP_SCORE);
+    EXPECT_TRUE(game.player_y == 16);
+    EXPECT_TRUE(game.player_vy == P3_ENEMY_STOMP_BOUNCE_VELOCITY);
+}
+
+static void test_game_loaded_level_star_suppresses_lunging_chaser(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3Input input = {0u, 0u, 0u};
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    configure_moving_hazard_level(&level, "chaser");
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    game.player_x = 25;
+    game.player_y = 32;
+    game.player_vy = 0;
+    game.player_on_ground = 1u;
+    game.star_frames = 2u;
+
+    p3_game_step(&game, input_frame(&input, 0u));
+
+    EXPECT_TRUE(game.respawn_count == 0u);
+    EXPECT_TRUE(game.defeated_entities_mask == 0u);
+    EXPECT_TRUE(game.star_frames == 1u);
+    EXPECT_TRUE(game.score == 0u);
+}
+
 static void test_game_loaded_level_stomps_ground_hazard(void)
 {
     TestLevelPayloads payloads;
@@ -3361,6 +3504,11 @@ int main(void)
     test_game_loaded_level_chaser_lunges_left_on_alert();
     test_game_loaded_level_chaser_lunges_right_on_alert();
     test_game_render_loaded_chaser_lunge_position();
+    test_game_loaded_level_chaser_does_not_lunge_out_of_range();
+    test_game_loaded_level_chaser_requires_vertical_band();
+    test_game_loaded_level_chaser_lunge_does_not_affect_boneling_patrol();
+    test_game_loaded_level_can_stomp_lunging_chaser();
+    test_game_loaded_level_star_suppresses_lunging_chaser();
     test_game_loaded_level_stomps_ground_hazard();
     test_game_loaded_level_stomps_springer_hop();
     test_game_loaded_level_stomps_swooper_weave();
