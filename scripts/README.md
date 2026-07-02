@@ -3,6 +3,7 @@
 Planned scripts:
 
 - `build-docker-image.sh`
+- `build-assets.sh`
 - `build-ps1.sh`
 - `make-cd-image.sh`
 - `run-host-tests.sh`
@@ -11,4 +12,4 @@ Planned scripts:
 - `build-all.sh`
 
 Scripts should run from the repository root and keep generated files under
-`build-*`, `generated/`, or `scratch/`.
+`build-*`, `build-assets/`, `generated/`, or `scratch/`.

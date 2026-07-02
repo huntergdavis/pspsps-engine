@@ -12,6 +12,8 @@ container_user="$(id -u):$(id -g)"
 
 rm -f pspsps.bin pspsps.cue
 
+./scripts/build-assets.sh
+
 "${DOCKER_CMD[@]}" run --rm --platform linux/amd64 \
     --user "$container_user" \
     -v "$PWD":/project \

@@ -2,6 +2,7 @@
 /build*/
 /out/
 /dist/
+/build-assets/
 *.elf
 *.exe
 *.map
