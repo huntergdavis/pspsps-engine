@@ -416,6 +416,33 @@ static const char *fidelity_render_label(P3FidelityTier tier)
     }
 }
 
+static void push_debug_overlay(const P3Shell *shell, P3RenderList *out, uint32_t base_command_count)
+{
+    char row[32];
+
+    if (shell->debug_overlay_enabled == 0u) {
+        return;
+    }
+
+    snprintf(row, sizeof(row), "DBG F%06lu C%03lu", (unsigned long)shell->game.frame, (unsigned long)base_command_count);
+    p3_render_push_text(out, 168, 4, row, 0x7FE0u);
+
+    snprintf(row, sizeof(row), "%s CAM%04d", fidelity_render_label(shell->game.fidelity_tier), (int)shell->game.camera_x);
+    p3_render_push_text(out, 168, 16, row, 0x7FE0u);
+
+    snprintf(
+        row,
+        sizeof(row),
+        "MEM%06lu VR%03u",
+        (unsigned long)shell->debug_stats.memory_high_water_bytes,
+        (unsigned)shell->debug_stats.vram_pages_used
+    );
+    p3_render_push_text(out, 168, 28, row, 0x7FE0u);
+
+    snprintf(row, sizeof(row), "FATAL%04X", (unsigned)shell->debug_stats.last_fatal_code);
+    p3_render_push_text(out, 168, 40, row, 0x7FE0u);
+}
+
 const char *p3_shell_state_name(P3ShellState state)
 {
     switch (state) {
@@ -434,6 +461,8 @@ const char *p3_shell_state_name(P3ShellState state)
 
 void p3_shell_build_render_list(const P3Shell *shell, P3RenderList *out)
 {
+    uint32_t base_command_count;
+
     p3_render_list_init(out);
     p3_render_push_clear(out, 0x0000u);
     p3_render_push_text(out, 16, 16, "PSPSPS ENGINE", 0x7FFFu);
@@ -479,4 +508,7 @@ void p3_shell_build_render_list(const P3Shell *shell, P3RenderList *out)
         p3_render_push_text(out, 112, 112, "PAUSED", 0x7FFFu);
         break;
     }
+
+    base_command_count = out->count;
+    push_debug_overlay(shell, out, base_command_count);
 }

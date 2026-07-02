@@ -744,6 +744,34 @@ static void test_shell_debug_overlay_toggle_does_not_stop_gameplay(void)
     EXPECT_TRUE(shell.debug_stats.last_fatal_code == 0u);
 }
 
+static void test_shell_debug_overlay_render_hash_path(void)
+{
+    P3Shell shell;
+    P3RenderList normal;
+    P3RenderList overlay;
+    P3DebugStats stats = {123456u, 7u, 0x42u};
+
+    p3_shell_init(&shell);
+    shell.state = P3_SHELL_GAMEPLAY;
+    shell.game.frame = 5u;
+    p3_shell_build_render_list(&shell, &normal);
+    EXPECT_TRUE(normal.count == 32u);
+    EXPECT_TRUE(!render_contains_text(&normal, "DBG F000005 C032"));
+
+    p3_shell_set_debug_stats(&shell, &stats);
+    shell.debug_overlay_enabled = 1u;
+    p3_shell_build_render_list(&shell, &overlay);
+    EXPECT_TRUE(overlay.overflowed == 0u);
+    EXPECT_TRUE(overlay.count == normal.count + 4u);
+    EXPECT_TRUE(p3_render_list_hash(&overlay) != p3_render_list_hash(&normal));
+    EXPECT_TRUE(render_contains_text(&overlay, "DBG F000005 C032"));
+    EXPECT_TRUE(render_contains_text(&overlay, "TIER INDEXED CAM0000"));
+    EXPECT_TRUE(render_contains_text(&overlay, "MEM123456 VR007"));
+    EXPECT_TRUE(render_contains_text(&overlay, "FATAL0042"));
+    EXPECT_TRUE(overlay.commands[normal.count].type == P3_RENDER_TEXT);
+    EXPECT_TRUE(strcmp(overlay.commands[normal.count].id, "DBG F000005 C032") == 0);
+}
+
 static void test_shell_start_game_uses_installed_level(void)
 {
     TestLevelPayloads payloads;
@@ -1166,6 +1194,7 @@ int main(void)
     test_shell_high_scores_render_empty();
     test_shell_options_cycles_fidelity();
     test_shell_debug_overlay_toggle_does_not_stop_gameplay();
+    test_shell_debug_overlay_render_hash_path();
     test_shell_start_game_uses_installed_level();
     test_shell_vertical_slice_flow();
     test_scores_higher_better_stable_ties();
