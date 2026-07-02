@@ -2,6 +2,15 @@
 
 Status: active implementation ledger.
 
+Current pass scope:
+
+- Close the open Milestone 5 asset import steps with checked-in golden
+  fixtures: initial scamper sprites and `yard-romp-1` level IR.
+- Close the open Milestone 6/7 vertical-slice steps with host-tested gameplay
+  state, render commands, player control, fidelity tier switching, and shell
+  flow.
+- Keep validation headless-only; do not launch DuckStation during this pass.
+
 Policy:
 
 - Make a git commit for every plan document, ported skill, and implementation
@@ -123,4 +132,3 @@ Steps:
 | 7.2 | Fidelity tier switching changes render assets only | State hash unchanged across tiers | `core: add fidelity tier switching` |
 | 7.3 | Title -> menu -> game -> pause -> title loop | Shell replay passes | `core: wire vertical slice shell flow` |
 | 7.4 | Full headless validation script | `scripts/build-all.sh` without emulator | `scripts: add full headless validation` |
-
