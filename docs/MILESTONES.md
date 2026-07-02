@@ -1,6 +1,6 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-33 implemented and headless-verified; Milestone 34 in progress.
+Status: Milestones 0-34 implemented and headless-verified.
 
 Current pass scope:
 
@@ -9,7 +9,7 @@ Current pass scope:
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: in progress.
+Result: completed.
 
 Latest headless verification:
 
@@ -28,7 +28,7 @@ Passed:
   storage/SPI symbols, tile collision helper symbols, sprite VRAM budget, and
   text/data/bss budget, plus `P2D` bundle headers/chunks/CRCs/budgets and PS1
   CD probe symbols.
-- Latest PS1 ELF size: text 59164, data 30, bss 68784, total 127978 bytes.
+- Latest PS1 ELF size: text 59328, data 30, bss 68784, total 128142 bytes.
 - Latest sprite asset budget: 15 sprites, 74 frames, 26112-byte atlas,
   480-byte CLUTs, 26592 bytes total VRAM.
 - Latest P2D bundle budget: `COMMON.P2D` 34816 bytes / 4 chunks,
@@ -1568,3 +1568,27 @@ Red-team notes and resolutions:
 - Concern: emulator proof would conflict with the Johnny long-run test.
   Resolution: verification remains host/Docker/headless only; DuckStation is
   not launched.
+
+Implemented runtime behavior:
+
+- `chaser` no longer uses the generic ground-patrol triangle while alerting;
+  it resolves a small horizontal lunge toward the player's center instead.
+- Alerting is stateless and bounded: the player must be within 64 horizontal
+  pixels and 24 vertical pixels of the chaser's authored row, and the lunge is
+  capped at 24 pixels.
+- The lunge is applied in the shared loaded-entity position helper, so render,
+  hazard contact, stomp checks, defeated hiding, and camera scrolled render
+  paths use the same resolved position.
+- Chaser positions remain clamped to loaded-level bounds.
+- Out-of-range chasers and chasers with vertical player mismatch stay at their
+  authored position rather than lunging through platforms.
+- `boneling` and `rollo` continue using their previous triangle patrols.
+- A lunging chaser can still be stomped from above, can still be suppressed by
+  star immunity, and still obeys defeated-entity hiding after a stomp.
+- No-level gameplay keeps the existing replay hash assertions.
+- Host tests cover left/right alert contact, alert render coordinates,
+  out-of-range no-lunge rendering, vertical-band gating, boneling patrol
+  stability, lunging-chaser stomp, star-immunity suppression, and no-level
+  replay stability.
+- Full headless validation passed with host tests, Docker PS1 build, CD image
+  generation, and artifact validation; DuckStation was not launched.
