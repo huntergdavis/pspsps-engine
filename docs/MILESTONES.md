@@ -1,16 +1,16 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-41 implemented and headless-verified; Milestone 42 in progress.
+Status: Milestones 0-42 implemented and headless-verified.
 
 Current pass scope:
 
-- Add an explicit completion-screen save action with memory-card status
-  feedback and no autosave.
+- Completion screen now exposes an explicit Square save action with memory-card
+  status feedback and no autosave.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: in progress.
+Result: completed.
 
 Latest headless verification:
 
@@ -29,7 +29,7 @@ Passed:
   storage/SPI symbols, tile collision helper symbols, shell/audio symbols, PS1
   resident audio symbols/budget, sprite VRAM budget, and text/data/bss budget,
   plus `P2D` bundle headers/chunks/CRCs/budgets and PS1 CD probe symbols.
-- Latest PS1 ELF size: text 65836, data 34, bss 68788, total 134658 bytes.
+- Latest PS1 ELF size: text 66032, data 34, bss 68788, total 134854 bytes.
 - Latest resident audio budget: SPU start `0x1010`, 8 voices, 64-byte samples,
   512-byte resident bank.
 - Latest resident SFX manifest: 8 slots, 512-byte bank, 64-byte samples,
@@ -2102,3 +2102,25 @@ Red-team notes and resolutions:
 - Concern: emulator proof would conflict with the Johnny long-run test.
   Resolution: verification remains host/Docker/headless only; DuckStation is
   not launched.
+
+Implemented runtime behavior:
+
+- The run-complete screen renders `SQUARE SAVE` inside the 320x240-safe shell
+  layout.
+- Save status text stays hidden until the player attempts a completion-screen
+  save.
+- Pressing Square on the completion screen writes the current save payload
+  through the configured `P3Storage`, stays on the completion screen, and
+  reports `SAVE ok` or `SAVE failed`.
+- Completion still does not autosave; storage writes are limited to existing
+  menu save/load behavior plus the explicit completion Square action.
+- New gameplay sessions and newly completed runs clear the completion save
+  prompt state so stale failure/success text does not leak between attempts.
+- Completion save audio uses the existing shell confirm path and respects mute.
+- Host tests cover initial prompt rendering, OK saves, no-storage/fail paths,
+  persisted high-score bytes, muted behavior, prompt reset across retry/new
+  completion, no autosave, and deterministic render state.
+- Artifact validation now checks for the completion save action, save-attempt
+  flag, and explicit storage save call in shared shell sources.
+- Full headless validation passed with host tests, Docker PS1 build, CD image
+  generation, and artifact validation; DuckStation was not launched.
