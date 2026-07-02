@@ -1,16 +1,16 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-21 implemented and headless-verified; Milestone 22 in progress.
+Status: Milestones 0-22 implemented and headless-verified.
 
 Current pass scope:
 
-- Loaded level goal coordinates will render as a goal marker and latch a
+- Loaded level goal coordinates now render as a goal marker and latch a
   deterministic completion frame when the player reaches them.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: in progress.
+Result: completed.
 
 Latest headless verification:
 
@@ -21,15 +21,15 @@ Latest headless verification:
 Passed:
 
 - Host CTest suite: `p3_unit_tests` and `assetc_initial_sprites`.
-- Docker PS1 build: `build-ps1/pspsps.exe` at 54 KB.
-- Docker CD image generation: `pspsps.bin` at 177 KB and `pspsps.cue`.
+- Docker PS1 build: `build-ps1/pspsps.exe` at 56 KB.
+- Docker CD image generation: `pspsps.bin` at 180 KB and `pspsps.cue`.
 - Artifact validator: executable/image layout, PS1 runtime symbols, generated
   sprite asset artifacts, runtime P2D sprite loading symbols, rejection of
   embedded atlas/CLUT symbols, runtime P2D level loading symbols, PS1
   storage/SPI symbols, tile collision helper symbols, sprite VRAM budget, and
   text/data/bss budget, plus `P2D` bundle headers/chunks/CRCs/budgets and PS1
   CD probe symbols.
-- Latest PS1 ELF size: text 53136, data 30, bss 66736, total 119902 bytes.
+- Latest PS1 ELF size: text 53472, data 30, bss 66736, total 120238 bytes.
 - Latest sprite asset budget: 4 sprites, 46 frames, 23808-byte atlas, 128-byte
   CLUTs, 23936 bytes total VRAM.
 - Latest P2D bundle budget: `COMMON.P2D` 32768 bytes / 4 chunks,
@@ -851,3 +851,20 @@ Red-team notes and resolutions:
 - Concern: emulator proof would conflict with the Johnny long-run test.
   Resolution: verification remains host/Docker/headless only; DuckStation is not
   launched.
+
+Implemented runtime behavior:
+
+- `P3Game` now exposes loaded-level completion state through `goal_reached` and
+  `completion_frame`, both reset on game init or level install.
+- Goal overlap uses the same 16x16 AABB convention as entities and pickups, and
+  latches the current core frame exactly once.
+- Loaded-level state hashes include goal completion state; no-level gameplay
+  skips those fields so the existing fallback replay hash remains asserted.
+- The loaded-level renderer emits a `flag` sprite command at `goal_x`/`goal_y`
+  using the same camera transform and viewport culling as entities.
+- The PS1 renderer can display the marker through its existing unknown-sprite
+  primitive fallback until dedicated flag art exists.
+- Host tests cover one-shot completion latching, reset on level clear, default
+  goal marker visibility, and scrolled camera marker coordinates.
+- Full headless validation passed with host tests, Docker PS1 build, CD image
+  generation, and artifact validation; DuckStation was not launched.
