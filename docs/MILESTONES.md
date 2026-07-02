@@ -1,16 +1,16 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-23 implemented and headless-verified.
+Status: Milestones 0-23 implemented and headless-verified; Milestone 24 in progress.
 
 Current pass scope:
 
-- The shell now consumes loaded-level completion by inserting an in-memory high
-  score and routing to the high-score screen.
+- Loaded level checkpoints will activate deterministic respawn points, and
+  falling below the level will return the player to the active respawn point.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: completed.
+Result: in progress.
 
 Latest headless verification:
 
@@ -922,3 +922,38 @@ Implemented runtime behavior:
   call counts, signed-score clamp, and attract-mode isolation.
 - Full headless validation passed with host tests, Docker PS1 build, CD image
   generation, and artifact validation; DuckStation was not launched.
+
+## Milestone 24: Loaded-Level Checkpoint Respawn
+
+Goal: make parsed loaded-level checkpoints activate deterministic respawn points
+and return the player to the active respawn point after falling below the level.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 24.1 | Milestone plan and red-team notes | Reviewable doc commit | `docs: plan checkpoint respawn slice` |
+| 24.2 | `P3Game` tracks active checkpoint and respawn coordinates | Host tests cover checkpoint activation and spawn fallback | `core: activate loaded level checkpoints` |
+| 24.3 | Loaded-level fall-out respawns player at active checkpoint/spawn | Host tests cover fall respawn, score/pickup preservation, and camera reset | `core: respawn below loaded levels` |
+| 24.4 | Full headless validation evidence recorded | `./scripts/build-all.sh` | `docs: record checkpoint respawn slice` |
+
+Red-team notes and resolutions:
+
+- Concern: this could overclaim a lives/death system. Resolution: this slice
+  only implements deterministic fall-out respawn; damage, lives, death
+  animation, invulnerability, hazards, and continue screens remain later work.
+- Concern: respawn could erase collected pickups or score unexpectedly.
+  Resolution: respawn resets only player position, velocity, floor state, and
+  camera; score, treats, collected pickup bits, and goal state are preserved.
+- Concern: checkpoint coordinates might not be on solid ground. Resolution:
+  respawn uses the authored checkpoint coordinate, then applies the same
+  loaded-level floor snap used by spawn install when a solid floor is present.
+- Concern: falling forever could hide bugs in loaded levels. Resolution:
+  loaded gameplay now treats player top Y below level pixel height as a
+  deterministic fall-out condition and increments a respawn counter.
+- Concern: no-level fallback replay hashes could move. Resolution: checkpoint
+  and fall-out respawn logic are loaded-level-only; the no-level replay hash
+  remains asserted.
+- Concern: emulator proof would conflict with the Johnny long-run test.
+  Resolution: verification remains host/Docker/headless only; DuckStation is not
+  launched.
