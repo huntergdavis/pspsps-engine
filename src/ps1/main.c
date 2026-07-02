@@ -21,6 +21,7 @@ int main(void)
     P3Storage storage;
     P3Level level;
     P3Shell shell;
+    P3DebugStats debug_stats = {0u, 0u, 0u};
     P3Input input = {0u, 0u, 0u};
     P3RenderList render_list;
 
@@ -47,6 +48,8 @@ int main(void)
     for (;;) {
         p3_ps1_input_read(&input);
         p3_shell_step(&shell, &input);
+        debug_stats.vram_pages_used = assets.sprites_uploaded != 0u ? 1u : 0u;
+        p3_shell_set_debug_stats(&shell, &debug_stats);
         p3_shell_build_render_list(&shell, &render_list);
         p3_ps1_renderer_render(&renderer, &render_list);
     }
