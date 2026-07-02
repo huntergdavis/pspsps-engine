@@ -110,11 +110,22 @@ static void go_save_load(P3Shell *shell)
     reset_idle(shell);
 }
 
-static void go_options(P3Shell *shell)
+static void go_options(P3Shell *shell, P3ShellState return_state)
 {
     shell->state = P3_SHELL_OPTIONS;
     shell->options_menu_item = P3_OPTIONS_MENU_FIDELITY;
+    shell->options_return_state = return_state;
     reset_idle(shell);
+}
+
+static void return_from_options(P3Shell *shell)
+{
+    if (shell->options_return_state == P3_SHELL_PAUSE) {
+        shell->state = P3_SHELL_PAUSE;
+        reset_idle(shell);
+        return;
+    }
+    go_main_menu(shell);
 }
 
 static void start_gameplay(P3Shell *shell)
@@ -170,6 +181,7 @@ void p3_shell_init_with_storage(P3Shell *shell, P3Storage *storage)
     shell->menu_item = P3_MENU_START_GAME;
     shell->save_menu_item = P3_SAVE_MENU_SAVE;
     shell->options_menu_item = P3_OPTIONS_MENU_FIDELITY;
+    shell->options_return_state = P3_SHELL_MAIN_MENU;
     shell->debug_overlay_enabled = 0u;
     shell->idle_frames = 0u;
     shell->attract_frames = 0u;
@@ -285,7 +297,7 @@ static void step_options(P3Shell *shell, const P3Input *input)
 {
     if ((input->pressed & P3_BUTTON_CIRCLE) != 0u) {
         shell_play_sfx(shell, P3_AUDIO_SFX_UI_BACK);
-        go_main_menu(shell);
+        return_from_options(shell);
         return;
     }
     if ((input->pressed & P3_BUTTON_DOWN) != 0u) {
@@ -447,7 +459,7 @@ void p3_shell_step(P3Shell *shell, const P3Input *input)
                 shell->state = P3_SHELL_HIGH_SCORES;
                 break;
             case P3_MENU_OPTIONS:
-                go_options(shell);
+                go_options(shell, P3_SHELL_MAIN_MENU);
                 return;
             default:
                 shell->state = P3_SHELL_TITLE;
@@ -528,6 +540,10 @@ void p3_shell_step(P3Shell *shell, const P3Input *input)
         } else if ((input->pressed & P3_BUTTON_CROSS) != 0u) {
             shell_play_sfx(shell, P3_AUDIO_SFX_UI_CONFIRM);
             start_gameplay(shell);
+            return;
+        } else if ((input->pressed & P3_BUTTON_TRIANGLE) != 0u) {
+            shell_play_sfx(shell, P3_AUDIO_SFX_UI_CONFIRM);
+            go_options(shell, P3_SHELL_PAUSE);
             return;
         } else if ((input->pressed & P3_BUTTON_CIRCLE) != 0u) {
             shell_play_sfx(shell, P3_AUDIO_SFX_UI_BACK);
