@@ -72,6 +72,9 @@ require_text "RUN COMPLETE" src/core/p3_shell.c
 require_text "SQUARE SAVE" src/core/p3_shell.c
 require_text "completion_save_attempted" src/core/p3_shell.h
 require_text "p3_storage_save(shell->storage, &shell->save)" src/core/p3_shell.c
+require_text "TRIANGLE OPTIONS" src/core/p3_shell.c
+require_text "options_return_state" src/core/p3_shell.h
+require_text "go_options(shell, P3_SHELL_PAUSE)" src/core/p3_shell.c
 
 if [ -f build-ps1/pspsps.elf ]; then
     require_file build-ps1/pspsps.elf
