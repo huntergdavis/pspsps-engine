@@ -4,13 +4,13 @@ Status: Milestones 0-15 implemented and headless-verified.
 
 Current pass scope:
 
-- PS1 runtime now loads the initial sprite atlas, CLUTs, frame table, and
-  sprite metadata from `COMMON.P2D` chunks on the CD image.
-- Embedded generated sprite arrays are no longer linked into the PS1
-  executable; generated files remain test/golden artifacts only.
+- PS1 runtime will load `LEVEL001.P2D` level chunks into a shared core level
+  representation and gameplay will render from that parsed data.
+- The existing tiny hardcoded scene remains a fallback until the level bundle is
+  fully validated and installed.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: completed.
+Result: in progress.
 
 Latest headless verification:
 
@@ -499,3 +499,40 @@ Implemented runtime behavior:
 - Artifact validation now requires `p3_ps1_assets_load_from_cd` and
   `p3_ps1_cd_read_common_chunk` in the map, and rejects
   `p3_ps1_sprite_atlas_words` / `p3_ps1_sprite_clut_words`.
+
+## Milestone 16: Runtime P2D Level Chunks
+
+Goal: make gameplay consume parsed `LEVEL001.P2D` level chunks instead of only
+the compiled-in tiny scene, while preserving deterministic host tests and PS1
+primitive fallback behavior.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 16.1 | Milestone plan and red-team notes | Reviewable doc commit | `docs: plan runtime p2d level chunks` |
+| 16.2 | Shared `p3_level` parser for level header, tile kinds, entity kinds, tile spans, entities, checkpoints, and props | Host unit tests cover valid and invalid chunks | `core: parse p2d level chunks` |
+| 16.3 | Gameplay can render from an installed `P3Level` and falls back to the tiny scene if none is installed | Host gameplay/render tests cover loaded and fallback paths | `core: render loaded level` |
+| 16.4 | PS1 runtime reads `LEVEL001.P2D` chunks, validates them through `p3_level`, and installs the level before gameplay | Docker PS1 build links level loader symbols | `ps1: load level chunks from cd` |
+| 16.5 | Artifact validator checks level loader symbols and full headless evidence | `./scripts/build-all.sh` | `docs: record runtime p2d level chunks` |
+
+Red-team notes and resolutions:
+
+- Concern: parsing level chunks only on PS1 could diverge from host gameplay
+  tests. Resolution: parsing lives in shared core code and is unit-tested on the
+  host; PS1 only supplies chunk bytes.
+- Concern: partial CD reads could install corrupt or incomplete level state.
+  Resolution: chunks are parsed into a staging `P3Level`; gameplay only receives
+  the level after every required chunk validates.
+- Concern: the level bundle is wider than the current static 320px viewport.
+  Resolution: this slice uses a fixed viewport and culls/expands only visible
+  tile cells; camera scrolling remains a later gameplay slice.
+- Concern: real level entities contain kinds without sprite assets yet.
+  Resolution: render commands preserve entity kind ids; known ids use textured
+  sprites and unknown ids continue through the existing primitive fallback.
+- Concern: render-list overflow could be hidden by expanding tile spans.
+  Resolution: level render code checks push return values, culls to the current
+  viewport, and host tests assert no overflow for the bundled level.
+- Concern: emulator proof would conflict with the Johnny long-run test.
+  Resolution: verification remains host/Docker/headless only; DuckStation is not
+  launched.
