@@ -1,16 +1,16 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-16 implemented and headless-verified.
+Status: Milestones 0-16 implemented and headless-verified; Milestone 17 in progress.
 
 Current pass scope:
 
-- PS1 runtime now loads `LEVEL001.P2D` level chunks into a shared core level
-  representation and gameplay renders from that parsed data.
-- The existing tiny hardcoded scene remains a fallback if the level bundle is
-  missing or fails validation.
+- Gameplay will treat loaded levels as world-space data wider than one screen,
+  with player bounds and a deterministic horizontal camera.
+- The existing tiny hardcoded scene remains a no-camera fallback if the level
+  bundle is missing or fails validation.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: completed.
+Result: in progress.
 
 Latest headless verification:
 
@@ -553,3 +553,37 @@ Implemented runtime behavior:
 - Artifact validation now requires `p3_level_parse_chunks`,
   `p3_shell_set_level`, `p3_ps1_cd_read_level001_chunk`, and
   `p3_ps1_level_load_from_cd` in the PS1 map.
+
+## Milestone 17: Level Camera And Bounds
+
+Goal: make gameplay interpret loaded level coordinates as world-space
+coordinates, clamp the player to the loaded level width, and render the current
+viewport through a deterministic camera, while preserving the no-level tiny
+scene fallback.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 17.1 | Milestone plan and red-team notes | Reviewable doc commit | `docs: plan level camera slice` |
+| 17.2 | `P3Game` owns camera state and level-aware player X bounds | Host unit tests prove camera clamp and movement | `core: add level camera bounds` |
+| 17.3 | Loaded-level render path subtracts camera X from tiles/entities/player and keeps visible culling bounded | Host render tests prove scrolled viewport commands and no overflow | `core: render level camera viewport` |
+| 17.4 | Full headless validation evidence recorded | `./scripts/build-all.sh` | `docs: record level camera slice` |
+
+Red-team notes and resolutions:
+
+- Concern: camera motion could become a hidden gameplay input. Resolution:
+  player position remains world-space and input/physics do not read camera
+  state; camera is derived after movement and included in the deterministic
+  state hash.
+- Concern: scrolling could explode render command counts when tile spans are
+  expanded. Resolution: tile cells and entities are culled against the 320x240
+  viewport after camera transform before render commands are pushed.
+- Concern: a loaded level narrower than the screen could produce negative or
+  unstable camera bounds. Resolution: camera max clamps to zero when world width
+  is less than or equal to the screen width.
+- Concern: the tiny fallback scene could regress. Resolution: no-level gameplay
+  keeps camera at zero and the existing render hash remains asserted.
+- Concern: emulator proof would conflict with the Johnny long-run test.
+  Resolution: verification remains host/Docker/headless only; DuckStation is not
+  launched.
