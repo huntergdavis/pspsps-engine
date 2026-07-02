@@ -34,11 +34,15 @@ void p3_scores_init(P3ScoreTable *table, P3ScoreSort sort)
     table->sort = sort;
 }
 
-int p3_scores_insert(P3ScoreTable *table, int32_t value, const char *name)
+int p3_scores_insert_rank(P3ScoreTable *table, int32_t value, const char *name, uint32_t *out_rank)
 {
     uint32_t insert_at = table->count;
     uint32_t i;
     P3ScoreEntry entry;
+
+    if (out_rank != 0) {
+        *out_rank = 0u;
+    }
 
     for (i = 0u; i < table->count; i++) {
         if (score_is_better(table->sort, value, table->entries[i].value)) {
@@ -63,7 +67,15 @@ int p3_scores_insert(P3ScoreTable *table, int32_t value, const char *name)
         table->entries[i] = table->entries[i - 1u];
     }
     table->entries[insert_at] = entry;
+    if (out_rank != 0) {
+        *out_rank = insert_at + 1u;
+    }
     return 1;
+}
+
+int p3_scores_insert(P3ScoreTable *table, int32_t value, const char *name)
+{
+    return p3_scores_insert_rank(table, value, name, 0);
 }
 
 const P3ScoreEntry *p3_scores_entry(const P3ScoreTable *table, uint32_t index)
@@ -73,4 +85,3 @@ const P3ScoreEntry *p3_scores_entry(const P3ScoreTable *table, uint32_t index)
     }
     return &table->entries[index];
 }
-

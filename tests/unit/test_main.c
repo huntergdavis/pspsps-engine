@@ -1764,11 +1764,15 @@ static void test_scores_higher_better_stable_ties(void)
 {
     P3ScoreTable table;
     const P3ScoreEntry *entry;
+    uint32_t rank = 99u;
 
     p3_scores_init(&table, P3_SCORE_HIGHER_BETTER);
-    EXPECT_TRUE(p3_scores_insert(&table, 100, "AAA"));
-    EXPECT_TRUE(p3_scores_insert(&table, 200, "BBB"));
-    EXPECT_TRUE(p3_scores_insert(&table, 100, "CCC"));
+    EXPECT_TRUE(p3_scores_insert_rank(&table, 100, "AAA", &rank));
+    EXPECT_TRUE(rank == 1u);
+    EXPECT_TRUE(p3_scores_insert_rank(&table, 200, "BBB", &rank));
+    EXPECT_TRUE(rank == 1u);
+    EXPECT_TRUE(p3_scores_insert_rank(&table, 100, "CCC", &rank));
+    EXPECT_TRUE(rank == 3u);
     EXPECT_TRUE(table.count == 3u);
 
     entry = p3_scores_entry(&table, 0u);
@@ -1784,14 +1788,17 @@ static void test_scores_capacity_and_lower_better(void)
 {
     P3ScoreTable table;
     const P3ScoreEntry *entry;
+    uint32_t rank = 99u;
 
     p3_scores_init(&table, P3_SCORE_LOWER_BETTER);
     for (int32_t i = 0; i < (int32_t)P3_SCORE_CAPACITY; i++) {
         EXPECT_TRUE(p3_scores_insert(&table, 1000 + i, "DOG"));
     }
     EXPECT_TRUE(table.count == P3_SCORE_CAPACITY);
-    EXPECT_TRUE(!p3_scores_insert(&table, 5000, "BAD"));
-    EXPECT_TRUE(p3_scores_insert(&table, 500, "WIN"));
+    EXPECT_TRUE(!p3_scores_insert_rank(&table, 5000, "BAD", &rank));
+    EXPECT_TRUE(rank == 0u);
+    EXPECT_TRUE(p3_scores_insert_rank(&table, 500, "WIN", &rank));
+    EXPECT_TRUE(rank == 1u);
     EXPECT_TRUE(table.count == P3_SCORE_CAPACITY);
 
     entry = p3_scores_entry(&table, 0u);

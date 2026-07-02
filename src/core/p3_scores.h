@@ -26,7 +26,7 @@ typedef struct P3ScoreTable {
 
 void p3_scores_init(P3ScoreTable *table, P3ScoreSort sort);
 int p3_scores_insert(P3ScoreTable *table, int32_t value, const char *name);
+int p3_scores_insert_rank(P3ScoreTable *table, int32_t value, const char *name, uint32_t *out_rank);
 const P3ScoreEntry *p3_scores_entry(const P3ScoreTable *table, uint32_t index);
 
 #endif
-
