@@ -1,6 +1,6 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-7 implemented and headless-verified.
+Status: Milestones 0-8 implemented and headless-verified.
 
 Current pass scope:
 
@@ -22,9 +22,11 @@ Latest headless verification:
 Passed:
 
 - Host CTest suite: `p3_unit_tests` and `assetc_initial_sprites`.
-- Docker PS1 build: `build-ps1/pspsps.exe`.
+- Docker PS1 build: `build-ps1/pspsps.exe` at 26 KB.
 - Docker CD image generation: `pspsps.bin` and `pspsps.cue`.
-- Artifact validator: executable/image layout checks.
+- Artifact validator: executable/image layout, PS1 runtime symbols, and
+  text/data/bss budget.
+- Latest PS1 ELF size: text 22632, data 20, bss 4672, total 27324 bytes.
 
 DuckStation was not launched.
 
@@ -149,3 +151,29 @@ Steps:
 | 7.2 | Fidelity tier switching changes render assets only | State hash unchanged across tiers | `core: add fidelity tier switching` |
 | 7.3 | Title -> menu -> game -> pause -> title loop | Shell replay passes | `core: wire vertical slice shell flow` |
 | 7.4 | Full headless validation script | `scripts/build-all.sh` without emulator | `scripts: add full headless validation` |
+
+## Milestone 8: Real PS1 Runtime Binding
+
+Goal: make the host-tested shell/gameplay slice execute as a real PS1 runtime
+without launching an emulator.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 8.1 | PS1 target links `pspsps_core` instead of only `p3_version` | `./scripts/build-ps1.sh clean` | `ps1: link shared core` |
+| 8.2 | Primitive-only PS1 renderer consumes `P3RenderList` | PS1 build produces 24 KB exe; no `FntLoad` path | `ps1: render shell command lists` |
+| 8.3 | Timer/SIO SPI controller adapter feeds `P3Input` | PS1 build produces 26 KB exe | `ps1: add controller input loop` |
+| 8.4 | Artifact validator checks PS1 runtime symbols and ELF size budget | `./scripts/validate-artifacts.sh` | `scripts: validate ps1 runtime symbols` |
+| 8.5 | Runtime render/input lessons captured as a repo skill | Skill doc committed | `skills: add ps1 runtime workflow` |
+
+Implemented runtime behavior:
+
+- Boot initializes the PS1 GPU and renders the real shell title/menu command
+  lists through double-buffered ordering tables.
+- Text is drawn with a primitive block font, avoiding the Johnny `FntLoad`
+  CD-boot risk.
+- Cross/Start/Circle/D-pad are mapped from PS1 pad state into core `P3Input`
+  edges via the SPI controller poller.
+- Gameplay, pause, and title/menu transitions now run from the same core state
+  used by host replay tests.
