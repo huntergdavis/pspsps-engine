@@ -1,6 +1,6 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-38 implemented and headless-verified; Milestone 39 in progress.
+Status: Milestones 0-39 implemented and headless-verified.
 
 Current pass scope:
 
@@ -9,7 +9,7 @@ Current pass scope:
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: in progress.
+Result: completed.
 
 Latest headless verification:
 
@@ -28,7 +28,7 @@ Passed:
   storage/SPI symbols, tile collision helper symbols, shell/audio symbols, PS1
   resident audio symbols/budget, sprite VRAM budget, and text/data/bss budget,
   plus `P2D` bundle headers/chunks/CRCs/budgets and PS1 CD probe symbols.
-- Latest PS1 ELF size: text 64572, data 34, bss 68788, total 133394 bytes.
+- Latest PS1 ELF size: text 64988, data 34, bss 68788, total 133810 bytes.
 - Latest resident audio budget: SPU start `0x1010`, 8 voices, 64-byte samples,
   512-byte resident bank.
 - Latest sprite asset budget: 15 sprites, 74 frames, 26112-byte atlas,
@@ -1898,3 +1898,28 @@ Red-team notes and resolutions:
 - Concern: emulator proof would conflict with the Johnny long-run test.
   Resolution: verification remains host/Docker/headless only; DuckStation is
   not launched.
+
+Implemented runtime behavior:
+
+- Added an options selected-row state with fidelity and sound rows; fidelity
+  remains the default row when entering options.
+- Options rendering now shows the current fidelity tier and `SOUND ON/OFF`
+  while preserving the existing exact fidelity labels used by host tests.
+- Up/Down move between options rows and emit deterministic UI move audio when
+  unmuted.
+- Cross/Right on the fidelity row still cycles fidelity forward, and Left
+  cycles backward.
+- Cross/Right/Left on the sound row toggles `save.settings.sound_muted`; muting
+  suppresses the toggle sound, and unmuting emits `ui_confirm` after the
+  setting flips back on.
+- `P3Shell` suppresses platform-facing UI, gameplay, and attract audio while
+  muted, but `P3Game` continues to emit its own last-step game audio events.
+- Boot-loaded saves with `sound_muted=1` suppress title/menu UI audio
+  immediately.
+- Save/load persistence uses the existing versioned save payload; toggled mute
+  survives storage save and boot load.
+- Host tests cover options row rendering/navigation, toggle-on/off audio
+  behavior, muted gameplay and attract silence, boot-loaded mute silence,
+  save/load persistence, and gameplay/render hash independence.
+- Full headless validation passed with host tests, Docker PS1 build, CD image
+  generation, and artifact validation; DuckStation was not launched.
