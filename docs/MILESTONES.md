@@ -1,15 +1,16 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-50 implemented and headless-verified.
+Status: Milestones 0-50 implemented and headless-verified; Milestone 51 in
+progress.
 
 Current pass scope:
 
-- Reduced-camera-motion accessibility is now configurable and persisted.
+- Add an explicit retry path to the Save/Load screen.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: completed.
+Result: in progress.
 
 Latest headless verification:
 
@@ -2558,3 +2559,37 @@ Implemented runtime behavior:
   label, game camera API/map symbol, and shell/game behavior tests.
 - Full headless validation passed with host tests, Docker PS1 build, CD image
   generation, and artifact validation; DuckStation was not launched.
+
+## Milestone 51: Save Load Retry Row
+
+Goal: make the Save/Load screen match the shell design by exposing an explicit
+Retry command that repeats the last memory-card action while keeping Continue as
+the non-blocking escape path.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 51.1 | Milestone plan and red-team notes | Reviewable doc commit | `docs: plan save load retry row` |
+| 51.2 | Save/Load renders and navigates Save, Load, Retry, Continue | Host shell tests cover row order, wrap, render text, and 320x240-safe layout | `core: render save load retry row` |
+| 51.3 | Retry repeats the last Save or Load action, defaulting to Load | Host shell/storage tests cover failed load retry success, failed save retry, default retry, status updates, audio, and no accidental exit | `core: wire save load retry action` |
+| 51.4 | Artifact validation and full evidence recorded | `./scripts/build-all.sh` | `docs: record save load retry row` |
+
+Red-team notes and resolutions:
+
+- Concern: Retry could hide which operation it will repeat.
+  Resolution: track the last card action in `P3Shell`; default it to Load when
+  entering Save/Load from the menu, update it on explicit Save/Load actions, and
+  keep Retry deterministic.
+- Concern: Retry could become a loop that traps the player on no-card/full/
+  corrupt states. Resolution: Continue and Circle remain available and tests
+  assert Retry does not exit or block.
+- Concern: Retry could accidentally write when the last action was Load.
+  Resolution: tests cover separate failed-load and failed-save retry paths and
+  storage call counts.
+- Concern: adding a fourth row could crowd the 320x240 menu.
+  Resolution: keep rows at 88/104/120/136 and move status down to 168, still
+  inside the safe area.
+- Concern: emulator proof would conflict with the Johnny long-run test.
+  Resolution: verification remains host/Docker/headless only; DuckStation is
+  not launched.
