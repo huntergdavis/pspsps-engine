@@ -3,7 +3,7 @@
     "max_colors_per_sprite": 16,
     "max_frame_pixels": 256
   },
-  "count": 4,
+  "count": 15,
   "format": "pspsps-sprite-pack-v1",
   "source": {
     "munchii": "/home/hunter/workspace/scamper-engine/engine/src/munchii.rs",
@@ -834,6 +834,368 @@
           "frames": [
             {
               "glyph_rows": [
+                "  ___  ",
+                "<(o o)>",
+                " n   n "
+              ],
+              "rows": [
+                "0011100",
+                "1120211",
+                "0100010"
+              ]
+            },
+            {
+              "glyph_rows": [
+                "  ___  ",
+                "<(o o)>",
+                "  n n  "
+              ],
+              "rows": [
+                "0011100",
+                "1120211",
+                "0010100"
+              ]
+            },
+            {
+              "glyph_rows": [
+                "  ___  ",
+                "<(o o)>",
+                " n   n "
+              ],
+              "rows": [
+                "0011100",
+                "1120211",
+                "0100010"
+              ]
+            },
+            {
+              "glyph_rows": [
+                "  ___  ",
+                "<(o o)>",
+                "  n n  "
+              ],
+              "rows": [
+                "0011100",
+                "1120211",
+                "0010100"
+              ]
+            }
+          ],
+          "name": "walk"
+        }
+      ],
+      "height": 3,
+      "id": "boneling",
+      "palette": [
+        {
+          "glyphs": " ",
+          "index": 0,
+          "ps1_bgr555": 0,
+          "rgb": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "glyphs": "_<()>n",
+          "index": 1,
+          "ps1_bgr555": 27549,
+          "rgb": [
+            236,
+            230,
+            212
+          ]
+        },
+        {
+          "glyphs": "o",
+          "index": 2,
+          "ps1_bgr555": 3205,
+          "rgb": [
+            40,
+            32,
+            28
+          ]
+        }
+      ],
+      "role": "creature",
+      "stats": {
+        "frames": 4,
+        "palette_entries": 3,
+        "pixels": 84
+      },
+      "width": 7
+    },
+    {
+      "animations": [
+        {
+          "fps": 8,
+          "frames": [
+            {
+              "glyph_rows": [
+                "(/==o>",
+                "  vv  "
+              ],
+              "rows": [
+                "111121",
+                "001100"
+              ]
+            },
+            {
+              "glyph_rows": [
+                "(=/=o>",
+                "  vv  "
+              ],
+              "rows": [
+                "111121",
+                "001100"
+              ]
+            },
+            {
+              "glyph_rows": [
+                "(==/o>",
+                "  vv  "
+              ],
+              "rows": [
+                "111121",
+                "001100"
+              ]
+            },
+            {
+              "glyph_rows": [
+                "(=/=o>",
+                "  vv  "
+              ],
+              "rows": [
+                "111121",
+                "001100"
+              ]
+            }
+          ],
+          "name": "walk"
+        },
+        {
+          "fps": 4,
+          "frames": [
+            {
+              "glyph_rows": [
+                "(####)",
+                " (##) "
+              ],
+              "rows": [
+                "111111",
+                "011110"
+              ]
+            },
+            {
+              "glyph_rows": [
+                "(####)",
+                " (##) "
+              ],
+              "rows": [
+                "111111",
+                "011110"
+              ]
+            }
+          ],
+          "name": "curl"
+        }
+      ],
+      "height": 2,
+      "id": "rollo",
+      "palette": [
+        {
+          "glyphs": " ",
+          "index": 0,
+          "ps1_bgr555": 0,
+          "rgb": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "glyphs": "(/=>v#)",
+          "index": 1,
+          "ps1_bgr555": 19983,
+          "rgb": [
+            122,
+            132,
+            156
+          ]
+        },
+        {
+          "glyphs": "o",
+          "index": 2,
+          "ps1_bgr555": 4195,
+          "rgb": [
+            26,
+            26,
+            38
+          ]
+        }
+      ],
+      "role": "creature",
+      "stats": {
+        "frames": 6,
+        "palette_entries": 3,
+        "pixels": 72
+      },
+      "width": 6
+    },
+    {
+      "animations": [
+        {
+          "fps": 3,
+          "frames": [
+            {
+              "glyph_rows": [
+                " __ ",
+                "(##)"
+              ],
+              "rows": [
+                "0110",
+                "1111"
+              ]
+            },
+            {
+              "glyph_rows": [
+                " .. ",
+                "(##)"
+              ],
+              "rows": [
+                "0220",
+                "1111"
+              ]
+            }
+          ],
+          "name": "idle"
+        }
+      ],
+      "height": 2,
+      "id": "kibble",
+      "palette": [
+        {
+          "glyphs": " ",
+          "index": 0,
+          "ps1_bgr555": 0,
+          "rgb": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "glyphs": "_(#)",
+          "index": 1,
+          "ps1_bgr555": 6546,
+          "rgb": [
+            150,
+            96,
+            52
+          ]
+        },
+        {
+          "glyphs": ".",
+          "index": 2,
+          "ps1_bgr555": 19358,
+          "rgb": [
+            244,
+            224,
+            150
+          ]
+        }
+      ],
+      "role": "item",
+      "stats": {
+        "frames": 2,
+        "palette_entries": 3,
+        "pixels": 16
+      },
+      "width": 4
+    },
+    {
+      "animations": [
+        {
+          "fps": 3,
+          "frames": [
+            {
+              "glyph_rows": [
+                " ____ ",
+                "(####)",
+                "(####)"
+              ],
+              "rows": [
+                "011110",
+                "111111",
+                "111111"
+              ]
+            },
+            {
+              "glyph_rows": [
+                " _.._ ",
+                "(####)",
+                "(####)"
+              ],
+              "rows": [
+                "012210",
+                "111111",
+                "111111"
+              ]
+            }
+          ],
+          "name": "idle"
+        }
+      ],
+      "height": 3,
+      "id": "big_kibble",
+      "palette": [
+        {
+          "glyphs": " ",
+          "index": 0,
+          "ps1_bgr555": 0,
+          "rgb": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "glyphs": "_(#)",
+          "index": 1,
+          "ps1_bgr555": 6546,
+          "rgb": [
+            150,
+            96,
+            52
+          ]
+        },
+        {
+          "glyphs": ".",
+          "index": 2,
+          "ps1_bgr555": 19358,
+          "rgb": [
+            244,
+            224,
+            150
+          ]
+        }
+      ],
+      "role": "item",
+      "stats": {
+        "frames": 2,
+        "palette_entries": 3,
+        "pixels": 36
+      },
+      "width": 6
+    },
+    {
+      "animations": [
+        {
+          "fps": 6,
+          "frames": [
+            {
+              "glyph_rows": [
                 "\\^^^/",
                 "(>o<)"
               ],
@@ -907,6 +1269,462 @@
         "pixels": 20
       },
       "width": 5
+    },
+    {
+      "animations": [
+        {
+          "fps": 5,
+          "frames": [
+            {
+              "glyph_rows": [
+                "(o o)",
+                " \\_/ "
+              ],
+              "rows": [
+                "12021",
+                "01110"
+              ]
+            },
+            {
+              "glyph_rows": [
+                "(o o)",
+                " /\"\\ "
+              ],
+              "rows": [
+                "12021",
+                "01110"
+              ]
+            }
+          ],
+          "name": "walk"
+        }
+      ],
+      "height": 2,
+      "id": "springer",
+      "palette": [
+        {
+          "glyphs": " ",
+          "index": 0,
+          "ps1_bgr555": 0,
+          "rgb": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "glyphs": "()\\_/\"",
+          "index": 1,
+          "ps1_bgr555": 10988,
+          "rgb": [
+            96,
+            184,
+            86
+          ]
+        },
+        {
+          "glyphs": "o",
+          "index": 2,
+          "ps1_bgr555": 1090,
+          "rgb": [
+            16,
+            22,
+            14
+          ]
+        }
+      ],
+      "role": "creature",
+      "stats": {
+        "frames": 2,
+        "palette_entries": 3,
+        "pixels": 20
+      },
+      "width": 5
+    },
+    {
+      "animations": [
+        {
+          "fps": 4,
+          "frames": [
+            {
+              "glyph_rows": [
+                "\\(o)/",
+                " \"\"  "
+              ],
+              "rows": [
+                "12321",
+                "01100"
+              ]
+            },
+            {
+              "glyph_rows": [
+                "/(o)\\",
+                " \"\"  "
+              ],
+              "rows": [
+                "12321",
+                "01100"
+              ]
+            }
+          ],
+          "name": "idle"
+        }
+      ],
+      "height": 2,
+      "id": "flutter_collar",
+      "palette": [
+        {
+          "glyphs": " ",
+          "index": 0,
+          "ps1_bgr555": 0,
+          "rgb": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "glyphs": "\\/\"",
+          "index": 1,
+          "ps1_bgr555": 32698,
+          "rgb": [
+            210,
+            235,
+            255
+          ]
+        },
+        {
+          "glyphs": "()",
+          "index": 2,
+          "ps1_bgr555": 31538,
+          "rgb": [
+            150,
+            200,
+            240
+          ]
+        },
+        {
+          "glyphs": "o",
+          "index": 3,
+          "ps1_bgr555": 12094,
+          "rgb": [
+            240,
+            200,
+            90
+          ]
+        }
+      ],
+      "role": "item",
+      "stats": {
+        "frames": 2,
+        "palette_entries": 4,
+        "pixels": 20
+      },
+      "width": 5
+    },
+    {
+      "animations": [
+        {
+          "fps": 9,
+          "frames": [
+            {
+              "glyph_rows": [
+                "\\(oo)/",
+                " ^^^^ "
+              ],
+              "rows": [
+                "112211",
+                "033330"
+              ]
+            },
+            {
+              "glyph_rows": [
+                "/(oo)\\",
+                " vvvv "
+              ],
+              "rows": [
+                "112211",
+                "033330"
+              ]
+            }
+          ],
+          "name": "walk"
+        }
+      ],
+      "height": 2,
+      "id": "swooper",
+      "palette": [
+        {
+          "glyphs": " ",
+          "index": 0,
+          "ps1_bgr555": 0,
+          "rgb": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "glyphs": "\\()/",
+          "index": 1,
+          "ps1_bgr555": 22002,
+          "rgb": [
+            150,
+            120,
+            168
+          ]
+        },
+        {
+          "glyphs": "o",
+          "index": 2,
+          "ps1_bgr555": 3138,
+          "rgb": [
+            20,
+            16,
+            24
+          ]
+        },
+        {
+          "glyphs": "^v",
+          "index": 3,
+          "ps1_bgr555": 29466,
+          "rgb": [
+            208,
+            196,
+            224
+          ]
+        }
+      ],
+      "role": "creature",
+      "stats": {
+        "frames": 2,
+        "palette_entries": 4,
+        "pixels": 24
+      },
+      "width": 6
+    },
+    {
+      "animations": [
+        {
+          "fps": 3,
+          "frames": [
+            {
+              "glyph_rows": [
+                "[===]",
+                "/   \\"
+              ],
+              "rows": [
+                "12221",
+                "10001"
+              ]
+            },
+            {
+              "glyph_rows": [
+                "[~~~]",
+                "/   \\"
+              ],
+              "rows": [
+                "12221",
+                "10001"
+              ]
+            }
+          ],
+          "name": "idle"
+        }
+      ],
+      "height": 2,
+      "id": "trampoline",
+      "palette": [
+        {
+          "glyphs": " ",
+          "index": 0,
+          "ps1_bgr555": 0,
+          "rgb": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "glyphs": "[]/\\",
+          "index": 1,
+          "ps1_bgr555": 13799,
+          "rgb": [
+            60,
+            120,
+            110
+          ]
+        },
+        {
+          "glyphs": "=~",
+          "index": 2,
+          "ps1_bgr555": 26507,
+          "rgb": [
+            90,
+            230,
+            200
+          ]
+        }
+      ],
+      "role": "creature",
+      "stats": {
+        "frames": 2,
+        "palette_entries": 3,
+        "pixels": 20
+      },
+      "width": 5
+    },
+    {
+      "animations": [
+        {
+          "fps": 3,
+          "frames": [
+            {
+              "glyph_rows": [
+                "|    |",
+                "[####]"
+              ],
+              "rows": [
+                "100001",
+                "233332"
+              ]
+            },
+            {
+              "glyph_rows": [
+                "|    |",
+                "[::::]"
+              ],
+              "rows": [
+                "100001",
+                "233332"
+              ]
+            }
+          ],
+          "name": "idle"
+        }
+      ],
+      "height": 2,
+      "id": "lift",
+      "palette": [
+        {
+          "glyphs": " ",
+          "index": 0,
+          "ps1_bgr555": 0,
+          "rgb": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "glyphs": "|",
+          "index": 1,
+          "ps1_bgr555": 17936,
+          "rgb": [
+            130,
+            130,
+            138
+          ]
+        },
+        {
+          "glyphs": "[]",
+          "index": 2,
+          "ps1_bgr555": 16978,
+          "rgb": [
+            150,
+            144,
+            132
+          ]
+        },
+        {
+          "glyphs": "#:",
+          "index": 3,
+          "ps1_bgr555": 22264,
+          "rgb": [
+            196,
+            188,
+            170
+          ]
+        }
+      ],
+      "role": "creature",
+      "stats": {
+        "frames": 2,
+        "palette_entries": 4,
+        "pixels": 24
+      },
+      "width": 6
+    },
+    {
+      "animations": [
+        {
+          "fps": 6,
+          "frames": [
+            {
+              "glyph_rows": [
+                "\\*/",
+                "(=)"
+              ],
+              "rows": [
+                "111",
+                "222"
+              ]
+            },
+            {
+              "glyph_rows": [
+                "/*\\",
+                "(=)"
+              ],
+              "rows": [
+                "111",
+                "222"
+              ]
+            }
+          ],
+          "name": "idle"
+        }
+      ],
+      "height": 2,
+      "id": "star_bone",
+      "palette": [
+        {
+          "glyphs": " ",
+          "index": 0,
+          "ps1_bgr555": 0,
+          "rgb": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "glyphs": "\\*/",
+          "index": 1,
+          "ps1_bgr555": 19423,
+          "rgb": [
+            255,
+            244,
+            150
+          ]
+        },
+        {
+          "glyphs": "(=)",
+          "index": 2,
+          "ps1_bgr555": 26558,
+          "rgb": [
+            240,
+            232,
+            200
+          ]
+        }
+      ],
+      "role": "item",
+      "stats": {
+        "frames": 2,
+        "palette_entries": 3,
+        "pixels": 12
+      },
+      "width": 3
     },
     {
       "animations": [
@@ -992,26 +1810,26 @@
     {
       "animations": [
         {
-          "fps": 9,
+          "fps": 10,
           "frames": [
             {
               "glyph_rows": [
-                "\\(oo)/",
-                " ^^^^ "
+                "\\>o<",
+                "/wWw"
               ],
               "rows": [
-                "112211",
-                "033330"
+                "1121",
+                "1333"
               ]
             },
             {
               "glyph_rows": [
-                "/(oo)\\",
-                " vvvv "
+                ">o<\\",
+                "wWw\\"
               ],
               "rows": [
-                "112211",
-                "033330"
+                "1211",
+                "3331"
               ]
             }
           ],
@@ -1019,7 +1837,7 @@
         }
       ],
       "height": 2,
-      "id": "swooper",
+      "id": "chaser",
       "palette": [
         {
           "glyphs": " ",
@@ -1032,33 +1850,33 @@
           ]
         },
         {
-          "glyphs": "\\()/",
+          "glyphs": "\\></",
           "index": 1,
-          "ps1_bgr555": 22002,
+          "ps1_bgr555": 7480,
           "rgb": [
-            150,
-            120,
-            168
+            192,
+            72,
+            56
           ]
         },
         {
           "glyphs": "o",
           "index": 2,
-          "ps1_bgr555": 3138,
+          "ps1_bgr555": 1058,
           "rgb": [
-            20,
-            16,
-            24
+            18,
+            14,
+            14
           ]
         },
         {
-          "glyphs": "^v",
+          "glyphs": "wW",
           "index": 3,
-          "ps1_bgr555": 29466,
+          "ps1_bgr555": 26493,
           "rgb": [
-            208,
-            196,
-            224
+            232,
+            220,
+            206
           ]
         }
       ],
@@ -1066,14 +1884,85 @@
       "stats": {
         "frames": 2,
         "palette_entries": 4,
-        "pixels": 24
+        "pixels": 16
       },
-      "width": 6
+      "width": 4
+    },
+    {
+      "animations": [
+        {
+          "fps": 8,
+          "frames": [
+            {
+              "glyph_rows": [
+                "\\**/",
+                "/**\\"
+              ],
+              "rows": [
+                "1221",
+                "1221"
+              ]
+            },
+            {
+              "glyph_rows": [
+                "/**\\",
+                "\\**/"
+              ],
+              "rows": [
+                "1221",
+                "1221"
+              ]
+            }
+          ],
+          "name": "idle"
+        }
+      ],
+      "height": 2,
+      "id": "zoomies_treat",
+      "palette": [
+        {
+          "glyphs": " ",
+          "index": 0,
+          "ps1_bgr555": 0,
+          "rgb": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "glyphs": "\\/",
+          "index": 1,
+          "ps1_bgr555": 11037,
+          "rgb": [
+            236,
+            196,
+            84
+          ]
+        },
+        {
+          "glyphs": "*",
+          "index": 2,
+          "ps1_bgr555": 19391,
+          "rgb": [
+            255,
+            236,
+            150
+          ]
+        }
+      ],
+      "role": "item",
+      "stats": {
+        "frames": 2,
+        "palette_entries": 3,
+        "pixels": 16
+      },
+      "width": 4
     }
   ],
   "stats": {
-    "frames": 46,
+    "frames": 74,
     "max_palette_entries": 4,
-    "pixels": 4620
+    "pixels": 4956
   }
 }

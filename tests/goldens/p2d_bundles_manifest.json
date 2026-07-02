@@ -13,37 +13,37 @@
       "chunk_count": 4,
       "chunks": [
         {
-          "crc32": 4077348541,
+          "crc32": 2980516935,
           "memory": "VRAM",
           "offset": 2048,
-          "size": 23808,
+          "size": 26112,
           "type": "SPAT"
         },
         {
-          "crc32": 2234873246,
+          "crc32": 2296899782,
           "memory": "VRAM",
-          "offset": 26624,
-          "size": 128,
+          "offset": 28672,
+          "size": 480,
           "type": "SPCL"
         },
         {
-          "crc32": 595214248,
+          "crc32": 534934452,
           "memory": "MAIN",
-          "offset": 28672,
-          "size": 372,
+          "offset": 30720,
+          "size": 596,
           "type": "SPFR"
         },
         {
-          "crc32": 669951788,
+          "crc32": 3395095189,
           "memory": "MAIN",
-          "offset": 30720,
-          "size": 132,
+          "offset": 32768,
+          "size": 484,
           "type": "SPAS"
         }
       ],
       "kind": "common",
       "path": "COMMON.P2D",
-      "size_bytes": 32768
+      "size_bytes": 34816
     },
     {
       "chunk_count": 9,
@@ -123,8 +123,8 @@
     "level_entities": 17,
     "level_tile_cells": 150,
     "level_tile_spans": 21,
-    "sprite_frames": 46,
-    "sprite_vram_bytes": 23936,
-    "sprites": 4
+    "sprite_frames": 74,
+    "sprite_vram_bytes": 26592,
+    "sprites": 15
   }
 }

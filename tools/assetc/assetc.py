@@ -12,7 +12,23 @@ import struct
 import sys
 from pathlib import Path
 
-INITIAL_SPRITES = ("munchii", "prickle", "steak", "swooper")
+YARD_ROMP_SPRITES = (
+    "munchii",
+    "boneling",
+    "rollo",
+    "kibble",
+    "big_kibble",
+    "prickle",
+    "springer",
+    "flutter_collar",
+    "swooper",
+    "trampoline",
+    "lift",
+    "star_bone",
+    "steak",
+    "chaser",
+    "zoomies_treat",
+)
 MAX_4BPP_COLORS = 16
 PS1_ATLAS_WIDTH_PIXELS = 256
 PS1_TEXTURE_VRAM_X = 640
@@ -59,7 +75,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     scamper_sprite_pack.add_argument(
         "--sprites",
-        default=",".join(INITIAL_SPRITES),
+        default=",".join(YARD_ROMP_SPRITES),
         help="comma-separated sprite ids to convert",
     )
     scamper_sprite_pack.add_argument(
@@ -99,7 +115,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     scamper_ps1_sprites.add_argument(
         "--sprites",
-        default=",".join(INITIAL_SPRITES),
+        default=",".join(YARD_ROMP_SPRITES),
         help="comma-separated sprite ids to convert",
     )
     scamper_ps1_sprites.add_argument(
@@ -128,7 +144,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p2d_bundles.add_argument(
         "--sprites",
-        default=",".join(INITIAL_SPRITES),
+        default=",".join(YARD_ROMP_SPRITES),
         help="comma-separated sprite ids to convert",
     )
     p2d_bundles.add_argument(
@@ -220,10 +236,50 @@ def _parse_rust_strings(text: str) -> list[str]:
 def _parse_frame_array(text: str, const_name: str) -> list[list[str]]:
     body = _find_array_body(text, const_name)
     frames: list[list[str]] = []
-    for frame_match in re.finditer(r"&\s*\[(.*?)\]", body, re.DOTALL):
-        rows = _parse_rust_strings(frame_match.group(1))
+    index = 0
+    while index < len(body):
+        amp = body.find("&", index)
+        if amp < 0:
+            break
+        start = body.find("[", amp + 1)
+        if start < 0:
+            break
+        if body[amp + 1:start].strip():
+            index = amp + 1
+            continue
+
+        depth = 0
+        in_string = False
+        escaped = False
+        end = -1
+        for pos in range(start, len(body)):
+            ch = body[pos]
+            if in_string:
+                if escaped:
+                    escaped = False
+                elif ch == "\\":
+                    escaped = True
+                elif ch == '"':
+                    in_string = False
+                continue
+
+            if ch == '"':
+                in_string = True
+            elif ch == "[":
+                depth += 1
+            elif ch == "]":
+                depth -= 1
+                if depth == 0:
+                    end = pos
+                    break
+
+        if end < 0:
+            raise ValueError(f"unterminated frame in {const_name}")
+
+        rows = _parse_rust_strings(body[start + 1:end])
         if rows:
             frames.append(rows)
+        index = end + 1
     if not frames:
         raise ValueError(f"no frames parsed for {const_name}")
     return frames
@@ -267,12 +323,39 @@ def _rgb_for_palette_func(func_name: str, glyph: str) -> tuple[int, int, int]:
             return (238, 230, 214)
         return (156, 102, 58)
 
+    if func_name == "bone_rgb":
+        if glyph == "o":
+            return (40, 32, 28)
+        return (236, 230, 212)
+
+    if func_name == "rollo_rgb":
+        if glyph == "o":
+            return (26, 26, 38)
+        return (122, 132, 156)
+
+    if func_name == "kibble_rgb":
+        if glyph in ".*":
+            return (244, 224, 150)
+        return (150, 96, 52)
+
     if func_name == "prickle_rgb":
         if glyph == "o":
             return (18, 14, 22)
         if glyph in "^/\\":
             return (198, 90, 178)
         return (122, 60, 120)
+
+    if func_name == "springer_rgb":
+        if glyph == "o":
+            return (16, 22, 14)
+        return (96, 184, 86)
+
+    if func_name == "flutter_rgb":
+        if glyph == "o":
+            return (240, 200, 90)
+        if glyph in "\\/\"":
+            return (210, 235, 255)
+        return (150, 200, 240)
 
     if func_name == "steak_rgb":
         if glyph == "#":
@@ -287,6 +370,35 @@ def _rgb_for_palette_func(func_name: str, glyph: str) -> tuple[int, int, int]:
         if glyph in "^v":
             return (208, 196, 224)
         return (150, 120, 168)
+
+    if func_name == "trampoline_rgb":
+        if glyph in "=~":
+            return (90, 230, 200)
+        return (60, 120, 110)
+
+    if func_name == "lift_rgb":
+        if glyph in "#:":
+            return (196, 188, 170)
+        if glyph == "|":
+            return (130, 130, 138)
+        return (150, 144, 132)
+
+    if func_name == "star_rgb":
+        if glyph in "*\\/":
+            return (255, 244, 150)
+        return (240, 232, 200)
+
+    if func_name == "chaser_rgb":
+        if glyph == "o":
+            return (18, 14, 14)
+        if glyph in "wW":
+            return (232, 220, 206)
+        return (192, 72, 56)
+
+    if func_name == "treat_rgb":
+        if glyph == "*":
+            return (255, 236, 150)
+        return (236, 196, 84)
 
     raise ValueError(f"no palette conversion for {func_name}")
 

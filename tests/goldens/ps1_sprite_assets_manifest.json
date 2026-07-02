@@ -6,7 +6,7 @@
     "max_vram_bytes": 65536
   },
   "clut_vram": {
-    "h": 4,
+    "h": 15,
     "w": 16,
     "x": 640,
     "y": 240
@@ -27,40 +27,139 @@
     {
       "clut_x": 640,
       "clut_y": 241,
-      "frame_count": 2,
+      "frame_count": 4,
       "frame_start": 40,
+      "height": 9,
+      "id": "boneling",
+      "width": 21
+    },
+    {
+      "clut_x": 640,
+      "clut_y": 242,
+      "frame_count": 6,
+      "frame_start": 44,
+      "height": 6,
+      "id": "rollo",
+      "width": 18
+    },
+    {
+      "clut_x": 640,
+      "clut_y": 243,
+      "frame_count": 2,
+      "frame_start": 50,
+      "height": 6,
+      "id": "kibble",
+      "width": 12
+    },
+    {
+      "clut_x": 640,
+      "clut_y": 244,
+      "frame_count": 2,
+      "frame_start": 52,
+      "height": 9,
+      "id": "big_kibble",
+      "width": 18
+    },
+    {
+      "clut_x": 640,
+      "clut_y": 245,
+      "frame_count": 2,
+      "frame_start": 54,
       "height": 6,
       "id": "prickle",
       "width": 15
     },
     {
       "clut_x": 640,
-      "clut_y": 242,
+      "clut_y": 246,
       "frame_count": 2,
-      "frame_start": 42,
+      "frame_start": 56,
+      "height": 6,
+      "id": "springer",
+      "width": 15
+    },
+    {
+      "clut_x": 640,
+      "clut_y": 247,
+      "frame_count": 2,
+      "frame_start": 58,
+      "height": 6,
+      "id": "flutter_collar",
+      "width": 15
+    },
+    {
+      "clut_x": 640,
+      "clut_y": 248,
+      "frame_count": 2,
+      "frame_start": 60,
+      "height": 6,
+      "id": "swooper",
+      "width": 18
+    },
+    {
+      "clut_x": 640,
+      "clut_y": 249,
+      "frame_count": 2,
+      "frame_start": 62,
+      "height": 6,
+      "id": "trampoline",
+      "width": 15
+    },
+    {
+      "clut_x": 640,
+      "clut_y": 250,
+      "frame_count": 2,
+      "frame_start": 64,
+      "height": 6,
+      "id": "lift",
+      "width": 18
+    },
+    {
+      "clut_x": 640,
+      "clut_y": 251,
+      "frame_count": 2,
+      "frame_start": 66,
+      "height": 6,
+      "id": "star_bone",
+      "width": 9
+    },
+    {
+      "clut_x": 640,
+      "clut_y": 252,
+      "frame_count": 2,
+      "frame_start": 68,
       "height": 6,
       "id": "steak",
       "width": 12
     },
     {
       "clut_x": 640,
-      "clut_y": 243,
+      "clut_y": 253,
       "frame_count": 2,
-      "frame_start": 44,
+      "frame_start": 70,
       "height": 6,
-      "id": "swooper",
-      "width": 18
+      "id": "chaser",
+      "width": 12
+    },
+    {
+      "clut_x": 640,
+      "clut_y": 254,
+      "frame_count": 2,
+      "frame_start": 72,
+      "height": 6,
+      "id": "zoomies_treat",
+      "width": 12
     }
   ],
   "stats": {
-    "atlas_bytes": 23808,
-    "clut_bytes": 128,
-    "frames": 46,
-    "sprites": 4,
-    "vram_bytes": 23936
+    "atlas_bytes": 26112,
+    "clut_bytes": 480,
+    "frames": 74,
+    "sprites": 15,
+    "vram_bytes": 26592
   },
   "texture_vram": {
-    "h": 186,
+    "h": 204,
     "w_pixels": 256,
     "w_words": 64,
     "x": 640,

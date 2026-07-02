@@ -77,13 +77,29 @@ def main(argv: list[str]) -> int:
 
     assert actual == golden
     assert actual["format"] == "pspsps-sprite-pack-v1"
-    assert actual["count"] == 4
-    assert actual["stats"]["frames"] == 46
-    assert actual["stats"]["pixels"] == 4620
+    assert actual["count"] == 15
+    assert actual["stats"]["frames"] == 74
+    assert actual["stats"]["pixels"] == 4956
     assert actual["stats"]["max_palette_entries"] <= actual["budgets"]["max_colors_per_sprite"]
 
     sprite_ids = [sprite["id"] for sprite in actual["sprites"]]
-    assert sprite_ids == ["munchii", "prickle", "steak", "swooper"]
+    assert sprite_ids == [
+        "munchii",
+        "boneling",
+        "rollo",
+        "kibble",
+        "big_kibble",
+        "prickle",
+        "springer",
+        "flutter_collar",
+        "swooper",
+        "trampoline",
+        "lift",
+        "star_bone",
+        "steak",
+        "chaser",
+        "zoomies_treat",
+    ]
     for sprite in actual["sprites"]:
         assert sprite["width"] * sprite["height"] <= actual["budgets"]["max_frame_pixels"]
         assert len(sprite["palette"]) == sprite["stats"]["palette_entries"]
@@ -143,11 +159,12 @@ def main(argv: list[str]) -> int:
         golden_manifest = json.loads(ps1_manifest_golden_path.read_text(encoding="utf-8"))
         assert actual_manifest == golden_manifest
         assert "p3_ps1_sprite_atlas_words" in c_out.read_text(encoding="utf-8")
-        assert "#define P3_PS1_SPRITE_FRAME_COUNT 46" in h_out.read_text(encoding="utf-8")
+        assert "#define P3_PS1_SPRITE_FRAME_COUNT 74" in h_out.read_text(encoding="utf-8")
         assert actual_manifest["stats"]["vram_bytes"] <= actual_manifest["budgets"]["max_vram_bytes"]
         assert actual_manifest["texture_vram"]["h"] <= actual_manifest["budgets"]["max_atlas_height"]
         assert actual_manifest["sprites"][0]["id"] == "munchii"
         assert actual_manifest["sprites"][0]["width"] == 57
+        assert actual_manifest["sprites"][-1]["id"] == "zoomies_treat"
 
     p2d_manifest_golden_path = repo / "tests/goldens/p2d_bundles_manifest.json"
     with tempfile.TemporaryDirectory() as tmp:
