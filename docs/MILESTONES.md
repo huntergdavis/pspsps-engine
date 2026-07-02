@@ -1,9 +1,11 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-53 implemented and headless-verified.
+Status: Milestones 0-53 implemented and headless-verified; Milestone 54 in
+progress.
 
 Current pass scope:
 
+- Difficulty is being promoted from a saved preference to runtime tuning.
 - High-score initials entry now runs between completion and the run-complete
   action screen.
 - Pause now has the explicit save path promised by the shell design.
@@ -12,7 +14,7 @@ Current pass scope:
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: completed.
+Result: Milestone 54 plan committed; implementation pending.
 
 Latest headless verification:
 
@@ -2738,3 +2740,41 @@ Implemented runtime behavior:
   helper, finish helper, and name-entry behavior tests.
 - Full headless validation passed with host tests, Docker PS1 build, CD image
   generation, and artifact validation; DuckStation was not launched.
+
+## Milestone 54: Difficulty Runtime Tuning
+
+Goal: make the existing Easy/Normal/Hard setting affect deterministic runtime
+state while preserving the restored jump feel and explicit-save behavior.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 54.1 | Milestone plan and red-team notes | Reviewable doc commit | `docs: plan difficulty runtime tuning` |
+| 54.2 | `P3Game` owns a clamped difficulty value and includes it in state hashing | Host tests cover default/clamp/hash behavior | `core: add gameplay difficulty state` |
+| 54.3 | Shell applies saved difficulty on boot/start/options/load/attract and difficulty affects respawn score penalty | Host tests cover Options applying immediately, save/load persistence, easy/normal/hard respawn penalty, and unchanged jump velocity | `core: apply difficulty runtime tuning` |
+| 54.4 | Artifact validation and evidence recorded | `./scripts/build-all.sh` | `docs: record difficulty runtime tuning` |
+
+Red-team notes and resolutions:
+
+- Concern: difficulty could re-nerf the jump after the earlier jump-height
+  issue. Resolution: this slice does not modify jump velocity, gravity,
+  trampoline velocity, or glide constants; tests assert jump velocity is
+  unchanged across difficulty values.
+- Concern: score multipliers could make high scores ambiguous before separate
+  per-difficulty tables exist. Resolution: this slice does not multiply pickup
+  or completion scores; only respawn penalty tuning changes by difficulty.
+- Concern: toggling Options from Pause could step or restart gameplay.
+  Resolution: the setting is applied to the frozen `P3Game` state without
+  advancing frames; existing pause-options tests remain in force.
+- Concern: saved invalid difficulty bytes from old/dev saves could leak into
+  runtime behavior. Resolution: `P3Game` clamps difficulty to Easy/Normal/Hard
+  and shell rendering already normalizes invalid labels to Normal.
+- Concern: difficulty changes could autosave settings. Resolution: Options
+  changes remain in memory until the existing explicit Save paths are used.
+- Concern: attract replay could diverge from player settings. Resolution:
+  attract already applies saved settings to its local demo game, and now that
+  includes difficulty.
+- Concern: emulator proof would conflict with the Johnny long-run test.
+  Resolution: verification remains host/Docker/headless only; DuckStation is
+  not launched.
