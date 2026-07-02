@@ -1010,6 +1010,48 @@ static void test_game_render_loaded_level_commands(void)
     EXPECT_TRUE(game.level == 0);
 }
 
+static void test_game_render_loaded_level_camera_viewport(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3RenderList render;
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    level.width_tiles = 64u;
+    level.spawn_x = 40u;
+    level.tile_span_count = 1u;
+    level.tile_cell_count = 64u;
+    level.tile_spans[0].x = 0u;
+    level.tile_spans[0].y = 3u;
+    level.tile_spans[0].len = 64u;
+    level.tile_spans[0].kind = 0u;
+    level.entity_count = 1u;
+    level.entities[0].x = 45u;
+    level.entities[0].y = 2u;
+    level.entities[0].kind = 1u;
+    level.entities[0].prop_count = 0u;
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    EXPECT_TRUE(game.camera_x == 520);
+
+    p3_game_build_render_list(&game, &render);
+    EXPECT_TRUE(render.overflowed == 0u);
+    EXPECT_TRUE(render.count == 26u);
+    EXPECT_TRUE(render_contains_command(&render, P3_RENDER_TILE, "ground"));
+    EXPECT_TRUE(render_contains_command(&render, P3_RENDER_SPRITE, "swooper"));
+    EXPECT_TRUE(render.commands[3].type == P3_RENDER_TILE);
+    EXPECT_TRUE(render.commands[3].x == -8);
+    EXPECT_TRUE(render.commands[render.count - 2u].type == P3_RENDER_SPRITE);
+    EXPECT_TRUE(strcmp(render.commands[render.count - 2u].id, "swooper") == 0);
+    EXPECT_TRUE(render.commands[render.count - 2u].x == 200);
+    EXPECT_TRUE(render.commands[render.count - 1u].type == P3_RENDER_SPRITE);
+    EXPECT_TRUE(strcmp(render.commands[render.count - 1u].id, "munchii") == 0);
+    EXPECT_TRUE(render.commands[render.count - 1u].x == P3_CAMERA_TARGET_X);
+}
+
 static void test_game_player_controller_replay(void)
 {
     P3Game game;
@@ -1104,6 +1146,7 @@ int main(void)
     test_game_render_tiny_scene_commands();
     test_game_level_camera_bounds();
     test_game_render_loaded_level_commands();
+    test_game_render_loaded_level_camera_viewport();
     test_game_player_controller_replay();
     test_game_fidelity_switching_changes_render_only();
 

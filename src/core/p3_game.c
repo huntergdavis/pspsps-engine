@@ -209,13 +209,13 @@ static void push_tiny_scene(P3RenderList *out, uint16_t tier_flags)
     }
 }
 
-static void push_loaded_level(const P3Level *level, P3RenderList *out, uint16_t tier_flags)
+static void push_loaded_level(const P3Level *level, P3RenderList *out, uint16_t tier_flags, int16_t camera_x)
 {
     for (uint16_t i = 0u; i < level->tile_span_count; i++) {
         const P3LevelTileSpan *span = &level->tile_spans[i];
         const char *kind = p3_level_tile_kind(level, span->kind);
         for (uint16_t cell = 0u; cell < span->len; cell++) {
-            int16_t x = (int16_t)((span->x + cell) * P3_TILE_SIZE);
+            int16_t x = (int16_t)((span->x + cell) * P3_TILE_SIZE - camera_x);
             int16_t y = (int16_t)(span->y * P3_TILE_SIZE);
 
             if (x >= P3_SCREEN_W || (int16_t)(x + P3_TILE_SIZE) <= 0 ||
@@ -230,7 +230,7 @@ static void push_loaded_level(const P3Level *level, P3RenderList *out, uint16_t 
 
     for (uint16_t i = 0u; i < level->entity_count; i++) {
         const P3LevelEntity *entity = &level->entities[i];
-        int16_t x = (int16_t)(entity->x * P3_TILE_SIZE);
+        int16_t x = (int16_t)(entity->x * P3_TILE_SIZE - camera_x);
         int16_t y = (int16_t)(entity->y * P3_TILE_SIZE);
 
         if (x >= P3_SCREEN_W || (int16_t)(x + P3_TILE_SIZE) <= 0 ||
@@ -255,12 +255,18 @@ void p3_game_build_render_list(const P3Game *game, P3RenderList *out)
     p3_render_push_text(out, 8, 4, hud, 0x7FFFu);
 
     if (game->level != 0 && game->level->loaded != 0u) {
-        push_loaded_level(game->level, out, tier_flags);
+        push_loaded_level(game->level, out, tier_flags, game->camera_x);
     } else {
         push_tiny_scene(out, tier_flags);
     }
 
-    p3_render_push_sprite(out, game->player_x, game->player_y, "munchii", tier_flags);
+    p3_render_push_sprite(
+        out,
+        (int16_t)(game->player_x - game->camera_x),
+        (int16_t)(game->player_y - game->camera_y),
+        "munchii",
+        tier_flags
+    );
 }
 
 uint32_t p3_game_state_hash(const P3Game *game)
