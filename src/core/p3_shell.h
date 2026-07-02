@@ -29,6 +29,7 @@ typedef enum P3ShellState {
 
 typedef enum P3MenuItem {
     P3_MENU_START_GAME = 0,
+    P3_MENU_CONTINUE_GAME,
     P3_MENU_LOAD_GAME,
     P3_MENU_HIGH_SCORES,
     P3_MENU_OPTIONS,

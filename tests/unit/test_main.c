@@ -618,6 +618,10 @@ static void test_shell_menu_routes(void)
     p3_shell_step(&shell, input_frame(&input, 0u));
 
     p3_shell_step(&shell, input_frame(&input, P3_BUTTON_DOWN));
+    EXPECT_TRUE(shell.menu_item == P3_MENU_CONTINUE_GAME);
+    p3_shell_step(&shell, input_frame(&input, 0u));
+
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_DOWN));
     EXPECT_TRUE(shell.menu_item == P3_MENU_LOAD_GAME);
     p3_shell_step(&shell, input_frame(&input, 0u));
     p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CROSS));
@@ -633,6 +637,57 @@ static void test_shell_menu_routes(void)
     p3_shell_step(&shell, input_frame(&input, 0u));
     p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CROSS));
     EXPECT_TRUE(shell.state == P3_SHELL_HIGH_SCORES);
+}
+
+static void test_shell_continue_starts_primary_progress_without_storage_io(void)
+{
+    CountingStorage counting = {0u, 0u};
+    P3Storage storage = {&counting, counting_load, counting_save};
+    P3Shell shell;
+    P3Input input = {0u, 0u, 0u};
+
+    p3_shell_init_with_storage(&shell, &storage);
+    shell.state = P3_SHELL_MAIN_MENU;
+    shell.menu_item = P3_MENU_CONTINUE_GAME;
+    shell.save.progress.last_level_slot = 9u;
+    shell.save.progress.highest_unlocked_level = 12u;
+    shell.save.progress.completed_level_mask = 1u;
+    shell.game.frame = 99u;
+
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CROSS));
+
+    EXPECT_TRUE(shell.state == P3_SHELL_GAMEPLAY);
+    EXPECT_TRUE(shell.game.frame == 0u);
+    EXPECT_TRUE(shell.save.progress.last_level_slot == 0u);
+    EXPECT_TRUE(shell.save.progress.highest_unlocked_level == 12u);
+    EXPECT_TRUE(shell.save.progress.completed_level_mask == 1u);
+    EXPECT_TRUE(counting.loads == 0u);
+    EXPECT_TRUE(counting.saves == 0u);
+}
+
+static void test_shell_progress_rows_render_primary_slot(void)
+{
+    P3Shell shell;
+    P3RenderList render;
+
+    p3_shell_init(&shell);
+    shell.state = P3_SHELL_MAIN_MENU;
+    shell.menu_item = P3_MENU_CONTINUE_GAME;
+    shell.save.progress.last_level_slot = 99u;
+    shell.save.progress.highest_unlocked_level = 99u;
+    shell.save.progress.completed_level_mask = 1u;
+
+    p3_shell_build_render_list(&shell, &render);
+    EXPECT_TRUE(render_contains_text(&render, "> CONTINUE L01"));
+    EXPECT_TRUE(render_contains_text(&render, "PROGRESS L01"));
+    EXPECT_TRUE(render_contains_text(&render, "CLEAR YES"));
+    EXPECT_TRUE(!render_contains_text(&render, "L100"));
+
+    shell.state = P3_SHELL_SAVE_LOAD;
+    shell.save.progress.completed_level_mask = 0u;
+    p3_shell_build_render_list(&shell, &render);
+    EXPECT_TRUE(render_contains_text(&render, "PROGRESS L01"));
+    EXPECT_TRUE(render_contains_text(&render, "CLEAR NO"));
 }
 
 static void test_shell_save_load_menu_roundtrip(void)
@@ -2406,7 +2461,7 @@ static void test_shell_ui_audio_menu_move_confirm_back_and_idle(void)
 
     p3_shell_step(&shell, input_frame(&input, P3_BUTTON_DOWN));
     p3_shell_build_audio_list(&shell, &audio);
-    EXPECT_TRUE(shell.menu_item == P3_MENU_LOAD_GAME);
+    EXPECT_TRUE(shell.menu_item == P3_MENU_CONTINUE_GAME);
     EXPECT_TRUE(audio.count == 1u);
     EXPECT_TRUE(audio_contains_event(&audio, P3_AUDIO_SFX_UI_MOVE));
 
@@ -6124,6 +6179,8 @@ int main(void)
     test_shell_boot_status_banner_clears();
     test_shell_boot_status_banner_clears_for_attract();
     test_shell_menu_routes();
+    test_shell_continue_starts_primary_progress_without_storage_io();
+    test_shell_progress_rows_render_primary_slot();
     test_shell_save_load_menu_roundtrip();
     test_shell_save_load_menu_failure_status();
     test_shell_save_load_retry_load_action();

@@ -117,6 +117,17 @@ static void record_completed_level_progress(P3Shell *shell)
     shell->save.progress.completed_level_mask |= (UINT32_C(1) << P3_SHELL_PRIMARY_LEVEL_SLOT);
 }
 
+static uint16_t progress_display_level(const P3Shell *shell)
+{
+    (void)shell;
+    return (uint16_t)(P3_SHELL_PRIMARY_LEVEL_SLOT + 1u);
+}
+
+static int progress_primary_completed(const P3Shell *shell)
+{
+    return (shell->save.progress.completed_level_mask & (UINT32_C(1) << P3_SHELL_PRIMARY_LEVEL_SLOT)) != 0u;
+}
+
 static int preview_completed_rank(const P3Shell *shell, int32_t score, uint32_t *out_rank)
 {
     P3ScoreTable preview = shell->save.scores;
@@ -712,6 +723,9 @@ void p3_shell_step(P3Shell *shell, const P3Input *input)
             case P3_MENU_START_GAME:
                 start_gameplay(shell);
                 return;
+            case P3_MENU_CONTINUE_GAME:
+                start_gameplay(shell);
+                return;
             case P3_MENU_LOAD_GAME:
                 go_save_load(shell);
                 return;
@@ -898,6 +912,16 @@ static const char *camera_motion_render_label(uint8_t reduced_camera_motion)
     return reduced_camera_motion == 0u ? "CAM FOLLOW" : "CAM LOCK";
 }
 
+static void push_progress_summary(const P3Shell *shell, P3RenderList *out, int16_t x, int16_t y)
+{
+    char row[32];
+
+    snprintf(row, sizeof(row), "PROGRESS L%02u", (unsigned)progress_display_level(shell));
+    p3_render_push_text(out, x, y, row, 0x4210u);
+    snprintf(row, sizeof(row), "CLEAR %s", progress_primary_completed(shell) ? "YES" : "NO");
+    p3_render_push_text(out, x, (int16_t)(y + 12), row, 0x4210u);
+}
+
 static void push_debug_overlay(const P3Shell *shell, P3RenderList *out, uint32_t base_command_count)
 {
     char row[32];
@@ -994,6 +1018,7 @@ const char *p3_shell_state_name(P3ShellState state)
 void p3_shell_build_render_list(const P3Shell *shell, P3RenderList *out)
 {
     uint32_t base_command_count;
+    char row[32];
 
     p3_render_list_init(out);
     p3_render_push_clear(out, 0x0000u);
@@ -1013,9 +1038,18 @@ void p3_shell_build_render_list(const P3Shell *shell, P3RenderList *out)
         break;
     case P3_SHELL_MAIN_MENU:
         p3_render_push_text(out, 16, 56, shell->menu_item == P3_MENU_START_GAME ? "> START" : "  START", 0x7FFFu);
-        p3_render_push_text(out, 16, 72, shell->menu_item == P3_MENU_LOAD_GAME ? "> LOAD" : "  LOAD", 0x7FFFu);
-        p3_render_push_text(out, 16, 88, shell->menu_item == P3_MENU_HIGH_SCORES ? "> SCORES" : "  SCORES", 0x7FFFu);
-        p3_render_push_text(out, 16, 104, shell->menu_item == P3_MENU_OPTIONS ? "> OPTIONS" : "  OPTIONS", 0x7FFFu);
+        snprintf(
+            row,
+            sizeof(row),
+            "%s CONTINUE L%02u",
+            shell->menu_item == P3_MENU_CONTINUE_GAME ? ">" : " ",
+            (unsigned)progress_display_level(shell)
+        );
+        p3_render_push_text(out, 16, 72, row, 0x7FFFu);
+        p3_render_push_text(out, 16, 88, shell->menu_item == P3_MENU_LOAD_GAME ? "> LOAD" : "  LOAD", 0x7FFFu);
+        p3_render_push_text(out, 16, 104, shell->menu_item == P3_MENU_HIGH_SCORES ? "> SCORES" : "  SCORES", 0x7FFFu);
+        p3_render_push_text(out, 16, 120, shell->menu_item == P3_MENU_OPTIONS ? "> OPTIONS" : "  OPTIONS", 0x7FFFu);
+        push_progress_summary(shell, out, 16, 148);
         break;
     case P3_SHELL_SAVE_LOAD:
         p3_render_push_text(out, 16, 64, "SAVE / LOAD", 0x7FFFu);
@@ -1024,6 +1058,7 @@ void p3_shell_build_render_list(const P3Shell *shell, P3RenderList *out)
         p3_render_push_text(out, 16, 120, shell->save_menu_item == P3_SAVE_MENU_RETRY ? "> RETRY" : "  RETRY", 0x7FFFu);
         p3_render_push_text(out, 16, 136, shell->save_menu_item == P3_SAVE_MENU_CONTINUE ? "> CONTINUE" : "  CONTINUE", 0x7FFFu);
         p3_render_push_text(out, 16, 168, p3_storage_status_name(shell->storage_status), 0x4210u);
+        push_progress_summary(shell, out, 16, 184);
         break;
     case P3_SHELL_HIGH_SCORES:
         p3_render_push_text(out, 16, 64, "HIGH SCORES", 0x7FFFu);
