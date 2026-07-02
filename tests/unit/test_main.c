@@ -1928,6 +1928,16 @@ static void test_shell_pause_options_return_path(void)
     EXPECT_TRUE(shell.game.player_y == 88);
     EXPECT_TRUE(audio_contains_event(&audio, P3_AUDIO_SFX_UI_CONFIRM));
 
+    shell.idle_frames = P3_SHELL_ATTRACT_IDLE_FRAMES - 1u;
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    EXPECT_TRUE(shell.state == P3_SHELL_OPTIONS);
+    EXPECT_TRUE(shell.idle_frames == 0u);
+    EXPECT_TRUE(shell.attract_frames == 0u);
+    EXPECT_TRUE(shell.game.frame == 44u);
+    EXPECT_TRUE(shell.game.score == 222u);
+    EXPECT_TRUE(shell.game.player_x == 99);
+    EXPECT_TRUE(shell.game.player_y == 88);
+
     p3_shell_step(&shell, input_frame(&input, 0u));
     p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CROSS));
     EXPECT_TRUE(shell.state == P3_SHELL_OPTIONS);
