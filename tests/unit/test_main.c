@@ -319,7 +319,7 @@ static void test_game_render_tiny_scene_commands(void)
     EXPECT_TRUE(render.commands[1].h == P3_HUD_H);
     EXPECT_TRUE(render.commands[render.count - 1u].type == P3_RENDER_SPRITE);
     EXPECT_TRUE(strcmp(render.commands[render.count - 1u].id, "munchii") == 0);
-    EXPECT_TRUE(p3_render_list_hash(&render) == 1342831782u);
+    EXPECT_TRUE(p3_render_list_hash(&render) == 1901655288u);
     EXPECT_TRUE(p3_game_state_hash(&game) == 3478615236u);
 }
 
@@ -360,6 +360,31 @@ static void test_game_player_controller_replay(void)
     EXPECT_TRUE(p3_game_state_hash(&game) == 519654426u);
 }
 
+static void test_game_fidelity_switching_changes_render_only(void)
+{
+    P3Game game;
+    P3RenderList glyph;
+    P3RenderList indexed;
+    uint32_t state_hash;
+
+    p3_game_init(&game);
+    state_hash = p3_game_state_hash(&game);
+
+    p3_game_set_fidelity_tier(&game, P3_FIDELITY_GLYPH);
+    p3_game_build_render_list(&game, &glyph);
+
+    p3_game_set_fidelity_tier(&game, P3_FIDELITY_INDEXED);
+    p3_game_build_render_list(&game, &indexed);
+
+    EXPECT_TRUE(p3_game_state_hash(&game) == state_hash);
+    EXPECT_TRUE(p3_render_list_hash(&glyph) != p3_render_list_hash(&indexed));
+    EXPECT_TRUE(glyph.commands[glyph.count - 1u].flags == (uint16_t)P3_FIDELITY_GLYPH);
+    EXPECT_TRUE(indexed.commands[indexed.count - 1u].flags == (uint16_t)P3_FIDELITY_INDEXED);
+    EXPECT_TRUE(strcmp(p3_game_fidelity_name(P3_FIDELITY_MONO), "mono") == 0);
+    p3_game_set_fidelity_tier(&game, P3_FIDELITY_COUNT);
+    EXPECT_TRUE(game.fidelity_tier == P3_FIDELITY_INDEXED);
+}
+
 int main(void)
 {
     test_version_string();
@@ -376,6 +401,7 @@ int main(void)
     test_render_list_hash_and_capacity();
     test_game_render_tiny_scene_commands();
     test_game_player_controller_replay();
+    test_game_fidelity_switching_changes_render_only();
 
     if (failures != 0) {
         fprintf(stderr, "%d test failure(s)\n", failures);

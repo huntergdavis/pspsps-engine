@@ -76,6 +76,7 @@ void p3_game_init(P3Game *game)
     game->player_x = 32;
     game->player_y = P3_PLAYER_GROUND_Y;
     game->player_on_ground = 1u;
+    game->fidelity_tier = P3_FIDELITY_INDEXED;
 }
 
 void p3_game_step(P3Game *game, const P3Input *input)
@@ -116,9 +117,18 @@ void p3_game_step(P3Game *game, const P3Input *input)
     game->frame++;
 }
 
+void p3_game_set_fidelity_tier(P3Game *game, P3FidelityTier tier)
+{
+    if (tier >= P3_FIDELITY_COUNT) {
+        tier = P3_FIDELITY_INDEXED;
+    }
+    game->fidelity_tier = tier;
+}
+
 void p3_game_build_render_list(const P3Game *game, P3RenderList *out)
 {
     char hud[32];
+    uint16_t tier_flags = (uint16_t)game->fidelity_tier;
 
     p3_render_list_init(out);
     p3_render_push_clear(out, 0x4A7Fu);
@@ -127,14 +137,14 @@ void p3_game_build_render_list(const P3Game *game, P3RenderList *out)
     p3_render_push_text(out, 8, 4, hud, 0x7FFFu);
 
     for (uint32_t i = 0u; i < (uint32_t)(sizeof(TINY_SCENE_TILES) / sizeof(TINY_SCENE_TILES[0])); i++) {
-        p3_render_push_tile(out, TINY_SCENE_TILES[i].x, TINY_SCENE_TILES[i].y, TINY_SCENE_TILES[i].id, 0u);
+        p3_render_push_tile(out, TINY_SCENE_TILES[i].x, TINY_SCENE_TILES[i].y, TINY_SCENE_TILES[i].id, tier_flags);
     }
 
     for (uint32_t i = 0u; i < (uint32_t)(sizeof(TINY_SCENE_SPRITES) / sizeof(TINY_SCENE_SPRITES[0])); i++) {
-        p3_render_push_sprite(out, TINY_SCENE_SPRITES[i].x, TINY_SCENE_SPRITES[i].y, TINY_SCENE_SPRITES[i].id, 0u);
+        p3_render_push_sprite(out, TINY_SCENE_SPRITES[i].x, TINY_SCENE_SPRITES[i].y, TINY_SCENE_SPRITES[i].id, tier_flags);
     }
 
-    p3_render_push_sprite(out, game->player_x, game->player_y, "munchii", 0u);
+    p3_render_push_sprite(out, game->player_x, game->player_y, "munchii", tier_flags);
 }
 
 uint32_t p3_game_state_hash(const P3Game *game)
@@ -149,4 +159,14 @@ uint32_t p3_game_state_hash(const P3Game *game)
     hash = hash_u16(hash, (uint16_t)game->player_vy);
     hash = hash_byte(hash, game->player_on_ground);
     return hash;
+}
+
+const char *p3_game_fidelity_name(P3FidelityTier tier)
+{
+    switch (tier) {
+    case P3_FIDELITY_GLYPH: return "glyph";
+    case P3_FIDELITY_MONO: return "mono";
+    case P3_FIDELITY_INDEXED: return "indexed";
+    default: return "unknown";
+    }
 }
