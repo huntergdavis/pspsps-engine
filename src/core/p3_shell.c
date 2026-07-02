@@ -316,6 +316,19 @@ static void cycle_difficulty(P3Shell *shell, int direction)
     shell->save.settings.difficulty = (uint8_t)difficulty;
 }
 
+static void cycle_control_scheme(P3Shell *shell)
+{
+    uint8_t scheme = shell->save.settings.control_scheme == (uint8_t)P3_CONTROL_SCHEME_SQUARE_JUMP
+                         ? (uint8_t)P3_CONTROL_SCHEME_SQUARE_JUMP
+                         : (uint8_t)P3_CONTROL_SCHEME_CROSS_JUMP;
+
+    if (scheme == (uint8_t)P3_CONTROL_SCHEME_SQUARE_JUMP) {
+        shell->save.settings.control_scheme = (uint8_t)P3_CONTROL_SCHEME_CROSS_JUMP;
+        return;
+    }
+    shell->save.settings.control_scheme = (uint8_t)P3_CONTROL_SCHEME_SQUARE_JUMP;
+}
+
 static void step_options(P3Shell *shell, const P3Input *input)
 {
     if ((input->pressed & P3_BUTTON_CIRCLE) != 0u) {
@@ -348,6 +361,12 @@ static void step_options(P3Shell *shell, const P3Input *input)
             reset_idle(shell);
             return;
         }
+        if (shell->options_menu_item == P3_OPTIONS_MENU_CONTROLS) {
+            cycle_control_scheme(shell);
+            shell_play_sfx(shell, P3_AUDIO_SFX_UI_MOVE);
+            reset_idle(shell);
+            return;
+        }
         cycle_fidelity(shell, 1);
         shell_play_sfx(shell, P3_AUDIO_SFX_UI_MOVE);
         reset_idle(shell);
@@ -362,6 +381,12 @@ static void step_options(P3Shell *shell, const P3Input *input)
         }
         if (shell->options_menu_item == P3_OPTIONS_MENU_DIFFICULTY) {
             cycle_difficulty(shell, -1);
+            shell_play_sfx(shell, P3_AUDIO_SFX_UI_MOVE);
+            reset_idle(shell);
+            return;
+        }
+        if (shell->options_menu_item == P3_OPTIONS_MENU_CONTROLS) {
+            cycle_control_scheme(shell);
             shell_play_sfx(shell, P3_AUDIO_SFX_UI_MOVE);
             reset_idle(shell);
             return;
@@ -647,6 +672,14 @@ static const char *difficulty_render_label(uint8_t difficulty)
     }
 }
 
+static const char *control_render_label(uint8_t control_scheme)
+{
+    switch (control_scheme) {
+    case (uint8_t)P3_CONTROL_SCHEME_SQUARE_JUMP: return "JUMP SQUARE";
+    default: return "JUMP CROSS";
+    }
+}
+
 static void push_debug_overlay(const P3Shell *shell, P3RenderList *out, uint32_t base_command_count)
 {
     char row[32];
@@ -759,8 +792,10 @@ void p3_shell_build_render_list(const P3Shell *shell, P3RenderList *out)
         p3_render_push_text(out, 32, 88, fidelity_render_label(shell->game.fidelity_tier), 0x4210u);
         p3_render_push_text(out, 16, 104, shell->options_menu_item == P3_OPTIONS_MENU_SOUND ? ">" : " ", 0x7FFFu);
         p3_render_push_text(out, 32, 104, shell->save.settings.sound_muted != 0u ? "SOUND OFF" : "SOUND ON", 0x4210u);
-        p3_render_push_text(out, 16, 120, shell->options_menu_item == P3_OPTIONS_MENU_DIFFICULTY ? ">" : " ", 0x7FFFu);
-        p3_render_push_text(out, 32, 120, difficulty_render_label(shell->save.settings.difficulty), 0x4210u);
+        p3_render_push_text(out, 16, 120, shell->options_menu_item == P3_OPTIONS_MENU_CONTROLS ? ">" : " ", 0x7FFFu);
+        p3_render_push_text(out, 32, 120, control_render_label(shell->save.settings.control_scheme), 0x4210u);
+        p3_render_push_text(out, 16, 136, shell->options_menu_item == P3_OPTIONS_MENU_DIFFICULTY ? ">" : " ", 0x7FFFu);
+        p3_render_push_text(out, 32, 136, difficulty_render_label(shell->save.settings.difficulty), 0x4210u);
         break;
     case P3_SHELL_ATTRACT:
         p3_game_build_render_list(&shell->game, out);
