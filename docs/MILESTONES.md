@@ -1,15 +1,16 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-48 implemented and headless-verified.
+Status: Milestones 0-48 implemented and headless-verified; Milestone 49 in
+progress.
 
 Current pass scope:
 
-- Title/menu subscreens now consistently idle into attract mode.
+- Add a persisted gameplay jump-button control option.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: completed.
+Result: in progress.
 
 Latest headless verification:
 
@@ -2434,3 +2435,41 @@ Implemented runtime behavior:
   exclusion, and the submenu idle unit test.
 - Full headless validation passed with host tests, Docker PS1 build, CD image
   generation, and artifact validation; DuckStation was not launched.
+
+## Milestone 49: Gameplay Jump Control Option
+
+Goal: expose a real controls option by letting gameplay jump use either Cross
+or Square, persisted through the existing save payload without changing the save
+version or menu confirm/cancel bindings.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 49.1 | Milestone plan and red-team notes | Reviewable doc commit | `docs: plan gameplay jump control option` |
+| 49.2 | Save settings use one reserved payload byte for control scheme | Host save tests prove roundtrip and old reserved-zero saves remain standard | `core: persist control scheme setting` |
+| 49.3 | Options renders and cycles a jump-button row | Host shell tests cover row order, labels, wrap, and save/load persistence | `core: add options control row` |
+| 49.4 | Gameplay maps Square to jump when the option is selected | Host gameplay/shell tests cover Cross-vs-Square behavior and audio | `core: map gameplay jump control option` |
+| 49.5 | Artifact validation and full evidence recorded | `./scripts/build-all.sh` | `docs: record gameplay jump control option` |
+
+Red-team notes and resolutions:
+
+- Concern: adding a setting could force a save-format bump.
+  Resolution: use the first existing reserved byte in the version-1 fixed
+  payload, keeping payload length and version stable; old saves decode as
+  standard Cross jump because the reserved byte is zero.
+- Concern: a controls option could accidentally remap menu confirm/cancel.
+  Resolution: apply the mapping only to gameplay input before `p3_game_step`;
+  shell menus continue to consume raw Cross/Circle.
+- Concern: attract replay could become dependent on a player's saved controls.
+  Resolution: keep attract replay as committed game-action input and do not map
+  it through the physical control option.
+- Concern: Square jump could also trigger future Square gameplay actions.
+  Resolution: scope this slice to the existing gameplay action surface, where
+  Square has no core action yet; later action mapping should become semantic
+  rather than raw-button based.
+- Concern: labels could overflow the 320x240-safe text area.
+  Resolution: use short fixed labels: `JUMP CROSS` and `JUMP SQUARE`.
+- Concern: emulator proof would conflict with the Johnny long-run test.
+  Resolution: verification remains host/Docker/headless only; DuckStation is
+  not launched.
