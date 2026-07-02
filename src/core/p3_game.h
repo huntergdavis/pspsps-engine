@@ -18,6 +18,7 @@
 #define P3_PLAYER_JUMP_VELOCITY -10
 #define P3_PLAYER_GRAVITY 1
 #define P3_PLAYER_MAX_FALL_SPEED 12
+#define P3_CAMERA_TARGET_X 120
 
 typedef enum P3FidelityTier {
     P3_FIDELITY_GLYPH = 0,
@@ -34,6 +35,8 @@ typedef struct P3Game {
     int16_t player_y;
     int16_t player_vx;
     int16_t player_vy;
+    int16_t camera_x;
+    int16_t camera_y;
     uint8_t player_on_ground;
     P3FidelityTier fidelity_tier;
     const P3Level *level;

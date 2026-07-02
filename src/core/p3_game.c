@@ -70,6 +70,53 @@ static uint32_t hash_u32(uint32_t hash, uint32_t value)
     return hash;
 }
 
+static int16_t level_world_width(const P3Game *game)
+{
+    if (game->level == 0 || game->level->loaded == 0u) {
+        return P3_SCREEN_W;
+    }
+    return (int16_t)(game->level->width_tiles * P3_TILE_SIZE);
+}
+
+static int16_t player_max_x(const P3Game *game)
+{
+    int16_t world_w;
+
+    if (game->level == 0 || game->level->loaded == 0u) {
+        return P3_PLAYER_MAX_X;
+    }
+
+    world_w = level_world_width(game);
+    if (world_w <= P3_TILE_SIZE) {
+        return P3_PLAYER_MIN_X;
+    }
+    return (int16_t)(world_w - P3_TILE_SIZE);
+}
+
+static void update_camera(P3Game *game)
+{
+    int16_t world_w = level_world_width(game);
+    int16_t max_camera_x = 0;
+    int16_t target_x;
+
+    if (game->level == 0 || game->level->loaded == 0u || world_w <= P3_SCREEN_W) {
+        game->camera_x = 0;
+        game->camera_y = 0;
+        return;
+    }
+
+    max_camera_x = (int16_t)(world_w - P3_SCREEN_W);
+    target_x = (int16_t)(game->player_x - P3_CAMERA_TARGET_X);
+    if (target_x < 0) {
+        target_x = 0;
+    } else if (target_x > max_camera_x) {
+        target_x = max_camera_x;
+    }
+
+    game->camera_x = target_x;
+    game->camera_y = 0;
+}
+
 void p3_game_init(P3Game *game)
 {
     memset(game, 0, sizeof(*game));
@@ -77,6 +124,7 @@ void p3_game_init(P3Game *game)
     game->player_y = P3_PLAYER_GROUND_Y;
     game->player_on_ground = 1u;
     game->fidelity_tier = P3_FIDELITY_INDEXED;
+    update_camera(game);
 }
 
 void p3_game_set_level(P3Game *game, const P3Level *level)
@@ -86,6 +134,7 @@ void p3_game_set_level(P3Game *game, const P3Level *level)
     }
     if (level == 0 || level->loaded == 0u) {
         game->level = 0;
+        update_camera(game);
         return;
     }
 
@@ -95,6 +144,7 @@ void p3_game_set_level(P3Game *game, const P3Level *level)
     game->player_vx = 0;
     game->player_vy = 0;
     game->player_on_ground = 1u;
+    update_camera(game);
 }
 
 void p3_game_step(P3Game *game, const P3Input *input)
@@ -115,8 +165,8 @@ void p3_game_step(P3Game *game, const P3Input *input)
     game->player_x = (int16_t)(game->player_x + game->player_vx);
     if (game->player_x < P3_PLAYER_MIN_X) {
         game->player_x = P3_PLAYER_MIN_X;
-    } else if (game->player_x > P3_PLAYER_MAX_X) {
-        game->player_x = P3_PLAYER_MAX_X;
+    } else if (game->player_x > player_max_x(game)) {
+        game->player_x = player_max_x(game);
     }
 
     if (game->player_on_ground == 0u) {
@@ -132,6 +182,7 @@ void p3_game_step(P3Game *game, const P3Input *input)
         }
     }
 
+    update_camera(game);
     game->frame++;
 }
 
@@ -222,6 +273,8 @@ uint32_t p3_game_state_hash(const P3Game *game)
     hash = hash_u16(hash, (uint16_t)game->player_y);
     hash = hash_u16(hash, (uint16_t)game->player_vx);
     hash = hash_u16(hash, (uint16_t)game->player_vy);
+    hash = hash_u16(hash, (uint16_t)game->camera_x);
+    hash = hash_u16(hash, (uint16_t)game->camera_y);
     hash = hash_byte(hash, game->player_on_ground);
     return hash;
 }

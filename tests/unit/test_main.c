@@ -949,7 +949,35 @@ static void test_game_render_tiny_scene_commands(void)
     EXPECT_TRUE(render.commands[render.count - 1u].type == P3_RENDER_SPRITE);
     EXPECT_TRUE(strcmp(render.commands[render.count - 1u].id, "munchii") == 0);
     EXPECT_TRUE(p3_render_list_hash(&render) == 1901655288u);
-    EXPECT_TRUE(p3_game_state_hash(&game) == 3478615236u);
+    EXPECT_TRUE(p3_game_state_hash(&game) == 3789701940u);
+}
+
+static void test_game_level_camera_bounds(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3Input input = {0u, 0u, 0u};
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    level.width_tiles = 64u;
+    level.spawn_x = 40u;
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    EXPECT_TRUE(game.player_x == 640);
+    EXPECT_TRUE(game.camera_x == 520);
+
+    for (uint32_t i = 0u; i < 400u; i++) {
+        p3_game_step(&game, input_frame(&input, P3_BUTTON_RIGHT));
+    }
+    EXPECT_TRUE(game.player_x == 1008);
+    EXPECT_TRUE(game.camera_x == 704);
+
+    p3_game_set_level(&game, 0);
+    EXPECT_TRUE(game.camera_x == 0);
+    EXPECT_TRUE(game.camera_y == 0);
 }
 
 static void test_game_render_loaded_level_commands(void)
@@ -1016,7 +1044,7 @@ static void test_game_player_controller_replay(void)
 
     EXPECT_TRUE(game.player_on_ground == 1u);
     EXPECT_TRUE(game.player_y == P3_PLAYER_GROUND_Y);
-    EXPECT_TRUE(p3_game_state_hash(&game) == 519654426u);
+    EXPECT_TRUE(p3_game_state_hash(&game) == 3798448618u);
 }
 
 static void test_game_fidelity_switching_changes_render_only(void)
@@ -1074,6 +1102,7 @@ int main(void)
     test_storage_fake_statuses();
     test_render_list_hash_and_capacity();
     test_game_render_tiny_scene_commands();
+    test_game_level_camera_bounds();
     test_game_render_loaded_level_commands();
     test_game_player_controller_replay();
     test_game_fidelity_switching_changes_render_only();
