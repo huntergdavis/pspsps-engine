@@ -1,17 +1,16 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-9 implemented and headless-verified; Milestone 10 in
-progress.
+Status: Milestones 0-10 implemented and headless-verified.
 
 Current pass scope:
 
-- Wire the title/menu shell to the existing save, storage, high-score, and
-  fidelity systems before implementing PS1 memory-card IO.
-- Keep persistence testable through the host fake storage backend; PS1 can pass
-  `NULL` storage until the card backend exists.
+- Core shell persistence wiring is complete: boot-load, save/load menu actions,
+  high-score display, and fidelity options all run through tested core services.
+- PS1 memory-card IO remains the next backend slice; the PS1 runtime still uses
+  a `NULL` storage backend and defaults safely.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: in progress.
+Result: completed.
 
 Latest headless verification:
 
@@ -22,11 +21,11 @@ Latest headless verification:
 Passed:
 
 - Host CTest suite: `p3_unit_tests` and `assetc_initial_sprites`.
-- Docker PS1 build: `build-ps1/pspsps.exe` at 50 KB.
+- Docker PS1 build: `build-ps1/pspsps.exe` at 52 KB.
 - Docker CD image generation: `pspsps.bin` and `pspsps.cue`.
 - Artifact validator: executable/image layout, PS1 runtime symbols, generated
   sprite asset symbols, sprite VRAM budget, and text/data/bss budget.
-- Latest PS1 ELF size: text 48832, data 20, bss 4804, total 53656 bytes.
+- Latest PS1 ELF size: text 50336, data 20, bss 4804, total 55160 bytes.
 - Latest sprite asset budget: 4 sprites, 46 frames, 23808-byte atlas, 128-byte
   CLUTs, 23936 bytes total VRAM.
 
@@ -240,3 +239,16 @@ Red-team notes and resolutions:
 - Concern: save bytes must not depend on compiler struct layout. Resolution:
   the existing versioned save encoder/decoder with CRC remains the only storage
   serialization path.
+
+Implemented runtime behavior:
+
+- Boot attempts to load save data through an injected `P3Storage` backend and
+  falls back to defaults on no-save, corrupt, failed, or absent storage.
+- The Save/Load menu can save, load, or continue; manual load only mutates shell
+  save data after a successful CRC-validated decode.
+- The high-score menu renders actual fixed-table score rows instead of the old
+  placeholder.
+- The Options menu cycles concrete runtime fidelity tiers with Cross/D-pad and
+  persists the selected tier in save settings.
+- Headless validation still builds the PS1 executable and CD image without
+  launching DuckStation.
