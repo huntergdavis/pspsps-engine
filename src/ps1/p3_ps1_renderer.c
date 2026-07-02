@@ -80,6 +80,20 @@ static void draw_rect(P3Ps1Renderer *renderer, int16_t x, int16_t y, int16_t w, 
     setRGB0(tile, r, g, b);
 }
 
+static void draw_sprite_texture_page(P3Ps1Renderer *renderer)
+{
+    DR_TPAGE *tpage = (DR_TPAGE *)alloc_prim(renderer, P3_PS1_OT_LENGTH - 1, sizeof(DR_TPAGE));
+    if (tpage == 0) {
+        return;
+    }
+    setDrawTPage(
+        tpage,
+        0,
+        1,
+        getTPage(0, 0, P3_PS1_SPRITE_TEXTURE_X, P3_PS1_SPRITE_TEXTURE_Y)
+    );
+}
+
 static const char *glyph_rows(char ch)
 {
     switch (ch) {
@@ -246,8 +260,46 @@ static void draw_swooper(P3Ps1Renderer *renderer, int16_t x, int16_t y, uint16_t
     draw_rect(renderer, (int16_t)(x + 17), (int16_t)(y + 9), 2, 2, dark, 0);
 }
 
+static int draw_textured_sprite(P3Ps1Renderer *renderer, const P3RenderCommand *command)
+{
+    const P3Ps1SpriteAsset *asset;
+    const P3Ps1SpriteFrame *frame;
+    SPRT *sprite;
+
+    if (command->flags != (uint16_t)P3_FIDELITY_INDEXED) {
+        return 0;
+    }
+
+    asset = p3_ps1_assets_find_sprite(renderer->assets, command->id);
+    if (asset == 0) {
+        return 0;
+    }
+
+    frame = p3_ps1_assets_sprite_frame(asset, (uint16_t)(renderer->frame_counter / 8u));
+    if (frame == 0) {
+        return 0;
+    }
+
+    sprite = (SPRT *)alloc_prim(renderer, 2, sizeof(SPRT));
+    if (sprite == 0) {
+        return 1;
+    }
+
+    setSprt(sprite);
+    setXY0(sprite, command->x, command->y);
+    setWH(sprite, frame->w, frame->h);
+    setUV0(sprite, frame->u, frame->v);
+    setClut(sprite, asset->clut_x, asset->clut_y);
+    setRGB0(sprite, 128, 128, 128);
+    return 1;
+}
+
 static void draw_sprite(P3Ps1Renderer *renderer, const P3RenderCommand *command)
 {
+    if (draw_textured_sprite(renderer, command)) {
+        return;
+    }
+
     if (strcmp(command->id, "munchii") == 0) {
         draw_munchii(renderer, command->x, command->y, command->flags);
     } else if (strcmp(command->id, "prickle") == 0) {
@@ -279,9 +331,30 @@ static void apply_clear_color(P3Ps1Renderer *renderer, const P3RenderList *list)
     buffer->draw.isbg = 1;
 }
 
-void p3_ps1_renderer_init(P3Ps1Renderer *renderer)
+static int render_list_uses_textured_sprites(const P3Ps1Renderer *renderer, const P3RenderList *list)
+{
+    if (renderer->assets == 0 || renderer->assets->sprites_uploaded == 0u) {
+        return 0;
+    }
+
+    for (uint32_t i = 0u; i < list->count; i++) {
+        const P3RenderCommand *command = &list->commands[i];
+        if (
+            command->type == P3_RENDER_SPRITE &&
+            command->flags == (uint16_t)P3_FIDELITY_INDEXED &&
+            p3_ps1_assets_find_sprite(renderer->assets, command->id) != 0
+        ) {
+            return 1;
+        }
+    }
+
+    return 0;
+}
+
+void p3_ps1_renderer_init(P3Ps1Renderer *renderer, const P3Ps1Assets *assets)
 {
     memset(renderer, 0, sizeof(*renderer));
+    renderer->assets = assets;
 
     ResetGraph(0);
     SetVideoMode(MODE_NTSC);
@@ -303,6 +376,9 @@ void p3_ps1_renderer_render(P3Ps1Renderer *renderer, const P3RenderList *list)
 
     reset_draw_buffer(renderer);
     apply_clear_color(renderer, list);
+    if (render_list_uses_textured_sprites(renderer, list)) {
+        draw_sprite_texture_page(renderer);
+    }
 
     for (uint32_t i = 0u; i < list->count; i++) {
         const P3RenderCommand *command = &list->commands[i];
@@ -333,4 +409,5 @@ void p3_ps1_renderer_render(P3Ps1Renderer *renderer, const P3RenderList *list)
     DrawOTagEnv(&draw_buffer->ot[P3_PS1_OT_LENGTH - 1], &draw_buffer->draw);
 
     renderer->active_buffer ^= 1;
+    renderer->frame_counter++;
 }

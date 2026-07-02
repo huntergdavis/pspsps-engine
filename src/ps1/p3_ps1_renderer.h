@@ -1,6 +1,7 @@
 #ifndef P3_PS1_RENDERER_H
 #define P3_PS1_RENDERER_H
 
+#include "p3_ps1_assets.h"
 #include "p3_render.h"
 
 #include <stdint.h>
@@ -24,9 +25,11 @@ typedef struct P3Ps1Renderer {
     uint8_t *prim_limit;
     int active_buffer;
     uint32_t overflowed;
+    uint32_t frame_counter;
+    const P3Ps1Assets *assets;
 } P3Ps1Renderer;
 
-void p3_ps1_renderer_init(P3Ps1Renderer *renderer);
+void p3_ps1_renderer_init(P3Ps1Renderer *renderer, const P3Ps1Assets *assets);
 void p3_ps1_renderer_render(P3Ps1Renderer *renderer, const P3RenderList *list);
 
 #endif
