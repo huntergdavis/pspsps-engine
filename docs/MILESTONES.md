@@ -1,17 +1,16 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-51 implemented and headless-verified; Milestone 52 in
-progress.
+Status: Milestones 0-52 implemented and headless-verified.
 
 Current pass scope:
 
-- Pause now needs the explicit save path promised by the shell design.
+- Pause now has the explicit save path promised by the shell design.
 - Save/Load now has an explicit retry path.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: Milestone 52 plan committed; implementation pending.
+Result: completed.
 
 Latest headless verification:
 
@@ -30,7 +29,7 @@ Passed:
   storage/SPI symbols, tile collision helper symbols, shell/audio symbols, PS1
   resident audio symbols/budget, sprite VRAM budget, and text/data/bss budget,
   plus `P2D` bundle headers/chunks/CRCs/budgets and PS1 CD probe symbols.
-- Latest PS1 ELF size: text 68452, data 34, bss 68788, total 137274 bytes.
+- Latest PS1 ELF size: text 68604, data 34, bss 68788, total 137426 bytes.
 - Latest resident audio budget: SPU start `0x1010`, 8 voices, 64-byte samples,
   512-byte resident bank.
 - Latest resident SFX manifest: 8 slots, 512-byte bank, 64-byte samples,
@@ -2653,3 +2652,26 @@ Red-team notes and resolutions:
 - Concern: emulator proof would conflict with the Johnny long-run test.
   Resolution: verification remains host/Docker/headless only; DuckStation is
   not launched.
+
+Implemented runtime behavior:
+
+- Pause now renders `SQUARE SAVE` alongside Resume, Restart, Options, and
+  Title inside the 320x240-safe overlay.
+- The pause overlay grew upward to keep the new Save command and optional
+  status row within the safe area.
+- `P3Shell` tracks `pause_save_attempted` separately from completion save
+  prompts, so boot/completion storage statuses do not appear in Pause until
+  the player explicitly tries to save from Pause.
+- Entering Pause from gameplay clears the pause save prompt; returning to
+  gameplay and pausing again does not resurrect stale save status text.
+- Pressing Square from Pause saves the existing `P3SaveData` settings/scores
+  blob, updates `storage_status`, emits normal confirm SFX when sound is
+  enabled, and remains on Pause.
+- Pause save success and failure render `SAVE ok` or `SAVE failed` without
+  resuming, restarting, or stepping gameplay.
+- Host tests cover prompt rendering, persisted save content, failure/no-storage
+  paths, muted audio, frozen gameplay state, and stale prompt clearing.
+- Artifact validation now guards the pause save flag and pause save behavior
+  tests.
+- Full headless validation passed with host tests, Docker PS1 build, CD image
+  generation, and artifact validation; DuckStation was not launched.
