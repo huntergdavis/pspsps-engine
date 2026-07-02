@@ -1,16 +1,16 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-42 implemented and headless-verified; Milestone 43 in
-progress.
+Status: Milestones 0-43 implemented and headless-verified.
 
 Current pass scope:
 
-- Add one-shot title-screen feedback for the boot memory-card load result.
+- Title screen now shows one-shot boot memory-card load feedback and clears it
+  on player interaction or attract entry.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: in progress.
+Result: completed.
 
 Latest headless verification:
 
@@ -29,7 +29,7 @@ Passed:
   storage/SPI symbols, tile collision helper symbols, shell/audio symbols, PS1
   resident audio symbols/budget, sprite VRAM budget, and text/data/bss budget,
   plus `P2D` bundle headers/chunks/CRCs/budgets and PS1 CD probe symbols.
-- Latest PS1 ELF size: text 66032, data 34, bss 68788, total 134854 bytes.
+- Latest PS1 ELF size: text 66220, data 34, bss 68788, total 135042 bytes.
 - Latest resident audio budget: SPU start `0x1010`, 8 voices, 64-byte samples,
   512-byte resident bank.
 - Latest resident SFX manifest: 8 slots, 512-byte bank, 64-byte samples,
@@ -2157,3 +2157,22 @@ Red-team notes and resolutions:
 - Concern: emulator proof would conflict with the Johnny long-run test.
   Resolution: verification remains host/Docker/headless only; DuckStation is
   not launched.
+
+Implemented runtime behavior:
+
+- Boot load now sets a one-shot title banner rendered as
+  `BOOT LOAD <status>`.
+- Successful, no-save, corrupt, failed, no-card, and full-card statuses reuse
+  the existing compact storage status labels.
+- The banner is informational only; boot still applies loaded saves on `ok` and
+  falls back to defaults on no-save/corrupt/failure paths.
+- Any title input clears the banner before the main menu opens or debug overlay
+  toggles.
+- Entering attract mode clears the banner, and returning to title through
+  attract, pause, completion, or menu back paths does not resurrect stale boot
+  status.
+- Host tests cover OK/no-save/corrupt rendering, default preservation,
+  clear-on-title-input, main-menu navigation, title return, and attract
+  entry/exit behavior.
+- Full headless validation passed with host tests, Docker PS1 build, CD image
+  generation, and artifact validation; DuckStation was not launched.
