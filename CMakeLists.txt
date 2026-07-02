@@ -1,5 +1,13 @@
 cmake_minimum_required(VERSION 3.21)
 
+if(PSPSPS_BUILD_PS1)
+    if(NOT DEFINED ENV{PSN00BSDK})
+        message(FATAL_ERROR "PSN00BSDK environment variable not set")
+    endif()
+    list(APPEND CMAKE_MODULE_PATH "$ENV{PSN00BSDK}/lib/libpsn00b/cmake")
+    include(sdk)
+endif()
+
 project(pspsps_engine LANGUAGES C VERSION 0.1.0)
 
 set(CMAKE_C_STANDARD 99)
@@ -7,6 +15,7 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
 
 option(PSPSPS_BUILD_TESTS "Build pspsps host tests" ON)
+option(PSPSPS_BUILD_PS1 "Build pspsps PS1 target" OFF)
 
 add_library(pspsps_core
     src/core/p3_input.c
@@ -45,4 +54,30 @@ if(PSPSPS_BUILD_TESTS)
     endif()
 
     add_test(NAME p3_unit_tests COMMAND p3_unit_tests)
+endif()
+
+if(PSPSPS_BUILD_PS1)
+    psn00bsdk_add_executable(pspsps GPREL
+        src/ps1/main.c
+        src/core/p3_version.c
+    )
+    target_include_directories(pspsps PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/core
+    )
+    target_compile_options(pspsps PRIVATE
+        -Wall
+        -Wextra
+        -Wpedantic
+        -ffunction-sections
+        -fdata-sections
+    )
+    target_compile_definitions(pspsps PRIVATE PS1_BUILD=1)
+    target_link_options(pspsps PRIVATE -Wl,--gc-sections)
+    target_link_libraries(pspsps PRIVATE
+        psxgpu
+        psxgte
+        psxspu
+        psxcd
+        c
+    )
 endif()
