@@ -1,7 +1,6 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-25 implemented and headless-verified; Milestone 26 in
-progress.
+Status: Milestones 0-26 implemented and headless-verified.
 
 Current pass scope:
 
@@ -11,7 +10,7 @@ Current pass scope:
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: in progress.
+Result: completed.
 
 Latest headless verification:
 
@@ -22,15 +21,15 @@ Latest headless verification:
 Passed:
 
 - Host CTest suite: `p3_unit_tests` and `assetc_initial_sprites`.
-- Docker PS1 build: `build-ps1/pspsps.exe` at 56 KB.
-- Docker CD image generation: `pspsps.bin` at 180 KB and `pspsps.cue`.
+- Docker PS1 build: `build-ps1/pspsps.exe` at 58 KB.
+- Docker CD image generation: `pspsps.bin` at 182 KB and `pspsps.cue`.
 - Artifact validator: executable/image layout, PS1 runtime symbols, generated
   sprite asset artifacts, runtime P2D sprite loading symbols, rejection of
   embedded atlas/CLUT symbols, runtime P2D level loading symbols, PS1
   storage/SPI symbols, tile collision helper symbols, sprite VRAM budget, and
   text/data/bss budget, plus `P2D` bundle headers/chunks/CRCs/budgets and PS1
   CD probe symbols.
-- Latest PS1 ELF size: text 54544, data 30, bss 66736, total 121310 bytes.
+- Latest PS1 ELF size: text 55488, data 30, bss 66736, total 122254 bytes.
 - Latest sprite asset budget: 4 sprites, 46 frames, 23808-byte atlas, 128-byte
   CLUTs, 23936 bytes total VRAM.
 - Latest P2D bundle budget: `COMMON.P2D` 32768 bytes / 4 chunks,
@@ -1066,3 +1065,24 @@ Red-team notes and resolutions:
 - Concern: emulator proof would conflict with the Johnny long-run test.
   Resolution: verification remains host/Docker/headless only; DuckStation is
   not launched.
+
+Implemented runtime behavior:
+
+- `P3Game` now tracks loaded-level question block activation bits separately
+  from collected direct-pickup bits.
+- During upward movement, loaded-level `question` entities detect a player head
+  crossing from below, clamp the player below the block, and zero upward
+  velocity.
+- First activation reads the parsed `contains` property from `P3Level.props`
+  and the prop key/value tables, then applies the same reward table as direct
+  pickups for `kibble` and `big_kibble`.
+- Activated question blocks render as `question_empty`; unactivated blocks
+  continue to render as `question`.
+- Missing or unrecognized `contains` values do not award score or treats.
+- Loaded-level hashes include question activation state; no-level hashes skip
+  the field and keep the existing no-level replay assertions.
+- Host tests cover kibble reward, big-kibble reward, one-shot activation,
+  separate collected/activated bits, non-upward overlap, and render transition
+  from `question` to `question_empty`.
+- Full headless validation passed with host tests, Docker PS1 build, CD image
+  generation, and artifact validation; DuckStation was not launched.
