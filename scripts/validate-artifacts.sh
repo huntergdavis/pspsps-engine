@@ -66,6 +66,9 @@ require_text "LEVEL001.P2D" config/ps1/cd_layout.xml
 require_text "pspsps-ps1-sprite-assets-v1" tests/goldens/ps1_sprite_assets_manifest.json
 require_text "pspsps-p2d-bundles-v1" tests/goldens/p2d_bundles_manifest.json
 require_text "pspsps-ps1-resident-sfx-v1" tests/goldens/ps1_resident_sfx_manifest.json
+require_text "P3_SHELL_RUN_COMPLETE" src/core/p3_shell.h
+require_text "run_complete" src/core/p3_shell.c
+require_text "RUN COMPLETE" src/core/p3_shell.c
 
 if [ -f build-ps1/pspsps.elf ]; then
     require_file build-ps1/pspsps.elf

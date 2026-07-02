@@ -1168,6 +1168,44 @@ static void test_shell_completion_actions_route_and_audio(void)
     EXPECT_TRUE(audio.count == 0u);
 }
 
+static void test_shell_completion_determinism_and_idle(void)
+{
+    P3Shell shell;
+    P3Input input = {0u, 0u, 0u};
+    P3RenderList first_render;
+    P3RenderList second_render;
+    P3AudioList first_audio;
+    P3AudioList second_audio;
+    uint32_t first_hash;
+
+    p3_shell_init(&shell);
+    shell.state = P3_SHELL_RUN_COMPLETE;
+    shell.completed_score = 777;
+    shell.completed_frame = 42u;
+
+    p3_shell_build_render_list(&shell, &first_render);
+    p3_shell_build_render_list(&shell, &second_render);
+    first_hash = p3_render_list_hash(&first_render);
+    EXPECT_TRUE(first_hash == p3_render_list_hash(&second_render));
+    EXPECT_TRUE(render_contains_text(&first_render, "SCORE 000777"));
+    EXPECT_TRUE(render_contains_text(&first_render, "FRAME 000042"));
+
+    shell.idle_frames = P3_SHELL_ATTRACT_IDLE_FRAMES - 1u;
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    EXPECT_TRUE(shell.state == P3_SHELL_RUN_COMPLETE);
+    EXPECT_TRUE(shell.idle_frames == 0u);
+
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CROSS));
+    p3_shell_build_audio_list(&shell, &first_audio);
+    p3_shell_build_audio_list(&shell, &second_audio);
+    EXPECT_TRUE(p3_audio_list_hash(&first_audio) == p3_audio_list_hash(&second_audio));
+    EXPECT_TRUE(audio_contains_event(&first_audio, P3_AUDIO_SFX_UI_CONFIRM));
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    p3_shell_build_audio_list(&shell, &first_audio);
+    EXPECT_TRUE(first_audio.count == 0u);
+}
+
 static void test_shell_attract_goal_does_not_insert_score(void)
 {
     TestLevelPayloads payloads;
@@ -4467,6 +4505,7 @@ int main(void)
     test_shell_goal_completion_routes_to_run_complete();
     test_shell_goal_completion_clamps_score();
     test_shell_completion_actions_route_and_audio();
+    test_shell_completion_determinism_and_idle();
     test_shell_attract_goal_does_not_insert_score();
     test_shell_audio_forwards_gameplay_jump();
     test_shell_audio_forwards_goal_before_completion();
