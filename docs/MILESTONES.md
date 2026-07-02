@@ -1,16 +1,16 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-40 implemented and headless-verified.
+Status: Milestones 0-40 implemented and headless-verified; Milestone 41 in progress.
 
 Current pass scope:
 
-- Generated resident SFX bank assets are built and validated through the
-  offline asset pipeline.
+- Add a deterministic run-complete shell screen between gameplay completion and
+  high scores.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: completed.
+Result: in progress.
 
 Latest headless verification:
 
@@ -1994,3 +1994,46 @@ Implemented runtime/tooling behavior:
   and rejects old in-backend placeholder sample tokens.
 - Full headless validation passed with host tests, Docker PS1 build, CD image
   generation, and artifact validation; DuckStation was not launched.
+
+## Milestone 41: Run Completion Screen
+
+Goal: replace the immediate gameplay-completion jump to High Scores with a
+deterministic shell completion screen that confirms the recorded score and gives
+the player explicit retry, high-score, and title routes without writing to
+memory card during gameplay.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 41.1 | Milestone plan and red-team notes | Reviewable doc commit | `docs: plan run completion screen` |
+| 41.2 | `P3Shell` has a run-complete state that records score once and renders run summary/actions | Host tests cover routing from goal, score insertion, render text, and no duplicate insert | `core: add run completion screen` |
+| 41.3 | Completion input actions route to High Scores, retry gameplay, or Title with deterministic UI audio | Host tests cover Cross/Start/Circle, muted silence, storage isolation, and reset behavior | `core: wire completion actions` |
+| 41.4 | State names, render/audio determinism, and validation are hardened | Host tests cover state names, render hash stability, audio clear/read behavior, and PS1 map symbols | `core: harden completion screen` |
+| 41.5 | Full headless validation evidence recorded | `./scripts/build-all.sh` | `docs: record run completion screen` |
+
+Red-team notes and resolutions:
+
+- Concern: this could overclaim the full victory/menu flow. Resolution: this
+  slice adds a simple run-complete screen and action routing only; initials
+  entry, next-level routing, explicit save prompts, medals, and celebration
+  animation remain separate milestones.
+- Concern: adding an intermediate screen could insert duplicate scores on held
+  inputs or repeated shell steps. Resolution: score insertion happens exactly
+  when gameplay first detects `goal_reached`, before entering the completion
+  state; completion-state steps never insert scores.
+- Concern: retry could reuse completed game state or collected entity bits.
+  Resolution: retry calls the same fresh game initialization and installed-level
+  reapply path as Start Game.
+- Concern: title exit could accidentally save during gameplay completion.
+  Resolution: completion actions mutate only in-memory shell state; memory-card
+  writes remain user-triggered through Save/Load.
+- Concern: attract mode could start from a completion summary and mutate the
+  just-finished save table. Resolution: completion is not an idle-to-attract
+  state in this slice.
+- Concern: goal audio could be lost when the shell changes states. Resolution:
+  gameplay audio is copied before completion handling, preserving the existing
+  `goal` event behavior.
+- Concern: emulator proof would conflict with the Johnny long-run test.
+  Resolution: verification remains host/Docker/headless only; DuckStation is
+  not launched.
