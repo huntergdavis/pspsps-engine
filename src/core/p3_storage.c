@@ -23,7 +23,8 @@ const char *p3_storage_status_name(P3StorageStatus status)
     case P3_STORAGE_NO_SAVE: return "no_save";
     case P3_STORAGE_CORRUPT: return "corrupt";
     case P3_STORAGE_FAILED: return "failed";
+    case P3_STORAGE_NO_CARD: return "no_card";
+    case P3_STORAGE_FULL: return "full";
     default: return "unknown";
     }
 }
-

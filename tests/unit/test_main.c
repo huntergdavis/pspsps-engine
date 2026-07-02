@@ -494,6 +494,8 @@ static void test_storage_fake_statuses(void)
 
     EXPECT_TRUE(p3_storage_load(&storage, &loaded) == P3_STORAGE_NO_SAVE);
     EXPECT_TRUE(strcmp(p3_storage_status_name(P3_STORAGE_NO_SAVE), "no_save") == 0);
+    EXPECT_TRUE(strcmp(p3_storage_status_name(P3_STORAGE_NO_CARD), "no_card") == 0);
+    EXPECT_TRUE(strcmp(p3_storage_status_name(P3_STORAGE_FULL), "full") == 0);
 
     EXPECT_TRUE(p3_storage_save(&storage, &save) == P3_STORAGE_OK);
     EXPECT_TRUE(p3_storage_load(&storage, &loaded) == P3_STORAGE_OK);
