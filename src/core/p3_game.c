@@ -70,6 +70,13 @@ static uint32_t hash_u32(uint32_t hash, uint32_t value)
     return hash;
 }
 
+static uint32_t hash_u64(uint32_t hash, uint64_t value)
+{
+    hash = hash_u32(hash, (uint32_t)(value & 0xFFFFFFFFu));
+    hash = hash_u32(hash, (uint32_t)((value >> 32u) & 0xFFFFFFFFu));
+    return hash;
+}
+
 static int16_t level_world_width(const P3Game *game)
 {
     if (game->level == 0 || game->level->loaded == 0u) {
@@ -98,6 +105,21 @@ static int game_has_loaded_level(const P3Game *game)
     return game->level != 0 && game->level->loaded != 0u;
 }
 
+static int entity_is_collected(const P3Game *game, uint16_t index)
+{
+    if (index >= 64u) {
+        return 0;
+    }
+    return (game->collected_entities_mask & (UINT64_C(1) << index)) != 0u;
+}
+
+static void mark_entity_collected(P3Game *game, uint16_t index)
+{
+    if (index < 64u) {
+        game->collected_entities_mask |= (UINT64_C(1) << index);
+    }
+}
+
 static int16_t player_right_x(const P3Game *game)
 {
     return (int16_t)(game->player_x + P3_PLAYER_COLLISION_W - 1);
@@ -122,6 +144,80 @@ static int span_overlaps_y(const P3LevelTileSpan *span, int16_t top_y, int16_t b
     int16_t span_bottom = (int16_t)(span_top + P3_TILE_SIZE - 1);
 
     return bottom_y >= span_top && top_y <= span_bottom;
+}
+
+static int pickup_reward(const char *kind, uint32_t *out_score, uint16_t *out_treats)
+{
+    if (kind == 0 || out_score == 0 || out_treats == 0) {
+        return 0;
+    }
+    if (strcmp(kind, "kibble") == 0) {
+        *out_score = 100u;
+        *out_treats = 1u;
+        return 1;
+    }
+    if (strcmp(kind, "big_kibble") == 0) {
+        *out_score = 500u;
+        *out_treats = 5u;
+        return 1;
+    }
+    if (strcmp(kind, "zoomies_treat") == 0) {
+        *out_score = 1000u;
+        *out_treats = 1u;
+        return 1;
+    }
+    return 0;
+}
+
+static int entity_overlaps_player(const P3Game *game, const P3LevelEntity *entity)
+{
+    int16_t entity_left = (int16_t)(entity->x * P3_TILE_SIZE);
+    int16_t entity_top = (int16_t)(entity->y * P3_TILE_SIZE);
+    int16_t entity_right = (int16_t)(entity_left + P3_TILE_SIZE - 1);
+    int16_t entity_bottom = (int16_t)(entity_top + P3_TILE_SIZE - 1);
+
+    return player_right_x(game) >= entity_left &&
+           game->player_x <= entity_right &&
+           player_bottom_y(game) >= entity_top &&
+           game->player_y <= entity_bottom;
+}
+
+static void add_pickup_reward(P3Game *game, uint32_t score, uint16_t treats)
+{
+    if (UINT32_MAX - game->score < score) {
+        game->score = UINT32_MAX;
+    } else {
+        game->score += score;
+    }
+
+    if (UINT16_MAX - game->treats < treats) {
+        game->treats = UINT16_MAX;
+    } else {
+        game->treats = (uint16_t)(game->treats + treats);
+    }
+}
+
+static void collect_loaded_pickups(P3Game *game)
+{
+    if (!game_has_loaded_level(game)) {
+        return;
+    }
+
+    for (uint16_t i = 0u; i < game->level->entity_count; i++) {
+        const P3LevelEntity *entity = &game->level->entities[i];
+        const char *kind = p3_level_entity_kind(game->level, entity->kind);
+        uint32_t score = 0u;
+        uint16_t treats = 0u;
+
+        if (entity_is_collected(game, i) ||
+            !pickup_reward(kind, &score, &treats) ||
+            !entity_overlaps_player(game, entity)) {
+            continue;
+        }
+
+        add_pickup_reward(game, score, treats);
+        mark_entity_collected(game, i);
+    }
 }
 
 static int find_loaded_right_wall_x(
@@ -356,11 +452,13 @@ void p3_game_set_level(P3Game *game, const P3Level *level)
     }
     if (level == 0 || level->loaded == 0u) {
         game->level = 0;
+        game->collected_entities_mask = 0u;
         update_camera(game);
         return;
     }
 
     game->level = level;
+    game->collected_entities_mask = 0u;
     game->player_x = (int16_t)(level->spawn_x * P3_TILE_SIZE);
     game->player_y = (int16_t)(level->spawn_y * P3_TILE_SIZE);
     game->player_vx = 0;
@@ -431,6 +529,7 @@ void p3_game_step(P3Game *game, const P3Input *input)
     }
 
     update_camera(game);
+    collect_loaded_pickups(game);
     game->frame++;
 }
 
@@ -530,6 +629,9 @@ uint32_t p3_game_state_hash(const P3Game *game)
     hash = hash_u16(hash, (uint16_t)game->camera_x);
     hash = hash_u16(hash, (uint16_t)game->camera_y);
     hash = hash_byte(hash, game->player_on_ground);
+    if (game_has_loaded_level(game)) {
+        hash = hash_u64(hash, game->collected_entities_mask);
+    }
     return hash;
 }
 

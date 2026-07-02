@@ -1372,6 +1372,89 @@ static void test_game_loaded_level_ceiling_gap_allows_jump(void)
     EXPECT_TRUE(game.player_on_ground == 0u);
 }
 
+static void test_game_loaded_level_collects_pickups_once(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3Input input = {0u, 0u, 0u};
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    level.spawn_x = 1u;
+    level.spawn_y = 2u;
+    level.tile_span_count = 1u;
+    level.tile_cell_count = 6u;
+    level.tile_spans[0].x = 0u;
+    level.tile_spans[0].y = 3u;
+    level.tile_spans[0].len = 6u;
+    level.tile_spans[0].kind = 0u;
+    strcpy(level.entity_kinds[0], "kibble");
+    strcpy(level.entity_kinds[1], "zoomies_treat");
+    level.entity_count = 2u;
+    level.entities[0].x = 1u;
+    level.entities[0].y = 2u;
+    level.entities[0].kind = 0u;
+    level.entities[0].prop_count = 0u;
+    level.entities[1].x = 1u;
+    level.entities[1].y = 2u;
+    level.entities[1].kind = 1u;
+    level.entities[1].prop_count = 0u;
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    EXPECT_TRUE(game.score == 0u);
+    EXPECT_TRUE(game.treats == 0u);
+    EXPECT_TRUE(game.collected_entities_mask == 0u);
+
+    p3_game_step(&game, input_frame(&input, 0u));
+
+    EXPECT_TRUE(game.score == 1100u);
+    EXPECT_TRUE(game.treats == 2u);
+    EXPECT_TRUE(game.collected_entities_mask == 3u);
+
+    for (uint32_t i = 0u; i < 5u; i++) {
+        p3_game_step(&game, input_frame(&input, 0u));
+    }
+
+    EXPECT_TRUE(game.score == 1100u);
+    EXPECT_TRUE(game.treats == 2u);
+    EXPECT_TRUE(game.collected_entities_mask == 3u);
+}
+
+static void test_game_loaded_level_ignores_non_pickup_overlap(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3Input input = {0u, 0u, 0u};
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    level.spawn_x = 1u;
+    level.spawn_y = 2u;
+    level.tile_span_count = 1u;
+    level.tile_cell_count = 6u;
+    level.tile_spans[0].x = 0u;
+    level.tile_spans[0].y = 3u;
+    level.tile_spans[0].len = 6u;
+    level.tile_spans[0].kind = 0u;
+    strcpy(level.entity_kinds[0], "prickle");
+    level.entity_count = 1u;
+    level.entities[0].x = 1u;
+    level.entities[0].y = 2u;
+    level.entities[0].kind = 0u;
+    level.entities[0].prop_count = 0u;
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    p3_game_step(&game, input_frame(&input, 0u));
+
+    EXPECT_TRUE(game.score == 0u);
+    EXPECT_TRUE(game.treats == 0u);
+    EXPECT_TRUE(game.collected_entities_mask == 0u);
+}
+
 static void test_game_player_controller_replay(void)
 {
     P3Game game;
@@ -1477,6 +1560,8 @@ int main(void)
     test_game_loaded_level_wall_gap_allows_motion();
     test_game_loaded_level_blocks_ceiling();
     test_game_loaded_level_ceiling_gap_allows_jump();
+    test_game_loaded_level_collects_pickups_once();
+    test_game_loaded_level_ignores_non_pickup_overlap();
     test_game_player_controller_replay();
     test_game_fidelity_switching_changes_render_only();
 
