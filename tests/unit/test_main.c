@@ -357,6 +357,16 @@ static const P3RenderCommand *render_find_command(const P3RenderList *render, P3
     return 0;
 }
 
+static int audio_contains_event(const P3AudioList *audio, const char *id)
+{
+    for (uint32_t i = 0u; i < audio->count; i++) {
+        if (strcmp(audio->events[i].id, id) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 typedef struct CountingStorage {
     uint32_t loads;
     uint32_t saves;
@@ -3215,6 +3225,168 @@ static void test_game_loaded_level_star_immunity_does_not_defeat_hazard(void)
     EXPECT_TRUE(game.star_frames == 1u);
 }
 
+static void configure_audio_pickup_level(P3Level *level)
+{
+    level->height_tiles = 6u;
+    level->spawn_x = 1u;
+    level->spawn_y = 2u;
+    level->goal_x = 5u;
+    level->goal_y = 2u;
+    level->checkpoint_count = 0u;
+    level->tile_span_count = 1u;
+    level->tile_cell_count = 6u;
+    level->tile_spans[0].x = 0u;
+    level->tile_spans[0].y = 3u;
+    level->tile_spans[0].len = 6u;
+    level->tile_spans[0].kind = 0u;
+    strcpy(level->entity_kinds[0], "kibble");
+    level->entity_count = 1u;
+    level->entities[0].x = 1u;
+    level->entities[0].y = 2u;
+    level->entities[0].kind = 0u;
+    level->entities[0].prop_count = 0u;
+    level->prop_count = 0u;
+}
+
+static void test_game_audio_events_jump_then_pickup_order(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3Input input = {0u, 0u, 0u};
+    P3AudioList audio;
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    configure_audio_pickup_level(&level);
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    p3_game_step(&game, input_frame(&input, P3_BUTTON_CROSS));
+    p3_game_build_audio_list(&game, &audio);
+
+    EXPECT_TRUE(audio.count == 2u);
+    if (audio.count >= 2u) {
+        EXPECT_TRUE(strcmp(audio.events[0].id, P3_AUDIO_SFX_JUMP) == 0);
+        EXPECT_TRUE(strcmp(audio.events[1].id, P3_AUDIO_SFX_PICKUP) == 0);
+    }
+    EXPECT_TRUE(game.score == 100u);
+    EXPECT_TRUE(game.collected_entities_mask == 1u);
+}
+
+static void test_game_audio_event_stomp(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3Input input = {0u, 0u, 0u};
+    P3AudioList audio;
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    configure_moving_hazard_level(&level, "boneling");
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    game.frame = (P3_HAZARD_PATROL_PERIOD_FRAMES / 2u) - 1u;
+    game.player_x = 32;
+    game.player_y = 8;
+    game.player_vy = 9;
+    game.player_on_ground = 0u;
+    p3_game_step(&game, input_frame(&input, 0u));
+    p3_game_build_audio_list(&game, &audio);
+
+    EXPECT_TRUE(audio.count == 1u);
+    EXPECT_TRUE(audio_contains_event(&audio, P3_AUDIO_SFX_STOMP));
+}
+
+static void test_game_audio_event_respawn(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3Input input = {0u, 0u, 0u};
+    P3AudioList audio;
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    configure_hazard_level(&level, "prickle");
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    p3_game_step(&game, input_frame(&input, 0u));
+    p3_game_build_audio_list(&game, &audio);
+
+    EXPECT_TRUE(audio.count == 1u);
+    EXPECT_TRUE(audio_contains_event(&audio, P3_AUDIO_SFX_RESPAWN));
+}
+
+static void test_game_audio_event_goal(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3Input input = {0u, 0u, 0u};
+    P3AudioList audio;
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    level.spawn_x = 1u;
+    level.spawn_y = 2u;
+    level.goal_x = 1u;
+    level.goal_y = 2u;
+    level.entity_count = 0u;
+    level.tile_span_count = 1u;
+    level.tile_cell_count = 6u;
+    level.tile_spans[0].x = 0u;
+    level.tile_spans[0].y = 3u;
+    level.tile_spans[0].len = 6u;
+    level.tile_spans[0].kind = 0u;
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    p3_game_step(&game, input_frame(&input, 0u));
+    p3_game_build_audio_list(&game, &audio);
+
+    EXPECT_TRUE(audio.count == 1u);
+    EXPECT_TRUE(audio_contains_event(&audio, P3_AUDIO_SFX_GOAL));
+}
+
+static void test_game_audio_suppressed_and_repeat_paths_stay_silent(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3Input input = {0u, 0u, 0u};
+    P3AudioList audio;
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    configure_moving_hazard_level(&level, "boneling");
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    game.frame = (P3_HAZARD_PATROL_PERIOD_FRAMES / 2u) - 1u;
+    game.player_x = 32;
+    game.player_y = 32;
+    game.player_vy = 0;
+    game.player_on_ground = 1u;
+    game.star_frames = 2u;
+    p3_game_step(&game, input_frame(&input, 0u));
+    p3_game_build_audio_list(&game, &audio);
+
+    EXPECT_TRUE(audio.count == 0u);
+
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    configure_audio_pickup_level(&level);
+    p3_game_set_level(&game, &level);
+    p3_game_step(&game, input_frame(&input, 0u));
+    p3_game_step(&game, input_frame(&input, 0u));
+    p3_game_build_audio_list(&game, &audio);
+
+    EXPECT_TRUE(audio.count == 0u);
+}
+
 static void test_game_loaded_level_hazard_respawns_at_checkpoint_preserving_state(void)
 {
     TestLevelPayloads payloads;
@@ -3776,6 +3948,11 @@ int main(void)
     test_game_loaded_level_star_suppresses_clamped_ground_hazard();
     test_game_loaded_level_can_stomp_lunging_chaser();
     test_game_loaded_level_star_suppresses_lunging_chaser();
+    test_game_audio_events_jump_then_pickup_order();
+    test_game_audio_event_stomp();
+    test_game_audio_event_respawn();
+    test_game_audio_event_goal();
+    test_game_audio_suppressed_and_repeat_paths_stay_silent();
     test_game_loaded_level_stomps_ground_hazard();
     test_game_loaded_level_stomps_springer_hop();
     test_game_loaded_level_stomps_swooper_weave();

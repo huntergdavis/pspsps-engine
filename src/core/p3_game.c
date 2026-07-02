@@ -492,6 +492,11 @@ static int checkpoint_overlaps_player(const P3Game *game, const P3LevelCheckpoin
            game->player_y <= checkpoint_bottom;
 }
 
+static void play_sfx(P3Game *game, const char *id)
+{
+    (void)p3_audio_push_sfx(&game->audio, id, P3_AUDIO_VOLUME_MAX, 0);
+}
+
 static void add_pickup_reward(P3Game *game, uint32_t score, uint16_t treats)
 {
     if (UINT32_MAX - game->score < score) {
@@ -517,14 +522,17 @@ static int apply_collectible_effect(P3Game *game, const char *kind)
     }
     if (pickup_reward(kind, &score, &treats)) {
         add_pickup_reward(game, score, treats);
+        play_sfx(game, P3_AUDIO_SFX_PICKUP);
         return 1;
     }
     if (strcmp(kind, "star_bone") == 0) {
         game->star_frames = P3_STAR_BONE_FRAMES;
+        play_sfx(game, P3_AUDIO_SFX_PICKUP);
         return 1;
     }
     if (strcmp(kind, "flutter_collar") == 0) {
         game->flutter_unlocked = 1u;
+        play_sfx(game, P3_AUDIO_SFX_PICKUP);
         return 1;
     }
     return 0;
@@ -596,6 +604,7 @@ static void respawn_loaded_player(P3Game *game)
     game->player_vx = 0;
     game->player_vy = 0;
     game->respawn_count++;
+    play_sfx(game, P3_AUDIO_SFX_RESPAWN);
     snap_player_to_loaded_floor(game);
     update_camera(game);
 }
@@ -637,6 +646,7 @@ static int respawn_if_loaded_hazard_overlap(P3Game *game, int16_t previous_playe
             current_foot_y >= entity_y) {
             mark_entity_defeated(game, i);
             add_pickup_reward(game, P3_ENEMY_STOMP_SCORE, 0u);
+            play_sfx(game, P3_AUDIO_SFX_STOMP);
             game->player_y = (int16_t)(entity_y - P3_PLAYER_COLLISION_H);
             game->player_vy = P3_ENEMY_STOMP_BOUNCE_VELOCITY;
             game->player_on_ground = 0u;
@@ -671,6 +681,7 @@ static void update_loaded_goal(P3Game *game)
     }
     game->goal_reached = 1u;
     game->completion_frame = game->frame;
+    play_sfx(game, P3_AUDIO_SFX_GOAL);
 }
 
 static int find_loaded_right_wall_x(
@@ -1170,6 +1181,7 @@ void p3_game_step(P3Game *game, const P3Input *input)
     if ((input->pressed & P3_BUTTON_CROSS) != 0u && game->player_on_ground != 0u) {
         game->player_vy = P3_PLAYER_JUMP_VELOCITY;
         game->player_on_ground = 0u;
+        play_sfx(game, P3_AUDIO_SFX_JUMP);
     }
 
     move_player_x(game);

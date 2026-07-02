@@ -6,6 +6,11 @@
 #define P3_AUDIO_CAPACITY 32u
 #define P3_AUDIO_ID_LEN 31u
 #define P3_AUDIO_VOLUME_MAX 255u
+#define P3_AUDIO_SFX_GOAL "goal"
+#define P3_AUDIO_SFX_JUMP "jump"
+#define P3_AUDIO_SFX_PICKUP "pickup"
+#define P3_AUDIO_SFX_RESPAWN "respawn"
+#define P3_AUDIO_SFX_STOMP "stomp"
 
 typedef enum P3AudioEventType {
     P3_AUDIO_SFX = 0
