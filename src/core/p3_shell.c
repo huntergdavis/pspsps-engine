@@ -159,6 +159,42 @@ static void step_save_load(P3Shell *shell, const P3Input *input)
     }
 }
 
+static void cycle_fidelity(P3Shell *shell, int direction)
+{
+    int tier = (int)shell->game.fidelity_tier;
+
+    if (tier < 0 || tier >= (int)P3_FIDELITY_COUNT) {
+        tier = (int)P3_FIDELITY_INDEXED;
+    }
+    tier += direction;
+    if (tier < 0) {
+        tier = (int)P3_FIDELITY_COUNT - 1;
+    } else if (tier >= (int)P3_FIDELITY_COUNT) {
+        tier = 0;
+    }
+
+    p3_game_set_fidelity_tier(&shell->game, (P3FidelityTier)tier);
+    shell->save.settings.default_tier = (uint8_t)shell->game.fidelity_tier;
+}
+
+static void step_options(P3Shell *shell, const P3Input *input)
+{
+    if ((input->pressed & P3_BUTTON_CIRCLE) != 0u) {
+        go_main_menu(shell);
+        return;
+    }
+    if ((input->pressed & (P3_BUTTON_RIGHT | P3_BUTTON_DOWN | P3_BUTTON_CROSS)) != 0u) {
+        cycle_fidelity(shell, 1);
+        reset_idle(shell);
+        return;
+    }
+    if ((input->pressed & (P3_BUTTON_LEFT | P3_BUTTON_UP)) != 0u) {
+        cycle_fidelity(shell, -1);
+        reset_idle(shell);
+        return;
+    }
+}
+
 void p3_shell_step(P3Shell *shell, const P3Input *input)
 {
     switch (shell->state) {
@@ -221,12 +257,15 @@ void p3_shell_step(P3Shell *shell, const P3Input *input)
         return;
 
     case P3_SHELL_HIGH_SCORES:
-    case P3_SHELL_OPTIONS:
         if ((input->pressed & P3_BUTTON_CIRCLE) != 0u) {
             go_main_menu(shell);
             return;
         }
         break;
+
+    case P3_SHELL_OPTIONS:
+        step_options(shell, input);
+        return;
 
     case P3_SHELL_ATTRACT:
         shell->attract_frames++;
@@ -281,6 +320,16 @@ static void push_high_scores(const P3Shell *shell, P3RenderList *out)
     }
 }
 
+static const char *fidelity_render_label(P3FidelityTier tier)
+{
+    switch (tier) {
+    case P3_FIDELITY_GLYPH: return "TIER GLYPH";
+    case P3_FIDELITY_MONO: return "TIER MONO";
+    case P3_FIDELITY_INDEXED: return "TIER INDEXED";
+    default: return "TIER INDEXED";
+    }
+}
+
 const char *p3_shell_state_name(P3ShellState state)
 {
     switch (state) {
@@ -329,7 +378,7 @@ void p3_shell_build_render_list(const P3Shell *shell, P3RenderList *out)
         break;
     case P3_SHELL_OPTIONS:
         p3_render_push_text(out, 16, 64, "OPTIONS", 0x7FFFu);
-        p3_render_push_text(out, 16, 88, "TIER 4", 0x4210u);
+        p3_render_push_text(out, 16, 88, fidelity_render_label(shell->game.fidelity_tier), 0x4210u);
         break;
     case P3_SHELL_ATTRACT:
         p3_render_push_text(out, 16, 64, "ATTRACT MODE", 0x7FE0u);

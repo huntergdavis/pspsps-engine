@@ -329,6 +329,33 @@ static void test_shell_high_scores_render_empty(void)
     EXPECT_TRUE(render_contains_text(&render, "NO RECORDS"));
 }
 
+static void test_shell_options_cycles_fidelity(void)
+{
+    P3Shell shell;
+    P3Input input = {0u, 0u, 0u};
+    P3RenderList render;
+
+    p3_shell_init(&shell);
+    shell.state = P3_SHELL_OPTIONS;
+    EXPECT_TRUE(shell.game.fidelity_tier == P3_FIDELITY_INDEXED);
+
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CROSS));
+    EXPECT_TRUE(shell.game.fidelity_tier == P3_FIDELITY_GLYPH);
+    EXPECT_TRUE(shell.save.settings.default_tier == (uint8_t)P3_FIDELITY_GLYPH);
+
+    p3_shell_build_render_list(&shell, &render);
+    EXPECT_TRUE(render_contains_text(&render, "TIER GLYPH"));
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_LEFT));
+    EXPECT_TRUE(shell.game.fidelity_tier == P3_FIDELITY_INDEXED);
+    EXPECT_TRUE(shell.save.settings.default_tier == (uint8_t)P3_FIDELITY_INDEXED);
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CIRCLE));
+    EXPECT_TRUE(shell.state == P3_SHELL_MAIN_MENU);
+}
+
 static void test_shell_vertical_slice_flow(void)
 {
     P3Shell shell;
@@ -610,6 +637,7 @@ int main(void)
     test_shell_render_hashes();
     test_shell_high_scores_render_records();
     test_shell_high_scores_render_empty();
+    test_shell_options_cycles_fidelity();
     test_shell_vertical_slice_flow();
     test_scores_higher_better_stable_ties();
     test_scores_capacity_and_lower_better();
