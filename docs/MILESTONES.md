@@ -1,6 +1,6 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-30 implemented and headless-verified; Milestone 31 in progress.
+Status: Milestones 0-31 implemented and headless-verified.
 
 Current pass scope:
 
@@ -10,7 +10,7 @@ Current pass scope:
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: in progress.
+Result: completed.
 
 Latest headless verification:
 
@@ -29,7 +29,7 @@ Passed:
   storage/SPI symbols, tile collision helper symbols, sprite VRAM budget, and
   text/data/bss budget, plus `P2D` bundle headers/chunks/CRCs/budgets and PS1
   CD probe symbols.
-- Latest PS1 ELF size: text 57932, data 30, bss 66736, total 124698 bytes.
+- Latest PS1 ELF size: text 58680, data 30, bss 66736, total 125446 bytes.
 - Latest sprite asset budget: 4 sprites, 46 frames, 23808-byte atlas, 128-byte
   CLUTs, 23936 bytes total VRAM.
 - Latest P2D bundle budget: `COMMON.P2D` 32768 bytes / 4 chunks,
@@ -1368,3 +1368,31 @@ Red-team notes and resolutions:
 - Concern: emulator proof would conflict with the Johnny long-run test.
   Resolution: verification remains host/Docker/headless only; DuckStation is
   not launched.
+
+Implemented runtime behavior:
+
+- Loaded-level hazard positions can now be resolved as pure frame-derived world
+  coordinates without mutating parsed `P3Level` data or adding per-enemy state.
+- `boneling`, `chaser`, and `rollo` patrol left from their authored tile and
+  return over a 96-frame triangle-wave period.
+- `springer` hops vertically above its authored tile over an 84-frame
+  triangle-wave period.
+- `swooper` weaves left and down from its authored tile over a 120-frame
+  triangle-wave period.
+- Hazard contact uses the next-frame resolved position so post-step collision
+  lines up with the render list seen after `game->frame` increments.
+- `prickle` remains static, so spiky hazard behavior does not accidentally gain
+  patrol motion.
+- Star immunity still suppresses moving hazard respawn through the existing
+  timer gate.
+- Loaded-level rendering now draws moving hazard ids and lifts through the same
+  shared entity-position helper, including camera-scrolled coordinates.
+- Pickups, question blocks, trampolines, checkpoints, and goals keep their
+  previous static or type-specific collision paths.
+- No-level gameplay keeps the existing replay hash assertions.
+- Host tests cover moved ground-hazard contact, static prickle baseline,
+  springer hop contact, swooper weave contact, star suppression, moving hazard
+  render positions, camera-scrolled render coordinates, and no-level replay
+  stability.
+- Full headless validation passed with host tests, Docker PS1 build, CD image
+  generation, and artifact validation; DuckStation was not launched.
