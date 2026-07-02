@@ -21,6 +21,7 @@ typedef enum P3ShellState {
     P3_SHELL_HIGH_SCORES,
     P3_SHELL_OPTIONS,
     P3_SHELL_ATTRACT,
+    P3_SHELL_NAME_ENTRY,
     P3_SHELL_RUN_COMPLETE,
     P3_SHELL_GAMEPLAY,
     P3_SHELL_PAUSE
@@ -74,6 +75,8 @@ typedef struct P3Shell {
     uint32_t completed_rank;
     uint8_t completion_save_attempted;
     uint8_t pause_save_attempted;
+    char name_entry[P3_SCORE_NAME_LEN + 1u];
+    uint8_t name_entry_cursor;
     P3Game game;
     P3AudioList audio;
     const P3Level *level;

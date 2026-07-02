@@ -94,6 +94,15 @@ static void reset_idle(P3Shell *shell)
     shell->idle_frames = 0u;
 }
 
+static void reset_name_entry(P3Shell *shell)
+{
+    shell->name_entry[0] = 'R';
+    shell->name_entry[1] = 'U';
+    shell->name_entry[2] = 'N';
+    shell->name_entry[3] = '\0';
+    shell->name_entry_cursor = 0u;
+}
+
 static void go_title(P3Shell *shell)
 {
     shell->state = P3_SHELL_TITLE;
@@ -203,6 +212,7 @@ void p3_shell_init_with_storage(P3Shell *shell, P3Storage *storage)
     shell->completed_rank = 0u;
     shell->completion_save_attempted = 0u;
     shell->pause_save_attempted = 0u;
+    reset_name_entry(shell);
     p3_game_init(&shell->game);
     p3_audio_list_init(&shell->audio);
     shell->level = 0;
@@ -620,6 +630,10 @@ void p3_shell_step(P3Shell *shell, const P3Input *input)
         step_attract(shell, input);
         return;
 
+    case P3_SHELL_NAME_ENTRY:
+        reset_idle(shell);
+        return;
+
     case P3_SHELL_RUN_COMPLETE:
         if ((input->pressed & P3_BUTTON_SQUARE) != 0u) {
             shell->storage_status = p3_storage_save(shell->storage, &shell->save);
@@ -814,6 +828,29 @@ static void push_run_complete(const P3Shell *shell, P3RenderList *out)
     p3_render_push_text(out, 16, 200, "CIRCLE TITLE", 0x7FFFu);
 }
 
+static void push_name_entry(const P3Shell *shell, P3RenderList *out)
+{
+    char row[32];
+    char cursor[6] = "     ";
+    uint8_t slot = shell->name_entry_cursor;
+
+    if (slot >= P3_SCORE_NAME_LEN) {
+        slot = 0u;
+    }
+
+    p3_render_push_text(out, 16, 64, "ENTER INITIALS", 0x7FFFu);
+    snprintf(row, sizeof(row), "SCORE %06ld", (long)shell->completed_score);
+    p3_render_push_text(out, 16, 88, row, 0x7FE0u);
+    snprintf(row, sizeof(row), "RANK %02lu", (unsigned long)shell->completed_rank);
+    p3_render_push_text(out, 16, 104, row, 0x4210u);
+    snprintf(row, sizeof(row), "%c %c %c", shell->name_entry[0], shell->name_entry[1], shell->name_entry[2]);
+    p3_render_push_text(out, 16, 128, row, 0x7FFFu);
+    cursor[slot * 2u] = '^';
+    p3_render_push_text(out, 16, 140, cursor, 0x7FE0u);
+    p3_render_push_text(out, 16, 164, "CROSS OK", 0x7FFFu);
+    p3_render_push_text(out, 16, 180, "CIRCLE RUN", 0x7FFFu);
+}
+
 const char *p3_shell_state_name(P3ShellState state)
 {
     switch (state) {
@@ -824,6 +861,7 @@ const char *p3_shell_state_name(P3ShellState state)
     case P3_SHELL_HIGH_SCORES: return "high_scores";
     case P3_SHELL_OPTIONS: return "options";
     case P3_SHELL_ATTRACT: return "attract";
+    case P3_SHELL_NAME_ENTRY: return "name_entry";
     case P3_SHELL_RUN_COMPLETE: return "run_complete";
     case P3_SHELL_GAMEPLAY: return "gameplay";
     case P3_SHELL_PAUSE: return "pause";
@@ -885,6 +923,9 @@ void p3_shell_build_render_list(const P3Shell *shell, P3RenderList *out)
     case P3_SHELL_ATTRACT:
         p3_game_build_render_list(&shell->game, out);
         p3_render_push_text(out, 16, 24, "ATTRACT MODE", 0x7FE0u);
+        break;
+    case P3_SHELL_NAME_ENTRY:
+        push_name_entry(shell, out);
         break;
     case P3_SHELL_RUN_COMPLETE:
         push_run_complete(shell, out);

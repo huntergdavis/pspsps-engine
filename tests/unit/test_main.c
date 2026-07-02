@@ -1671,6 +1671,33 @@ static void test_shell_goal_completion_routes_to_run_complete(void)
     EXPECT_TRUE(!render_contains_text(&render, "SAVE failed"));
 }
 
+static void test_shell_name_entry_prompt_rendering(void)
+{
+    P3Shell shell;
+    P3RenderList render;
+
+    p3_shell_init(&shell);
+    EXPECT_TRUE(strcmp(shell.name_entry, "RUN") == 0);
+    EXPECT_TRUE(shell.name_entry_cursor == 0u);
+
+    shell.state = P3_SHELL_NAME_ENTRY;
+    shell.completed_score = 321;
+    shell.completed_rank = 2u;
+    shell.name_entry_cursor = 1u;
+
+    p3_shell_build_render_list(&shell, &render);
+
+    EXPECT_TRUE(strcmp(p3_shell_state_name(shell.state), "name_entry") == 0);
+    EXPECT_TRUE(render_contains_text(&render, "ENTER INITIALS"));
+    EXPECT_TRUE(render_contains_text(&render, "SCORE 000321"));
+    EXPECT_TRUE(render_contains_text(&render, "RANK 02"));
+    EXPECT_TRUE(render_contains_text(&render, "R U N"));
+    EXPECT_TRUE(render_contains_text(&render, "  ^  "));
+    EXPECT_TRUE(render_contains_text(&render, "CROSS OK"));
+    EXPECT_TRUE(render_contains_text(&render, "CIRCLE RUN"));
+    EXPECT_TRUE(!render_contains_text(&render, "RUN COMPLETE"));
+}
+
 static void test_shell_goal_completion_clamps_score(void)
 {
     TestLevelPayloads payloads;
@@ -5663,6 +5690,7 @@ int main(void)
     test_shell_debug_overlay_render_hash_path();
     test_shell_start_game_uses_installed_level();
     test_shell_goal_completion_routes_to_run_complete();
+    test_shell_name_entry_prompt_rendering();
     test_shell_goal_completion_clamps_score();
     test_shell_completion_actions_route_and_audio();
     test_shell_completion_save_prompt_rendering();
