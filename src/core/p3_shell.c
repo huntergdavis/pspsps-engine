@@ -601,6 +601,15 @@ static const char *fidelity_render_label(P3FidelityTier tier)
     }
 }
 
+static const char *difficulty_render_label(uint8_t difficulty)
+{
+    switch (difficulty) {
+    case 0u: return "DIFF EASY";
+    case 2u: return "DIFF HARD";
+    default: return "DIFF NORMAL";
+    }
+}
+
 static void push_debug_overlay(const P3Shell *shell, P3RenderList *out, uint32_t base_command_count)
 {
     char row[32];
@@ -713,6 +722,8 @@ void p3_shell_build_render_list(const P3Shell *shell, P3RenderList *out)
         p3_render_push_text(out, 32, 88, fidelity_render_label(shell->game.fidelity_tier), 0x4210u);
         p3_render_push_text(out, 16, 104, shell->options_menu_item == P3_OPTIONS_MENU_SOUND ? ">" : " ", 0x7FFFu);
         p3_render_push_text(out, 32, 104, shell->save.settings.sound_muted != 0u ? "SOUND OFF" : "SOUND ON", 0x4210u);
+        p3_render_push_text(out, 16, 120, shell->options_menu_item == P3_OPTIONS_MENU_DIFFICULTY ? ">" : " ", 0x7FFFu);
+        p3_render_push_text(out, 32, 120, difficulty_render_label(shell->save.settings.difficulty), 0x4210u);
         break;
     case P3_SHELL_ATTRACT:
         p3_game_build_render_list(&shell->game, out);

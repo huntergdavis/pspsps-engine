@@ -44,6 +44,7 @@ typedef enum P3SaveMenuItem {
 typedef enum P3OptionsMenuItem {
     P3_OPTIONS_MENU_FIDELITY = 0,
     P3_OPTIONS_MENU_SOUND,
+    P3_OPTIONS_MENU_DIFFICULTY,
     P3_OPTIONS_MENU_COUNT
 } P3OptionsMenuItem;
 

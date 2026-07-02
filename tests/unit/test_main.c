@@ -864,14 +864,25 @@ static void test_shell_options_rows_render_and_navigate(void)
     p3_shell_build_render_list(&shell, &render);
     EXPECT_TRUE(render_contains_text(&render, "TIER INDEXED"));
     EXPECT_TRUE(render_contains_text(&render, "SOUND ON"));
+    EXPECT_TRUE(render_contains_text(&render, "DIFF EASY"));
     EXPECT_TRUE(shell.options_menu_item == P3_OPTIONS_MENU_FIDELITY);
 
     p3_shell_step(&shell, input_frame(&input, P3_BUTTON_DOWN));
     EXPECT_TRUE(shell.options_menu_item == P3_OPTIONS_MENU_SOUND);
 
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_DOWN));
+    EXPECT_TRUE(shell.options_menu_item == P3_OPTIONS_MENU_DIFFICULTY);
+
     shell.save.settings.sound_muted = 1u;
+    shell.save.settings.difficulty = 2u;
     p3_shell_build_render_list(&shell, &render);
     EXPECT_TRUE(render_contains_text(&render, "SOUND OFF"));
+    EXPECT_TRUE(render_contains_text(&render, "DIFF HARD"));
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_UP));
+    EXPECT_TRUE(shell.options_menu_item == P3_OPTIONS_MENU_SOUND);
 
     p3_shell_step(&shell, input_frame(&input, 0u));
     p3_shell_step(&shell, input_frame(&input, P3_BUTTON_UP));
