@@ -109,6 +109,12 @@ require_text "JUMP SQUARE" src/core/p3_shell.c
 require_text "gameplay_input_for_settings" src/core/p3_shell.c
 require_text "test_shell_control_scheme_maps_gameplay_jump" tests/unit/test_main.c
 require_text "reduced_camera_motion" src/core/p3_save.c
+require_text "P3Progress" src/core/p3_save.h
+require_text "P3_SAVE_PAYLOAD_LEGACY_FIXED_BYTES" src/core/p3_save.c
+require_text "completed_level_mask" src/core/p3_save.c
+require_text "test_save_legacy_payload_defaults_progress" tests/unit/test_main.c
+require_text "test_shell_progress_updates_on_start_and_completion" tests/unit/test_main.c
+require_text "test_shell_progress_persists_through_explicit_save_load" tests/unit/test_main.c
 require_text "P3_OPTIONS_MENU_CAMERA" src/core/p3_shell.h
 require_text "CAM LOCK" src/core/p3_shell.c
 require_text "p3_game_set_reduced_camera_motion" src/core/p3_game.h
