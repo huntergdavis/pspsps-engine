@@ -70,7 +70,6 @@ endif()
 if(PSPSPS_BUILD_PS1)
     psn00bsdk_add_executable(pspsps GPREL
         src/ps1/main.c
-        src/core/p3_version.c
     )
     target_include_directories(pspsps PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/src/core
@@ -84,6 +83,7 @@ if(PSPSPS_BUILD_PS1)
     target_compile_definitions(pspsps PRIVATE PS1_BUILD=1)
     target_link_options(pspsps PRIVATE -Wl,--gc-sections)
     target_link_libraries(pspsps PRIVATE
+        pspsps_core
         psxgpu
         psxgte
         psxspu
