@@ -1,16 +1,16 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-22 implemented and headless-verified.
+Status: Milestones 0-22 implemented and headless-verified; Milestone 23 in progress.
 
 Current pass scope:
 
-- Loaded level goal coordinates now render as a goal marker and latch a
-  deterministic completion frame when the player reaches them.
+- The shell will consume loaded-level completion by inserting an in-memory high
+  score and routing to the high-score screen.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: completed.
+Result: in progress.
 
 Latest headless verification:
 
@@ -868,3 +868,39 @@ Implemented runtime behavior:
   goal marker visibility, and scrolled camera marker coordinates.
 - Full headless validation passed with host tests, Docker PS1 build, CD image
   generation, and artifact validation; DuckStation was not launched.
+
+## Milestone 23: Shell Goal Completion Flow
+
+Goal: make the shell consume core goal completion from active gameplay by
+recording a deterministic in-memory score entry and routing to High Scores,
+without performing memory-card writes during gameplay.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 23.1 | Milestone plan and red-team notes | Reviewable doc commit | `docs: plan shell goal completion flow` |
+| 23.2 | Gameplay shell state inserts a `RUN` score and enters High Scores on goal completion | Host tests cover score insertion, routing, and one-shot behavior | `core: route completed runs to scores` |
+| 23.3 | Completion flow avoids storage writes and does not affect attract mode persistence | Host tests cover storage call counts and attract save preservation | `core: keep completion flow storage-free` |
+| 23.4 | Full headless validation evidence recorded | `./scripts/build-all.sh` | `docs: record shell goal completion flow` |
+
+Red-team notes and resolutions:
+
+- Concern: this could overclaim a finished victory/menu flow. Resolution: this
+  slice only routes completed gameplay to the existing High Scores screen;
+  victory banners, initials entry, retry/next-level menus, and explicit save
+  prompts remain later milestones.
+- Concern: gameplay completion could block on memory-card IO. Resolution:
+  completion mutates only the in-memory save table; memory-card writes remain
+  user-triggered from Save/Load menu states.
+- Concern: attract-mode replays could pollute high scores. Resolution: attract
+  still steps `P3Game` directly and does not run the gameplay completion handler.
+- Concern: repeated shell steps could insert duplicate scores. Resolution: the
+  shell leaves gameplay immediately after handling completion, so the insert
+  path can run only once for that completed session.
+- Concern: large unsigned gameplay scores could overflow the score API.
+  Resolution: shell clamps the submitted value to signed 32-bit max before
+  calling `p3_scores_insert`.
+- Concern: emulator proof would conflict with the Johnny long-run test.
+  Resolution: verification remains host/Docker/headless only; DuckStation is not
+  launched.
