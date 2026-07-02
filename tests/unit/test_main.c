@@ -735,6 +735,7 @@ static void test_shell_options_cycles_fidelity(void)
 
     p3_shell_init(&shell);
     shell.state = P3_SHELL_OPTIONS;
+    EXPECT_TRUE(shell.options_menu_item == P3_OPTIONS_MENU_FIDELITY);
     EXPECT_TRUE(shell.game.fidelity_tier == P3_FIDELITY_INDEXED);
 
     p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CROSS));
@@ -752,6 +753,32 @@ static void test_shell_options_cycles_fidelity(void)
     p3_shell_step(&shell, input_frame(&input, 0u));
     p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CIRCLE));
     EXPECT_TRUE(shell.state == P3_SHELL_MAIN_MENU);
+}
+
+static void test_shell_options_rows_render_and_navigate(void)
+{
+    P3Shell shell;
+    P3Input input = {0u, 0u, 0u};
+    P3RenderList render;
+
+    p3_shell_init(&shell);
+    shell.state = P3_SHELL_OPTIONS;
+
+    p3_shell_build_render_list(&shell, &render);
+    EXPECT_TRUE(render_contains_text(&render, "TIER INDEXED"));
+    EXPECT_TRUE(render_contains_text(&render, "SOUND ON"));
+    EXPECT_TRUE(shell.options_menu_item == P3_OPTIONS_MENU_FIDELITY);
+
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_DOWN));
+    EXPECT_TRUE(shell.options_menu_item == P3_OPTIONS_MENU_SOUND);
+
+    shell.save.settings.sound_muted = 1u;
+    p3_shell_build_render_list(&shell, &render);
+    EXPECT_TRUE(render_contains_text(&render, "SOUND OFF"));
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_UP));
+    EXPECT_TRUE(shell.options_menu_item == P3_OPTIONS_MENU_FIDELITY);
 }
 
 static void test_shell_debug_overlay_toggle_does_not_stop_gameplay(void)
@@ -4211,6 +4238,7 @@ int main(void)
     test_shell_high_scores_render_records();
     test_shell_high_scores_render_empty();
     test_shell_options_cycles_fidelity();
+    test_shell_options_rows_render_and_navigate();
     test_shell_debug_overlay_toggle_does_not_stop_gameplay();
     test_shell_debug_overlay_render_hash_path();
     test_shell_start_game_uses_installed_level();

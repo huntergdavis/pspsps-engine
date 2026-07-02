@@ -40,6 +40,12 @@ typedef enum P3SaveMenuItem {
     P3_SAVE_MENU_COUNT
 } P3SaveMenuItem;
 
+typedef enum P3OptionsMenuItem {
+    P3_OPTIONS_MENU_FIDELITY = 0,
+    P3_OPTIONS_MENU_SOUND,
+    P3_OPTIONS_MENU_COUNT
+} P3OptionsMenuItem;
+
 typedef struct P3DebugStats {
     uint32_t memory_high_water_bytes;
     uint16_t vram_pages_used;
@@ -50,6 +56,7 @@ typedef struct P3Shell {
     P3ShellState state;
     P3MenuItem menu_item;
     P3SaveMenuItem save_menu_item;
+    P3OptionsMenuItem options_menu_item;
     uint8_t debug_overlay_enabled;
     uint32_t idle_frames;
     uint32_t attract_frames;

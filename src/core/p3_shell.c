@@ -102,6 +102,13 @@ static void go_save_load(P3Shell *shell)
     reset_idle(shell);
 }
 
+static void go_options(P3Shell *shell)
+{
+    shell->state = P3_SHELL_OPTIONS;
+    shell->options_menu_item = P3_OPTIONS_MENU_FIDELITY;
+    reset_idle(shell);
+}
+
 static void enter_attract(P3Shell *shell)
 {
     shell->state = P3_SHELL_ATTRACT;
@@ -140,6 +147,7 @@ void p3_shell_init_with_storage(P3Shell *shell, P3Storage *storage)
     shell->state = P3_SHELL_BOOT;
     shell->menu_item = P3_MENU_START_GAME;
     shell->save_menu_item = P3_SAVE_MENU_SAVE;
+    shell->options_menu_item = P3_OPTIONS_MENU_FIDELITY;
     shell->debug_overlay_enabled = 0u;
     shell->idle_frames = 0u;
     shell->attract_frames = 0u;
@@ -252,13 +260,31 @@ static void step_options(P3Shell *shell, const P3Input *input)
         go_main_menu(shell);
         return;
     }
+    if ((input->pressed & P3_BUTTON_DOWN) != 0u) {
+        shell->options_menu_item = (P3OptionsMenuItem)((shell->options_menu_item + 1) % P3_OPTIONS_MENU_COUNT);
+        shell_play_sfx(shell, P3_AUDIO_SFX_UI_MOVE);
+        reset_idle(shell);
+        return;
+    }
+    if ((input->pressed & P3_BUTTON_UP) != 0u) {
+        shell->options_menu_item = (P3OptionsMenuItem)((shell->options_menu_item + P3_OPTIONS_MENU_COUNT - 1) % P3_OPTIONS_MENU_COUNT);
+        shell_play_sfx(shell, P3_AUDIO_SFX_UI_MOVE);
+        reset_idle(shell);
+        return;
+    }
     if ((input->pressed & (P3_BUTTON_RIGHT | P3_BUTTON_DOWN | P3_BUTTON_CROSS)) != 0u) {
+        if (shell->options_menu_item != P3_OPTIONS_MENU_FIDELITY) {
+            return;
+        }
         cycle_fidelity(shell, 1);
         shell_play_sfx(shell, P3_AUDIO_SFX_UI_MOVE);
         reset_idle(shell);
         return;
     }
     if ((input->pressed & (P3_BUTTON_LEFT | P3_BUTTON_UP)) != 0u) {
+        if (shell->options_menu_item != P3_OPTIONS_MENU_FIDELITY) {
+            return;
+        }
         cycle_fidelity(shell, -1);
         shell_play_sfx(shell, P3_AUDIO_SFX_UI_MOVE);
         reset_idle(shell);
@@ -382,8 +408,8 @@ void p3_shell_step(P3Shell *shell, const P3Input *input)
                 shell->state = P3_SHELL_HIGH_SCORES;
                 break;
             case P3_MENU_OPTIONS:
-                shell->state = P3_SHELL_OPTIONS;
-                break;
+                go_options(shell);
+                return;
             default:
                 shell->state = P3_SHELL_TITLE;
                 break;
@@ -566,7 +592,10 @@ void p3_shell_build_render_list(const P3Shell *shell, P3RenderList *out)
         break;
     case P3_SHELL_OPTIONS:
         p3_render_push_text(out, 16, 64, "OPTIONS", 0x7FFFu);
-        p3_render_push_text(out, 16, 88, fidelity_render_label(shell->game.fidelity_tier), 0x4210u);
+        p3_render_push_text(out, 16, 88, shell->options_menu_item == P3_OPTIONS_MENU_FIDELITY ? ">" : " ", 0x7FFFu);
+        p3_render_push_text(out, 32, 88, fidelity_render_label(shell->game.fidelity_tier), 0x4210u);
+        p3_render_push_text(out, 16, 104, shell->options_menu_item == P3_OPTIONS_MENU_SOUND ? ">" : " ", 0x7FFFu);
+        p3_render_push_text(out, 32, 104, shell->save.settings.sound_muted != 0u ? "SOUND OFF" : "SOUND ON", 0x4210u);
         break;
     case P3_SHELL_ATTRACT:
         p3_game_build_render_list(&shell->game, out);
