@@ -49,10 +49,15 @@ require_file pspsps.cue
 require_file build-assets/COMMON.P2D
 require_file build-assets/LEVEL001.P2D
 require_file build-assets/p2d_bundles_manifest.json
+require_file build-assets/ps1_resident_sfx_manifest.json
+require_file assets/raw/audio/resident_sfx.json
 require_file src/ps1/generated/p3_ps1_sprite_assets.c
 require_file src/ps1/generated/p3_ps1_sprite_assets.h
+require_file src/ps1/generated/p3_ps1_audio_bank.c
+require_file src/ps1/generated/p3_ps1_audio_bank.h
 require_file tests/goldens/ps1_sprite_assets_manifest.json
 require_file tests/goldens/p2d_bundles_manifest.json
+require_file tests/goldens/ps1_resident_sfx_manifest.json
 
 require_text "PSPSPS.EXE" config/ps1/SYSTEM.CNF
 require_text "PSPSPS.EXE" config/ps1/cd_layout.xml
@@ -60,6 +65,7 @@ require_text "COMMON.P2D" config/ps1/cd_layout.xml
 require_text "LEVEL001.P2D" config/ps1/cd_layout.xml
 require_text "pspsps-ps1-sprite-assets-v1" tests/goldens/ps1_sprite_assets_manifest.json
 require_text "pspsps-p2d-bundles-v1" tests/goldens/p2d_bundles_manifest.json
+require_text "pspsps-ps1-resident-sfx-v1" tests/goldens/ps1_resident_sfx_manifest.json
 
 if [ -f build-ps1/pspsps.elf ]; then
     require_file build-ps1/pspsps.elf
@@ -93,7 +99,8 @@ if [ -f build-ps1/pspsps.map ]; then
     require_text "p3_ps1_audio_upload" build-ps1/pspsps.map
     require_text "p3_ps1_audio_play_list" build-ps1/pspsps.map
     require_text "p3_ps1_audio_play_slot" build-ps1/pspsps.map
-    require_text "resident_bank" build-ps1/pspsps.map
+    require_text "p3_ps1_audio_resident_bank" build-ps1/pspsps.map
+    require_text "p3_ps1_audio_sample_ui_move" build-ps1/pspsps.map
     reject_text "p3_ps1_audio_stream" build-ps1/pspsps.map
     reject_text "p3_ps1_audio_load_from_cd" build-ps1/pspsps.map
     reject_text "p3_ps1_sprite_atlas_words" build-ps1/pspsps.map
@@ -101,37 +108,55 @@ if [ -f build-ps1/pspsps.map ]; then
 fi
 
 python3 - <<'PY'
+import json
 import re
 from pathlib import Path
 
 header = Path("src/ps1/p3_ps1_audio.h").read_text(encoding="utf-8")
+bank_header = Path("src/ps1/generated/p3_ps1_audio_bank.h").read_text(encoding="utf-8")
+manifest = json.loads(Path("build-assets/ps1_resident_sfx_manifest.json").read_text(encoding="utf-8"))
+golden = json.loads(Path("tests/goldens/ps1_resident_sfx_manifest.json").read_text(encoding="utf-8"))
 
-def define_int(name: str) -> int:
-    match = re.search(rf"^#define\s+{name}\s+(0x[0-9A-Fa-f]+|\d+)u?$", header, re.MULTILINE)
+def define_int(name: str, text: str) -> int:
+    match = re.search(rf"^#define\s+{name}\s+(0x[0-9A-Fa-f]+|\d+)u?$", text, re.MULTILINE)
     if not match:
         raise SystemExit(f"missing numeric audio define: {name}")
     return int(match.group(1), 0)
 
-spu_start = define_int("P3_PS1_AUDIO_SPU_DATA_START")
-voice_count = define_int("P3_PS1_AUDIO_VOICE_COUNT")
-sample_bytes = define_int("P3_PS1_AUDIO_SAMPLE_BYTES")
-bank_bytes = define_int("P3_PS1_AUDIO_RESIDENT_BANK_BYTES")
+if manifest != golden:
+    raise SystemExit("resident SFX manifest differs from golden")
+
+spu_start = define_int("P3_PS1_AUDIO_SPU_DATA_START", header)
+voice_count = define_int("P3_PS1_AUDIO_VOICE_COUNT", header)
+slot_count = define_int("P3_PS1_AUDIO_BANK_SLOT_COUNT", bank_header)
+sample_bytes = define_int("P3_PS1_AUDIO_BANK_SAMPLE_BYTES", bank_header)
+bank_bytes = define_int("P3_PS1_AUDIO_BANK_BYTES", bank_header)
 
 if spu_start < 0x1010:
     raise SystemExit(f"audio SPU start overlaps reserved region: 0x{spu_start:x}")
 if voice_count > 8:
     raise SystemExit(f"resident audio voice pool too large: {voice_count}")
+if slot_count != 8 or manifest["stats"]["slots"] != slot_count:
+    raise SystemExit(f"resident audio slot mismatch: {slot_count}")
 if sample_bytes % 64 != 0 or bank_bytes % 64 != 0:
     raise SystemExit("resident audio samples must stay 64-byte DMA aligned")
-if bank_bytes != sample_bytes * 8:
-    raise SystemExit(f"resident audio bank mismatch: {bank_bytes} != {sample_bytes} * 8")
-if bank_bytes > 96 * 1024:
+if bank_bytes != sample_bytes * slot_count:
+    raise SystemExit(f"resident audio bank mismatch: {bank_bytes} != {sample_bytes} * {slot_count}")
+if manifest["sample_bytes"] != sample_bytes or manifest["stats"]["bank_bytes"] != bank_bytes:
+    raise SystemExit("resident audio manifest/header byte mismatch")
+for index, sample in enumerate(manifest["samples"]):
+    if sample["slot"] != index or sample["byte_count"] != sample_bytes:
+        raise SystemExit(f"resident audio sample mismatch at slot {index}")
+if bank_bytes > manifest["budgets"]["max_bank_bytes"] or bank_bytes > 96 * 1024:
     raise SystemExit(f"resident audio bank over phase-1 UI/player budget: {bank_bytes}")
 
 source = Path("src/ps1/p3_ps1_audio.c").read_text(encoding="utf-8")
 for forbidden in ("p3_ps1_cd_", "CdRead", "CdControl", "XA", "stream"):
     if forbidden in source:
         raise SystemExit(f"resident audio backend introduced forbidden streaming/CD token: {forbidden}")
+for forbidden in ("P3_PS1_AUDIO_BLOCK", "sample_click_high", "sample_click_low", "sample_pop", "sample_thud"):
+    if forbidden in source:
+        raise SystemExit(f"resident audio backend still owns placeholder sample data: {forbidden}")
 
 print(
     "ps1 resident audio: "
