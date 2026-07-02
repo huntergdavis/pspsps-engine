@@ -1,16 +1,17 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-27 implemented and headless-verified.
+Status: Milestones 0-27 implemented and headless-verified; Milestone 28 in
+progress.
 
 Current pass scope:
 
-- Loaded-level trampoline entities act as deterministic bounce surfaces when
-  the player lands on them from above.
+- Loaded-level static hazard entities respawn the player through the existing
+  checkpoint/spawn path on contact.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: completed.
+Result: in progress.
 
 Latest headless verification:
 
@@ -1143,3 +1144,42 @@ Implemented runtime behavior:
   commands, and scrolled camera coordinates.
 - Full headless validation passed with host tests, Docker PS1 build, CD image
   generation, and artifact validation; DuckStation was not launched.
+
+## Milestone 28: Static Hazard Contact
+
+Goal: make loaded-level enemy/static hazard entities trigger deterministic
+respawn on player contact, using the existing checkpoint/spawn respawn path.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 28.1 | Milestone plan and red-team notes | Reviewable doc commit | `docs: plan static hazard contact` |
+| 28.2 | Hazard classification and contact respawn in loaded gameplay | Host tests cover imported hazard ids, checkpoint ordering, and state preservation | `core: respawn on hazard contact` |
+| 28.3 | Full headless validation evidence recorded | `./scripts/build-all.sh` | `docs: record static hazard contact` |
+
+Red-team notes and resolutions:
+
+- Concern: this could overclaim enemy AI. Resolution: this slice only classifies
+  static contact hazards (`prickle`, `boneling`, `chaser`, `springer`, `rollo`,
+  and `swooper`); movement, attacks, stomp rules, knockback, animation, and
+  invulnerability remain later work.
+- Concern: hazard contact could conflict with checkpoint activation. Resolution:
+  checkpoint update runs before hazard contact, so touching a checkpoint and a
+  hazard in the same frame respawns at that checkpoint.
+- Concern: hazard respawn could erase collected progress. Resolution: it reuses
+  the existing loaded-level respawn path, preserving score, treats, collected
+  pickups, activated questions, active checkpoint, and goal state.
+- Concern: overlap with non-hazard entities could become punitive. Resolution:
+  contact respawn is gated by explicit hazard ids; pickups, trampolines,
+  question blocks, lifts, and powerup-like entities stay non-hazard until their
+  own milestones define behavior.
+- Concern: respawning directly onto a hazard could loop. Resolution: this slice
+  does not add invulnerability or level validation; authored spawn/checkpoint
+  placement must remain clear, and invulnerability is a later damage-system
+  milestone.
+- Concern: no-level replay hashes could move. Resolution: hazard contact is
+  loaded-level-only; no-level replay hash assertions remain unchanged.
+- Concern: emulator proof would conflict with the Johnny long-run test.
+  Resolution: verification remains host/Docker/headless only; DuckStation is
+  not launched.
