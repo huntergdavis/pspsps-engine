@@ -687,6 +687,82 @@ static void test_shell_save_load_menu_failure_status(void)
     EXPECT_TRUE(render_contains_text(&render, "> CONTINUE"));
 }
 
+static void test_shell_save_load_retry_load_action(void)
+{
+    P3StorageFake fake;
+    P3Storage storage;
+    P3SaveData save;
+    P3Shell shell;
+    P3Input input = {0u, 0u, 0u};
+    P3AudioList audio;
+
+    p3_storage_fake_init(&fake);
+    storage = p3_storage_fake_as_storage(&fake);
+
+    p3_shell_init_with_storage(&shell, &storage);
+    shell.state = P3_SHELL_SAVE_LOAD;
+    shell.save_menu_item = P3_SAVE_MENU_RETRY;
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CROSS));
+    EXPECT_TRUE(shell.state == P3_SHELL_SAVE_LOAD);
+    EXPECT_TRUE(shell.save_retry_menu_item == P3_SAVE_MENU_LOAD);
+    EXPECT_TRUE(p3_shell_last_storage_status(&shell) == P3_STORAGE_NO_SAVE);
+
+    p3_save_defaults(&save);
+    save.settings.default_tier = (uint8_t)P3_FIDELITY_GLYPH;
+    EXPECT_TRUE(p3_storage_save(&storage, &save) == P3_STORAGE_OK);
+    fake.fail_load = 1;
+    shell.save_menu_item = P3_SAVE_MENU_LOAD;
+    shell.save.settings.default_tier = (uint8_t)P3_FIDELITY_INDEXED;
+    p3_game_set_fidelity_tier(&shell.game, P3_FIDELITY_INDEXED);
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CROSS));
+    EXPECT_TRUE(shell.save_retry_menu_item == P3_SAVE_MENU_LOAD);
+    EXPECT_TRUE(p3_shell_last_storage_status(&shell) == P3_STORAGE_FAILED);
+    EXPECT_TRUE(shell.save.settings.default_tier == (uint8_t)P3_FIDELITY_INDEXED);
+
+    fake.fail_load = 0;
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    shell.save_menu_item = P3_SAVE_MENU_RETRY;
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CROSS));
+    p3_shell_build_audio_list(&shell, &audio);
+    EXPECT_TRUE(shell.state == P3_SHELL_SAVE_LOAD);
+    EXPECT_TRUE(p3_shell_last_storage_status(&shell) == P3_STORAGE_OK);
+    EXPECT_TRUE(shell.save.settings.default_tier == (uint8_t)P3_FIDELITY_GLYPH);
+    EXPECT_TRUE(shell.game.fidelity_tier == P3_FIDELITY_GLYPH);
+    EXPECT_TRUE(audio_contains_event(&audio, P3_AUDIO_SFX_UI_CONFIRM));
+}
+
+static void test_shell_save_load_retry_save_action(void)
+{
+    P3StorageFake fake;
+    P3Storage storage;
+    P3Shell shell;
+    P3Input input = {0u, 0u, 0u};
+
+    p3_storage_fake_init(&fake);
+    storage = p3_storage_fake_as_storage(&fake);
+
+    p3_shell_init_with_storage(&shell, &storage);
+    shell.state = P3_SHELL_SAVE_LOAD;
+    shell.save.settings.default_tier = (uint8_t)P3_FIDELITY_MONO;
+    fake.fail_save = 1;
+
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CROSS));
+    EXPECT_TRUE(shell.state == P3_SHELL_SAVE_LOAD);
+    EXPECT_TRUE(shell.save_retry_menu_item == P3_SAVE_MENU_SAVE);
+    EXPECT_TRUE(p3_shell_last_storage_status(&shell) == P3_STORAGE_FAILED);
+    EXPECT_TRUE(!fake.has_save);
+
+    fake.fail_save = 0;
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    shell.save_menu_item = P3_SAVE_MENU_RETRY;
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CROSS));
+    EXPECT_TRUE(shell.state == P3_SHELL_SAVE_LOAD);
+    EXPECT_TRUE(p3_shell_last_storage_status(&shell) == P3_STORAGE_OK);
+    EXPECT_TRUE(fake.has_save);
+}
+
 static void test_shell_submenus_idle_to_attract(void)
 {
     P3Shell shell;
@@ -5402,6 +5478,8 @@ int main(void)
     test_shell_menu_routes();
     test_shell_save_load_menu_roundtrip();
     test_shell_save_load_menu_failure_status();
+    test_shell_save_load_retry_load_action();
+    test_shell_save_load_retry_save_action();
     test_shell_submenus_idle_to_attract();
     test_shell_attract_timeout_and_exit();
     test_shell_attract_replay_loops_and_preserves_save();

@@ -99,6 +99,7 @@ static void go_title(P3Shell *shell)
     shell->state = P3_SHELL_TITLE;
     shell->menu_item = P3_MENU_START_GAME;
     shell->save_menu_item = P3_SAVE_MENU_SAVE;
+    shell->save_retry_menu_item = P3_SAVE_MENU_LOAD;
     shell->attract_frames = 0u;
     shell->boot_status_visible = 0u;
     reset_idle(shell);
@@ -114,6 +115,7 @@ static void go_save_load(P3Shell *shell)
 {
     shell->state = P3_SHELL_SAVE_LOAD;
     shell->save_menu_item = P3_SAVE_MENU_SAVE;
+    shell->save_retry_menu_item = P3_SAVE_MENU_LOAD;
     reset_idle(shell);
 }
 
@@ -187,6 +189,7 @@ void p3_shell_init_with_storage(P3Shell *shell, P3Storage *storage)
     shell->state = P3_SHELL_BOOT;
     shell->menu_item = P3_MENU_START_GAME;
     shell->save_menu_item = P3_SAVE_MENU_SAVE;
+    shell->save_retry_menu_item = P3_SAVE_MENU_LOAD;
     shell->options_menu_item = P3_OPTIONS_MENU_FIDELITY;
     shell->options_return_state = P3_SHELL_MAIN_MENU;
     shell->debug_overlay_enabled = 0u;
@@ -243,6 +246,20 @@ static void load_save_from_storage(P3Shell *shell)
     }
 }
 
+static void perform_save_load_action(P3Shell *shell, P3SaveMenuItem action)
+{
+    switch (action) {
+    case P3_SAVE_MENU_SAVE:
+        shell->storage_status = p3_storage_save(shell->storage, &shell->save);
+        return;
+    case P3_SAVE_MENU_LOAD:
+        load_save_from_storage(shell);
+        return;
+    default:
+        return;
+    }
+}
+
 static void step_save_load(P3Shell *shell, const P3Input *input)
 {
     if ((input->pressed & P3_BUTTON_DOWN) != 0u) {
@@ -266,10 +283,15 @@ static void step_save_load(P3Shell *shell, const P3Input *input)
         shell_play_sfx(shell, P3_AUDIO_SFX_UI_CONFIRM);
         switch (shell->save_menu_item) {
         case P3_SAVE_MENU_SAVE:
-            shell->storage_status = p3_storage_save(shell->storage, &shell->save);
+            shell->save_retry_menu_item = P3_SAVE_MENU_SAVE;
+            perform_save_load_action(shell, P3_SAVE_MENU_SAVE);
             break;
         case P3_SAVE_MENU_LOAD:
-            load_save_from_storage(shell);
+            shell->save_retry_menu_item = P3_SAVE_MENU_LOAD;
+            perform_save_load_action(shell, P3_SAVE_MENU_LOAD);
+            break;
+        case P3_SAVE_MENU_RETRY:
+            perform_save_load_action(shell, shell->save_retry_menu_item);
             break;
         case P3_SAVE_MENU_CONTINUE:
             go_main_menu(shell);

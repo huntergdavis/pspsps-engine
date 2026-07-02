@@ -61,6 +61,7 @@ typedef struct P3Shell {
     P3ShellState state;
     P3MenuItem menu_item;
     P3SaveMenuItem save_menu_item;
+    P3SaveMenuItem save_retry_menu_item;
     P3OptionsMenuItem options_menu_item;
     P3ShellState options_return_state;
     uint8_t debug_overlay_enabled;
