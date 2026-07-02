@@ -182,6 +182,28 @@ static int entity_overlaps_player(const P3Game *game, const P3LevelEntity *entit
            game->player_y <= entity_bottom;
 }
 
+static int goal_overlaps_player(const P3Game *game)
+{
+    int16_t goal_left;
+    int16_t goal_top;
+    int16_t goal_right;
+    int16_t goal_bottom;
+
+    if (!game_has_loaded_level(game)) {
+        return 0;
+    }
+
+    goal_left = (int16_t)(game->level->goal_x * P3_TILE_SIZE);
+    goal_top = (int16_t)(game->level->goal_y * P3_TILE_SIZE);
+    goal_right = (int16_t)(goal_left + P3_TILE_SIZE - 1);
+    goal_bottom = (int16_t)(goal_top + P3_TILE_SIZE - 1);
+
+    return player_right_x(game) >= goal_left &&
+           game->player_x <= goal_right &&
+           player_bottom_y(game) >= goal_top &&
+           game->player_y <= goal_bottom;
+}
+
 static void add_pickup_reward(P3Game *game, uint32_t score, uint16_t treats)
 {
     if (UINT32_MAX - game->score < score) {
@@ -218,6 +240,15 @@ static void collect_loaded_pickups(P3Game *game)
         add_pickup_reward(game, score, treats);
         mark_entity_collected(game, i);
     }
+}
+
+static void update_loaded_goal(P3Game *game)
+{
+    if (!game_has_loaded_level(game) || game->goal_reached != 0u || !goal_overlaps_player(game)) {
+        return;
+    }
+    game->goal_reached = 1u;
+    game->completion_frame = game->frame;
 }
 
 static int find_loaded_right_wall_x(
@@ -453,12 +484,16 @@ void p3_game_set_level(P3Game *game, const P3Level *level)
     if (level == 0 || level->loaded == 0u) {
         game->level = 0;
         game->collected_entities_mask = 0u;
+        game->goal_reached = 0u;
+        game->completion_frame = 0u;
         update_camera(game);
         return;
     }
 
     game->level = level;
     game->collected_entities_mask = 0u;
+    game->goal_reached = 0u;
+    game->completion_frame = 0u;
     game->player_x = (int16_t)(level->spawn_x * P3_TILE_SIZE);
     game->player_y = (int16_t)(level->spawn_y * P3_TILE_SIZE);
     game->player_vx = 0;
@@ -530,6 +565,7 @@ void p3_game_step(P3Game *game, const P3Input *input)
 
     update_camera(game);
     collect_loaded_pickups(game);
+    update_loaded_goal(game);
     game->frame++;
 }
 
@@ -640,6 +676,8 @@ uint32_t p3_game_state_hash(const P3Game *game)
     hash = hash_byte(hash, game->player_on_ground);
     if (game_has_loaded_level(game)) {
         hash = hash_u64(hash, game->collected_entities_mask);
+        hash = hash_byte(hash, game->goal_reached);
+        hash = hash_u32(hash, game->completion_frame);
     }
     return hash;
 }

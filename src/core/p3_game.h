@@ -40,6 +40,8 @@ typedef struct P3Game {
     int16_t camera_x;
     int16_t camera_y;
     uint64_t collected_entities_mask;
+    uint32_t completion_frame;
+    uint8_t goal_reached;
     uint8_t player_on_ground;
     P3FidelityTier fidelity_tier;
     const P3Level *level;

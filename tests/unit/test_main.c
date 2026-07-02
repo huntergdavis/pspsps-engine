@@ -1500,6 +1500,49 @@ static void test_game_loaded_level_hides_collected_pickups(void)
     EXPECT_TRUE(render_contains_text(&after, "SC 000100 TR 01"));
 }
 
+static void test_game_loaded_level_latches_goal_once(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3Input input = {0u, 0u, 0u};
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    level.spawn_x = 1u;
+    level.spawn_y = 2u;
+    level.goal_x = 1u;
+    level.goal_y = 2u;
+    level.entity_count = 0u;
+    level.tile_span_count = 1u;
+    level.tile_cell_count = 6u;
+    level.tile_spans[0].x = 0u;
+    level.tile_spans[0].y = 3u;
+    level.tile_spans[0].len = 6u;
+    level.tile_spans[0].kind = 0u;
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    EXPECT_TRUE(game.goal_reached == 0u);
+    EXPECT_TRUE(game.completion_frame == 0u);
+
+    p3_game_step(&game, input_frame(&input, 0u));
+
+    EXPECT_TRUE(game.goal_reached == 1u);
+    EXPECT_TRUE(game.completion_frame == 0u);
+
+    for (uint32_t i = 0u; i < 5u; i++) {
+        p3_game_step(&game, input_frame(&input, 0u));
+    }
+
+    EXPECT_TRUE(game.goal_reached == 1u);
+    EXPECT_TRUE(game.completion_frame == 0u);
+
+    p3_game_set_level(&game, 0);
+    EXPECT_TRUE(game.goal_reached == 0u);
+    EXPECT_TRUE(game.completion_frame == 0u);
+}
+
 static void test_game_player_controller_replay(void)
 {
     P3Game game;
@@ -1608,6 +1651,7 @@ int main(void)
     test_game_loaded_level_collects_pickups_once();
     test_game_loaded_level_ignores_non_pickup_overlap();
     test_game_loaded_level_hides_collected_pickups();
+    test_game_loaded_level_latches_goal_once();
     test_game_player_controller_replay();
     test_game_fidelity_switching_changes_render_only();
 
