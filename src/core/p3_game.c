@@ -204,6 +204,19 @@ static int goal_overlaps_player(const P3Game *game)
            game->player_y <= goal_bottom;
 }
 
+static int checkpoint_overlaps_player(const P3Game *game, const P3LevelCheckpoint *checkpoint)
+{
+    int16_t checkpoint_left = (int16_t)(checkpoint->x * P3_TILE_SIZE);
+    int16_t checkpoint_top = (int16_t)(checkpoint->y * P3_TILE_SIZE);
+    int16_t checkpoint_right = (int16_t)(checkpoint_left + P3_TILE_SIZE - 1);
+    int16_t checkpoint_bottom = (int16_t)(checkpoint_top + P3_TILE_SIZE - 1);
+
+    return player_right_x(game) >= checkpoint_left &&
+           game->player_x <= checkpoint_right &&
+           player_bottom_y(game) >= checkpoint_top &&
+           game->player_y <= checkpoint_bottom;
+}
+
 static void add_pickup_reward(P3Game *game, uint32_t score, uint16_t treats)
 {
     if (UINT32_MAX - game->score < score) {
@@ -239,6 +252,29 @@ static void collect_loaded_pickups(P3Game *game)
 
         add_pickup_reward(game, score, treats);
         mark_entity_collected(game, i);
+    }
+}
+
+static void set_loaded_respawn(P3Game *game, uint16_t x_tiles, uint16_t y_tiles)
+{
+    game->respawn_x = (int16_t)(x_tiles * P3_TILE_SIZE);
+    game->respawn_y = (int16_t)(y_tiles * P3_TILE_SIZE);
+}
+
+static void update_loaded_checkpoint(P3Game *game)
+{
+    if (!game_has_loaded_level(game)) {
+        return;
+    }
+
+    for (uint16_t i = 0u; i < game->level->checkpoint_count; i++) {
+        const P3LevelCheckpoint *checkpoint = &game->level->checkpoints[i];
+        if (game->active_checkpoint == i || !checkpoint_overlaps_player(game, checkpoint)) {
+            continue;
+        }
+        game->active_checkpoint = i;
+        set_loaded_respawn(game, checkpoint->x, checkpoint->y);
+        return;
     }
 }
 
@@ -486,6 +522,10 @@ void p3_game_set_level(P3Game *game, const P3Level *level)
         game->collected_entities_mask = 0u;
         game->goal_reached = 0u;
         game->completion_frame = 0u;
+        game->respawn_count = 0u;
+        game->active_checkpoint = UINT16_MAX;
+        game->respawn_x = game->player_x;
+        game->respawn_y = game->player_y;
         update_camera(game);
         return;
     }
@@ -494,6 +534,9 @@ void p3_game_set_level(P3Game *game, const P3Level *level)
     game->collected_entities_mask = 0u;
     game->goal_reached = 0u;
     game->completion_frame = 0u;
+    game->respawn_count = 0u;
+    game->active_checkpoint = UINT16_MAX;
+    set_loaded_respawn(game, level->spawn_x, level->spawn_y);
     game->player_x = (int16_t)(level->spawn_x * P3_TILE_SIZE);
     game->player_y = (int16_t)(level->spawn_y * P3_TILE_SIZE);
     game->player_vx = 0;
@@ -564,6 +607,7 @@ void p3_game_step(P3Game *game, const P3Input *input)
     }
 
     update_camera(game);
+    update_loaded_checkpoint(game);
     collect_loaded_pickups(game);
     update_loaded_goal(game);
     game->frame++;
@@ -690,6 +734,10 @@ uint32_t p3_game_state_hash(const P3Game *game)
         hash = hash_u64(hash, game->collected_entities_mask);
         hash = hash_byte(hash, game->goal_reached);
         hash = hash_u32(hash, game->completion_frame);
+        hash = hash_u16(hash, (uint16_t)game->respawn_x);
+        hash = hash_u16(hash, (uint16_t)game->respawn_y);
+        hash = hash_u16(hash, game->active_checkpoint);
+        hash = hash_u32(hash, game->respawn_count);
     }
     return hash;
 }

@@ -39,8 +39,12 @@ typedef struct P3Game {
     int16_t player_vy;
     int16_t camera_x;
     int16_t camera_y;
+    int16_t respawn_x;
+    int16_t respawn_y;
     uint64_t collected_entities_mask;
     uint32_t completion_frame;
+    uint32_t respawn_count;
+    uint16_t active_checkpoint;
     uint8_t goal_reached;
     uint8_t player_on_ground;
     P3FidelityTier fidelity_tier;

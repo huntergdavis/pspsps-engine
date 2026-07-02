@@ -1689,6 +1689,66 @@ static void test_game_loaded_level_latches_goal_once(void)
     EXPECT_TRUE(game.completion_frame == 0u);
 }
 
+static void test_game_loaded_level_initializes_spawn_respawn(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    level.spawn_x = 2u;
+    level.spawn_y = 2u;
+    level.checkpoint_count = 0u;
+    level.tile_span_count = 1u;
+    level.tile_cell_count = 6u;
+    level.tile_spans[0].x = 0u;
+    level.tile_spans[0].y = 3u;
+    level.tile_spans[0].len = 6u;
+    level.tile_spans[0].kind = 0u;
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+
+    EXPECT_TRUE(game.respawn_x == 32);
+    EXPECT_TRUE(game.respawn_y == 32);
+    EXPECT_TRUE(game.active_checkpoint == UINT16_MAX);
+    EXPECT_TRUE(game.respawn_count == 0u);
+}
+
+static void test_game_loaded_level_activates_checkpoint(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3Input input = {0u, 0u, 0u};
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    level.spawn_x = 1u;
+    level.spawn_y = 2u;
+    level.checkpoint_count = 1u;
+    level.checkpoints[0].x = 2u;
+    level.checkpoints[0].y = 2u;
+    level.tile_span_count = 1u;
+    level.tile_cell_count = 6u;
+    level.tile_spans[0].x = 0u;
+    level.tile_spans[0].y = 3u;
+    level.tile_spans[0].len = 6u;
+    level.tile_spans[0].kind = 0u;
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    EXPECT_TRUE(game.active_checkpoint == UINT16_MAX);
+
+    p3_game_step(&game, input_frame(&input, P3_BUTTON_RIGHT));
+
+    EXPECT_TRUE(game.active_checkpoint == 0u);
+    EXPECT_TRUE(game.respawn_x == 32);
+    EXPECT_TRUE(game.respawn_y == 32);
+    EXPECT_TRUE(game.respawn_count == 0u);
+}
+
 static void test_game_player_controller_replay(void)
 {
     P3Game game;
@@ -1802,6 +1862,8 @@ int main(void)
     test_game_loaded_level_ignores_non_pickup_overlap();
     test_game_loaded_level_hides_collected_pickups();
     test_game_loaded_level_latches_goal_once();
+    test_game_loaded_level_initializes_spawn_respawn();
+    test_game_loaded_level_activates_checkpoint();
     test_game_player_controller_replay();
     test_game_fidelity_switching_changes_render_only();
 
