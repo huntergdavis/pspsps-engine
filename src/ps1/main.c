@@ -1,4 +1,5 @@
 #include "p3_input.h"
+#include "p3_ps1_assets.h"
 #include "p3_ps1_input.h"
 #include "p3_ps1_renderer.h"
 #include "p3_render.h"
@@ -10,6 +11,7 @@
 int main(void)
 {
     P3Ps1Renderer renderer;
+    P3Ps1Assets assets;
     P3Shell shell;
     P3Input input = {0u, 0u, 0u};
     P3RenderList render_list;
@@ -18,6 +20,8 @@ int main(void)
 
     p3_shell_init(&shell);
     p3_ps1_renderer_init(&renderer);
+    p3_ps1_assets_init(&assets);
+    p3_ps1_assets_upload(&assets);
     p3_ps1_input_init();
 
     for (;;) {
