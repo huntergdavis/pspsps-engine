@@ -60,6 +60,24 @@ if(PSPSPS_BUILD_TESTS)
     endif()
 
     add_test(NAME p3_unit_tests COMMAND p3_unit_tests)
+
+    add_executable(p3_replay_tests
+        tests/replay/test_replay_main.c
+    )
+    target_link_libraries(p3_replay_tests PRIVATE pspsps_core)
+    target_compile_definitions(p3_replay_tests PRIVATE
+        PSPSPS_REPLAY_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/replays"
+        PSPSPS_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/goldens"
+    )
+
+    if(MSVC)
+        target_compile_options(p3_replay_tests PRIVATE /W4)
+    else()
+        target_compile_options(p3_replay_tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    endif()
+
+    add_test(NAME p3_replay_tests COMMAND p3_replay_tests)
+
     add_test(
         NAME assetc_initial_sprites
         COMMAND
