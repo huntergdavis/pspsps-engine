@@ -1,9 +1,12 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-56 implemented and headless-verified.
+Status: Milestones 0-56 implemented and headless-verified; Milestone 57 in
+progress.
 
 Current pass scope:
 
+- Saved progress is being surfaced through the runtime shell without adding
+  multi-level routing yet.
 - Committed host replay scripts and golden hashes now run in the host gate.
 - Save data now includes compact level progress metadata.
 - Difficulty now acts as runtime tuning instead of only a saved preference.
@@ -15,7 +18,7 @@ Current pass scope:
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: Milestone 56 implemented and headless-verified.
+Result: Milestone 57 plan committed; implementation pending.
 
 Latest headless verification:
 
@@ -2912,3 +2915,40 @@ Implemented runtime behavior:
   replay parser hashes, and CTest registration.
 - Full headless validation passed with host tests, Docker PS1 build, CD image
   generation, and artifact validation; DuckStation was not launched.
+
+## Milestone 57: Saved Progress Continue Shell
+
+Goal: make the saved progress metadata visible and useful in the runtime shell
+without pretending the engine has multi-level campaign routing yet.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 57.1 | Milestone plan and red-team notes | Reviewable doc commit | `docs: plan saved progress continue shell` |
+| 57.2 | Main Menu gains a `CONTINUE` action and progress status rows | Host tests cover continue routing, progress preservation, menu navigation, and render text | `core: surface saved progress in shell` |
+| 57.3 | Artifact validation guards the continue/progress shell contract | `./scripts/validate-artifacts.sh` | `scripts: validate saved progress shell` |
+| 57.4 | Full headless validation evidence recorded | `./scripts/build-all.sh` | `docs: record saved progress continue shell` |
+
+Red-team notes and resolutions:
+
+- Concern: a Continue row could overclaim multi-level campaign support.
+  Resolution: this slice keeps gameplay routed to the primary level slot only
+  and labels progress as `L01`; no level select, multiple bundles, or level
+  unlock routing is added.
+- Concern: Continue could silently perform memory-card IO or autosave.
+  Resolution: Continue consumes the already loaded in-memory save data and
+  starts gameplay through the existing `start_gameplay` path; explicit card
+  Save/Load remains in the Save/Load menu and run-complete/pause actions.
+- Concern: adding a menu row could break existing navigation expectations.
+  Resolution: host tests cover Start, Continue, Load, Scores, Options routing
+  and wrap behavior after the enum expansion.
+- Concern: progress rendering could expose invalid saved level slots from
+  old/dev saves. Resolution: this single-level slice clamps displayed and
+  resumed progress to the primary level slot.
+- Concern: attract mode could start using player progress.
+  Resolution: attract continues to step only its deterministic demo game and
+  does not route through the Continue action.
+- Concern: emulator proof would conflict with the Johnny long-run test.
+  Resolution: verification remains host/Docker/headless only; DuckStation is
+  not launched.
