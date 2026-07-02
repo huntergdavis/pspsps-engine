@@ -1,16 +1,16 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-40 implemented and headless-verified; Milestone 41 in progress.
+Status: Milestones 0-41 implemented and headless-verified.
 
 Current pass scope:
 
-- Add a deterministic run-complete shell screen between gameplay completion and
-  high scores.
+- Run completion now routes through a deterministic shell summary screen before
+  high scores, retry, or title.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: in progress.
+Result: completed.
 
 Latest headless verification:
 
@@ -21,15 +21,15 @@ Latest headless verification:
 Passed:
 
 - Host CTest suite: `p3_unit_tests` and `assetc_initial_sprites`.
-- Docker PS1 build: `build-ps1/pspsps.exe` at 66 KB.
-- Docker CD image generation: `pspsps.bin` at 193 KB and `pspsps.cue`.
+- Docker PS1 build: `build-ps1/pspsps.exe` at 68 KB.
+- Docker CD image generation: `pspsps.bin` at 196 KB and `pspsps.cue`.
 - Artifact validator: executable/image layout, PS1 runtime symbols, generated
   sprite asset artifacts, runtime P2D sprite loading symbols, rejection of
   embedded atlas/CLUT symbols, runtime P2D level loading symbols, PS1
   storage/SPI symbols, tile collision helper symbols, shell/audio symbols, PS1
   resident audio symbols/budget, sprite VRAM budget, and text/data/bss budget,
   plus `P2D` bundle headers/chunks/CRCs/budgets and PS1 CD probe symbols.
-- Latest PS1 ELF size: text 65400, data 34, bss 68788, total 134222 bytes.
+- Latest PS1 ELF size: text 65836, data 34, bss 68788, total 134658 bytes.
 - Latest resident audio budget: SPU start `0x1010`, 8 voices, 64-byte samples,
   512-byte resident bank.
 - Latest resident SFX manifest: 8 slots, 512-byte bank, 64-byte samples,
@@ -2037,3 +2037,28 @@ Red-team notes and resolutions:
 - Concern: emulator proof would conflict with the Johnny long-run test.
   Resolution: verification remains host/Docker/headless only; DuckStation is
   not launched.
+
+Implemented runtime behavior:
+
+- Added `P3_SHELL_RUN_COMPLETE` and `run_complete` state naming.
+- Gameplay completion now copies the gameplay audio list, inserts the `RUN`
+  score once, records the completed score/frame in shell state, and enters the
+  run-complete screen instead of jumping directly to High Scores.
+- The completion screen renders `RUN COMPLETE`, score, completion frame, and
+  explicit Cross/Start/Circle actions inside the existing shell render list.
+- Cross routes from completion to High Scores with UI confirm audio.
+- Start retries the installed level through the same fresh gameplay init path
+  used by Start Game, clearing completed gameplay state and collected run data.
+- Circle returns to Title with UI back audio and resets menu selection.
+- Completion actions do not call storage; memory-card writes remain limited to
+  the Save/Load menu.
+- Muted saves suppress completion action audio through the existing shell mute
+  boundary.
+- Completion does not idle into attract mode.
+- Host tests cover one-shot score insertion, score clamping, render text,
+  Cross/Start/Circle routing, muted silence, storage isolation, retry reset,
+  render hash stability, audio read/clear behavior, and goal-audio preservation.
+- Artifact validation now checks that the completion state and render text are
+  present in the shared shell sources.
+- Full headless validation passed with host tests, Docker PS1 build, CD image
+  generation, and artifact validation; DuckStation was not launched.
