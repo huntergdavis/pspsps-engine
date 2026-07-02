@@ -862,6 +862,66 @@ static void test_shell_boot_loaded_mute_suppresses_ui_audio(void)
     EXPECT_TRUE(audio.count == 0u);
 }
 
+static void test_shell_sound_mute_save_load_persistence(void)
+{
+    P3StorageFake fake;
+    P3Storage storage;
+    P3Shell shell;
+    P3Shell loaded;
+    P3Input input = {0u, 0u, 0u};
+
+    p3_storage_fake_init(&fake);
+    storage = p3_storage_fake_as_storage(&fake);
+
+    p3_shell_init_with_storage(&shell, &storage);
+    shell.state = P3_SHELL_OPTIONS;
+    shell.options_menu_item = P3_OPTIONS_MENU_SOUND;
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_LEFT));
+    EXPECT_TRUE(shell.save.settings.sound_muted == 1u);
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    shell.state = P3_SHELL_SAVE_LOAD;
+    shell.save_menu_item = P3_SAVE_MENU_SAVE;
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CROSS));
+    EXPECT_TRUE(p3_shell_last_storage_status(&shell) == P3_STORAGE_OK);
+    EXPECT_TRUE(fake.has_save);
+
+    p3_shell_init_with_storage(&loaded, &storage);
+    p3_shell_step(&loaded, input_frame(&input, 0u));
+    EXPECT_TRUE(loaded.state == P3_SHELL_TITLE);
+    EXPECT_TRUE(loaded.save.settings.sound_muted == 1u);
+}
+
+static void test_shell_sound_mute_does_not_affect_gameplay_or_render_hash(void)
+{
+    P3Shell audible;
+    P3Shell muted;
+    P3Input audible_input = {0u, 0u, 0u};
+    P3Input muted_input = {0u, 0u, 0u};
+    P3AudioList audible_audio;
+    P3AudioList muted_audio;
+    P3RenderList audible_render;
+    P3RenderList muted_render;
+
+    p3_shell_init(&audible);
+    p3_shell_init(&muted);
+    audible.state = P3_SHELL_GAMEPLAY;
+    muted.state = P3_SHELL_GAMEPLAY;
+    muted.save.settings.sound_muted = 1u;
+
+    p3_shell_step(&audible, input_frame(&audible_input, P3_BUTTON_CROSS | P3_BUTTON_RIGHT));
+    p3_shell_step(&muted, input_frame(&muted_input, P3_BUTTON_CROSS | P3_BUTTON_RIGHT));
+    p3_shell_build_audio_list(&audible, &audible_audio);
+    p3_shell_build_audio_list(&muted, &muted_audio);
+    p3_shell_build_render_list(&audible, &audible_render);
+    p3_shell_build_render_list(&muted, &muted_render);
+
+    EXPECT_TRUE(audible_audio.count > 0u);
+    EXPECT_TRUE(muted_audio.count == 0u);
+    EXPECT_TRUE(p3_game_state_hash(&audible.game) == p3_game_state_hash(&muted.game));
+    EXPECT_TRUE(p3_render_list_hash(&audible_render) == p3_render_list_hash(&muted_render));
+}
+
 static void test_shell_debug_overlay_toggle_does_not_stop_gameplay(void)
 {
     P3Shell shell;
@@ -4323,6 +4383,8 @@ int main(void)
     test_shell_options_sound_mute_toggle_audio();
     test_shell_muted_suppresses_gameplay_and_attract_audio();
     test_shell_boot_loaded_mute_suppresses_ui_audio();
+    test_shell_sound_mute_save_load_persistence();
+    test_shell_sound_mute_does_not_affect_gameplay_or_render_hash();
     test_shell_debug_overlay_toggle_does_not_stop_gameplay();
     test_shell_debug_overlay_render_hash_path();
     test_shell_start_game_uses_installed_level();
