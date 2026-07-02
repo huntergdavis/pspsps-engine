@@ -1,4 +1,5 @@
 #include "p3_input.h"
+#include "p3_scores.h"
 #include "p3_shell.h"
 #include "p3_version.h"
 
@@ -128,6 +129,46 @@ static void test_shell_attract_timeout_and_exit(void)
     EXPECT_TRUE(shell.attract_frames == 0u);
 }
 
+static void test_scores_higher_better_stable_ties(void)
+{
+    P3ScoreTable table;
+    const P3ScoreEntry *entry;
+
+    p3_scores_init(&table, P3_SCORE_HIGHER_BETTER);
+    EXPECT_TRUE(p3_scores_insert(&table, 100, "AAA"));
+    EXPECT_TRUE(p3_scores_insert(&table, 200, "BBB"));
+    EXPECT_TRUE(p3_scores_insert(&table, 100, "CCC"));
+    EXPECT_TRUE(table.count == 3u);
+
+    entry = p3_scores_entry(&table, 0u);
+    EXPECT_TRUE(entry != 0 && entry->value == 200 && strcmp(entry->name, "BBB") == 0);
+    entry = p3_scores_entry(&table, 1u);
+    EXPECT_TRUE(entry != 0 && entry->value == 100 && strcmp(entry->name, "AAA") == 0);
+    entry = p3_scores_entry(&table, 2u);
+    EXPECT_TRUE(entry != 0 && entry->value == 100 && strcmp(entry->name, "CCC") == 0);
+    EXPECT_TRUE(p3_scores_entry(&table, 3u) == 0);
+}
+
+static void test_scores_capacity_and_lower_better(void)
+{
+    P3ScoreTable table;
+    const P3ScoreEntry *entry;
+
+    p3_scores_init(&table, P3_SCORE_LOWER_BETTER);
+    for (int32_t i = 0; i < (int32_t)P3_SCORE_CAPACITY; i++) {
+        EXPECT_TRUE(p3_scores_insert(&table, 1000 + i, "DOG"));
+    }
+    EXPECT_TRUE(table.count == P3_SCORE_CAPACITY);
+    EXPECT_TRUE(!p3_scores_insert(&table, 5000, "BAD"));
+    EXPECT_TRUE(p3_scores_insert(&table, 500, "WIN"));
+    EXPECT_TRUE(table.count == P3_SCORE_CAPACITY);
+
+    entry = p3_scores_entry(&table, 0u);
+    EXPECT_TRUE(entry != 0 && entry->value == 500 && strcmp(entry->name, "WIN") == 0);
+    entry = p3_scores_entry(&table, P3_SCORE_CAPACITY - 1u);
+    EXPECT_TRUE(entry != 0 && entry->value == 1008);
+}
+
 int main(void)
 {
     test_version_string();
@@ -135,6 +176,8 @@ int main(void)
     test_shell_title_menu_gameplay_pause();
     test_shell_menu_routes();
     test_shell_attract_timeout_and_exit();
+    test_scores_higher_better_stable_ties();
+    test_scores_capacity_and_lower_better();
 
     if (failures != 0) {
         fprintf(stderr, "%d test failure(s)\n", failures);
