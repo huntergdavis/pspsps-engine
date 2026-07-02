@@ -1,17 +1,16 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-10 implemented and headless-verified; Milestone 11 in
-progress.
+Status: Milestones 0-11 implemented and headless-verified.
 
 Current pass scope:
 
-- Build the PS1 memory-card backend behind `P3Storage`, using the Johnny SPI
+- PS1 memory-card backend is wired behind `P3Storage` using the Johnny SPI
   lesson instead of BIOS card-file APIs.
-- Keep all verification headless: compile, link, map-symbol, and artifact gates
-  only.
+- Headless validation now proves the PS1 storage and queued SPI symbols are
+  linked into the runtime.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: in progress.
+Result: completed.
 
 Latest headless verification:
 
@@ -22,11 +21,12 @@ Latest headless verification:
 Passed:
 
 - Host CTest suite: `p3_unit_tests` and `assetc_initial_sprites`.
-- Docker PS1 build: `build-ps1/pspsps.exe` at 52 KB.
+- Docker PS1 build: `build-ps1/pspsps.exe` at 58 KB.
 - Docker CD image generation: `pspsps.bin` and `pspsps.cue`.
 - Artifact validator: executable/image layout, PS1 runtime symbols, generated
-  sprite asset symbols, sprite VRAM budget, and text/data/bss budget.
-- Latest PS1 ELF size: text 50336, data 20, bss 4804, total 55160 bytes.
+  sprite asset symbols, PS1 storage/SPI symbols, sprite VRAM budget, and
+  text/data/bss budget.
+- Latest PS1 ELF size: text 55764, data 20, bss 13356, total 69140 bytes.
 - Latest sprite asset budget: 4 sprites, 46 frames, 23808-byte atlas, 128-byte
   CLUTs, 23936 bytes total VRAM.
 
@@ -292,3 +292,21 @@ Red-team notes and resolutions:
 - Concern: emulator-only proof would conflict with the Johnny long-run test on
   this machine. Resolution: validation remains Docker/headless only; no
   DuckStation launch.
+
+Implemented runtime behavior:
+
+- The PS1 runtime now initializes `P3Ps1Storage`, exposes it as `P3Storage`, and
+  passes it into `P3Shell`.
+- Controller polling uses a shared queued SPI service with 140-byte request
+  capacity, so memory-card sector requests can coexist with pad polling.
+- Memory-card load scans directory sectors for the pspsps save, reads one 8 KB
+  block, extracts the embedded `P3SV` payload, and validates it with the core
+  save CRC before mutating shell state.
+- Memory-card save scans for an existing pspsps block or first free block,
+  refuses to overwrite another title's block, writes a standard one-block `SC`
+  frame with title/icon metadata, and stores the explicit core save payload at a
+  fixed offset.
+- The backend brackets card batches with slow SPI polling and restores the
+  normal controller poll rate afterward.
+- Artifact validation now fails if the linked PS1 map lacks storage/SPI backend
+  symbols.
