@@ -1,19 +1,18 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-52 implemented and headless-verified; Milestone 53 in
-progress.
+Status: Milestones 0-53 implemented and headless-verified.
 
 Current pass scope:
 
-- High-score initials entry is being added between completion and the
-  run-complete action screen.
+- High-score initials entry now runs between completion and the run-complete
+  action screen.
 - Pause now has the explicit save path promised by the shell design.
 - Save/Load now has an explicit retry path.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: Milestone 53 plan committed; implementation pending.
+Result: completed.
 
 Latest headless verification:
 
@@ -24,15 +23,15 @@ Latest headless verification:
 Passed:
 
 - Host CTest suite: `p3_unit_tests` and `assetc_initial_sprites`.
-- Docker PS1 build: `build-ps1/pspsps.exe` at 70 KB.
-- Docker CD image generation: `pspsps.bin` at 198 KB and `pspsps.cue`.
+- Docker PS1 build: `build-ps1/pspsps.exe` at 72 KB.
+- Docker CD image generation: `pspsps.bin` at 200 KB and `pspsps.cue`.
 - Artifact validator: executable/image layout, PS1 runtime symbols, generated
   sprite asset artifacts, runtime P2D sprite loading symbols, rejection of
   embedded atlas/CLUT symbols, runtime P2D level loading symbols, PS1
   storage/SPI symbols, tile collision helper symbols, shell/audio symbols, PS1
   resident audio symbols/budget, sprite VRAM budget, and text/data/bss budget,
   plus `P2D` bundle headers/chunks/CRCs/budgets and PS1 CD probe symbols.
-- Latest PS1 ELF size: text 68604, data 34, bss 68788, total 137426 bytes.
+- Latest PS1 ELF size: text 69796, data 34, bss 68788, total 138618 bytes.
 - Latest resident audio budget: SPU start `0x1010`, 8 voices, 64-byte samples,
   512-byte resident bank.
 - Latest resident SFX manifest: 8 slots, 512-byte bank, 64-byte samples,
@@ -2716,3 +2715,26 @@ Red-team notes and resolutions:
 - Concern: emulator proof would conflict with the Johnny long-run test.
   Resolution: verification remains host/Docker/headless only; DuckStation is
   not launched.
+
+Implemented runtime behavior:
+
+- A new `P3_SHELL_NAME_ENTRY` state renders `ENTER INITIALS`, score, rank,
+  three editable initials, cursor, `CROSS OK`, and `CIRCLE RUN` inside the
+  320x240-safe shell area.
+- Completed ranked runs preview insertion with a temporary score table, leaving
+  the real high-score table unchanged while initials are edited.
+- Unranked completed runs still go directly to Run Complete with `RANK --`.
+- Default initials are `RUN`, preserving the previous score name when the
+  player immediately confirms or skips.
+- Up/Down cycle the selected uppercase letter, Left/Right wrap the cursor
+  across the three slots, Cross/Start confirm custom initials, and Circle
+  inserts the default `RUN` initials.
+- Name entry emits deterministic UI move/confirm/back SFX and respects the
+  existing mute setting.
+- Name entry performs no memory-card IO; explicit saves remain limited to
+  Run Complete, Save/Load, and Pause.
+- Attract mode still cannot submit scores or enter initials.
+- Artifact validation now guards the name-entry enum, render text, rank preview
+  helper, finish helper, and name-entry behavior tests.
+- Full headless validation passed with host tests, Docker PS1 build, CD image
+  generation, and artifact validation; DuckStation was not launched.
