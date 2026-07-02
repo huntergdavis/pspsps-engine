@@ -4,72 +4,10 @@
 #include <string.h>
 #include <psxspu.h>
 
-#define P3_PS1_AUDIO_WORD(b0, b1, b2, b3) \
-    ((uint32_t)(b0) | ((uint32_t)(b1) << 8u) | ((uint32_t)(b2) << 16u) | ((uint32_t)(b3) << 24u))
-#define P3_PS1_AUDIO_BLOCK(control, flags, b) \
-    P3_PS1_AUDIO_WORD((control), (flags), (b), (b)), \
-    P3_PS1_AUDIO_WORD((b), (b), (b), (b)), \
-    P3_PS1_AUDIO_WORD((b), (b), (b), (b)), \
-    P3_PS1_AUDIO_WORD((b), (b), (b), (b))
-#define P3_PS1_AUDIO_END_BLOCK \
-    P3_PS1_AUDIO_WORD(0x00u, 0x07u, 0x00u, 0x00u), \
-    P3_PS1_AUDIO_WORD(0x00u, 0x00u, 0x00u, 0x00u), \
-    P3_PS1_AUDIO_WORD(0x00u, 0x00u, 0x00u, 0x00u), \
-    P3_PS1_AUDIO_WORD(0x00u, 0x00u, 0x00u, 0x00u)
-
 typedef char P3Ps1AudioBankSizeCheck[
-    (P3_PS1_AUDIO_RESIDENT_BANK_BYTES == P3_AUDIO_SFX_SLOT_COUNT * P3_PS1_AUDIO_SAMPLE_BYTES) ? 1 : -1
+    (P3_PS1_AUDIO_RESIDENT_BANK_BYTES == P3_AUDIO_SFX_SLOT_COUNT * P3_PS1_AUDIO_SAMPLE_BYTES &&
+     P3_PS1_AUDIO_RESIDENT_BANK_BYTES == P3_PS1_AUDIO_BANK_BYTES) ? 1 : -1
 ];
-
-typedef struct P3Ps1AudioResidentSample {
-    const uint32_t *words;
-    uint16_t byte_count;
-    uint16_t sample_rate;
-} P3Ps1AudioResidentSample;
-
-static const uint32_t sample_click_high[] = {
-    P3_PS1_AUDIO_BLOCK(0x0Cu, 0x00u, 0x22u),
-    P3_PS1_AUDIO_BLOCK(0x0Cu, 0x00u, 0x77u),
-    P3_PS1_AUDIO_BLOCK(0x0Cu, 0x00u, 0x88u),
-    P3_PS1_AUDIO_END_BLOCK
-};
-
-static const uint32_t sample_click_low[] = {
-    P3_PS1_AUDIO_BLOCK(0x0Du, 0x00u, 0x11u),
-    P3_PS1_AUDIO_BLOCK(0x0Du, 0x00u, 0x66u),
-    P3_PS1_AUDIO_BLOCK(0x0Du, 0x00u, 0x99u),
-    P3_PS1_AUDIO_END_BLOCK
-};
-
-static const uint32_t sample_pop[] = {
-    P3_PS1_AUDIO_BLOCK(0x0Cu, 0x00u, 0x33u),
-    P3_PS1_AUDIO_BLOCK(0x0Cu, 0x00u, 0x55u),
-    P3_PS1_AUDIO_BLOCK(0x0Cu, 0x00u, 0xAAu),
-    P3_PS1_AUDIO_END_BLOCK
-};
-
-static const uint32_t sample_thud[] = {
-    P3_PS1_AUDIO_BLOCK(0x0Eu, 0x00u, 0x11u),
-    P3_PS1_AUDIO_BLOCK(0x0Eu, 0x00u, 0x44u),
-    P3_PS1_AUDIO_BLOCK(0x0Eu, 0x00u, 0xCCu),
-    P3_PS1_AUDIO_END_BLOCK
-};
-
-typedef char P3Ps1AudioClickHighSizeCheck[(sizeof(sample_click_high) == P3_PS1_AUDIO_SAMPLE_BYTES) ? 1 : -1];
-typedef char P3Ps1AudioClickLowSizeCheck[(sizeof(sample_click_low) == P3_PS1_AUDIO_SAMPLE_BYTES) ? 1 : -1];
-typedef char P3Ps1AudioPopSizeCheck[(sizeof(sample_pop) == P3_PS1_AUDIO_SAMPLE_BYTES) ? 1 : -1];
-typedef char P3Ps1AudioThudSizeCheck[(sizeof(sample_thud) == P3_PS1_AUDIO_SAMPLE_BYTES) ? 1 : -1];
-
-static const P3Ps1AudioResidentSample resident_bank[P3_AUDIO_SFX_SLOT_COUNT] = {
-    {sample_click_high, P3_PS1_AUDIO_SAMPLE_BYTES, 14000u},
-    {sample_pop, P3_PS1_AUDIO_SAMPLE_BYTES, 16000u},
-    {sample_click_low, P3_PS1_AUDIO_SAMPLE_BYTES, 9000u},
-    {sample_pop, P3_PS1_AUDIO_SAMPLE_BYTES, 15000u},
-    {sample_click_high, P3_PS1_AUDIO_SAMPLE_BYTES, 12000u},
-    {sample_thud, P3_PS1_AUDIO_SAMPLE_BYTES, 8000u},
-    {sample_thud, P3_PS1_AUDIO_SAMPLE_BYTES, 7000u},
-    {sample_pop, P3_PS1_AUDIO_SAMPLE_BYTES, 18000u},
-};
 
 static uint32_t align_spu_dma(uint32_t value)
 {
@@ -136,10 +74,12 @@ void p3_ps1_audio_upload(P3Ps1Audio *audio)
 
     spu_addr = P3_PS1_AUDIO_SPU_DATA_START;
     for (uint8_t slot = 0u; slot < (uint8_t)P3_AUDIO_SFX_SLOT_COUNT; slot++) {
-        const P3Ps1AudioResidentSample *sample = &resident_bank[slot];
+        const P3Ps1AudioResidentSample *sample = &p3_ps1_audio_resident_bank[slot];
         uint32_t byte_count = align_spu_dma(sample->byte_count);
+        const char *expected_id = p3_audio_sfx_id_for_slot(slot);
 
-        if (sample->words == 0 || sample->byte_count != P3_PS1_AUDIO_SAMPLE_BYTES) {
+        if (sample->words == 0 || sample->id == 0 || expected_id == 0 ||
+            strcmp(sample->id, expected_id) != 0 || sample->byte_count != P3_PS1_AUDIO_SAMPLE_BYTES) {
             audio->dropped_events++;
             break;
         }

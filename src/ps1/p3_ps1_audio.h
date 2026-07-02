@@ -2,14 +2,15 @@
 #define P3_PS1_AUDIO_H
 
 #include "p3_audio.h"
+#include "generated/p3_ps1_audio_bank.h"
 
 #include <stdint.h>
 
 #define P3_PS1_AUDIO_SPU_DATA_START 0x1010u
 #define P3_PS1_AUDIO_SPU_RAM_BYTES (512u * 1024u)
 #define P3_PS1_AUDIO_VOICE_COUNT 8u
-#define P3_PS1_AUDIO_SAMPLE_BYTES 64u
-#define P3_PS1_AUDIO_RESIDENT_BANK_BYTES 512u
+#define P3_PS1_AUDIO_SAMPLE_BYTES P3_PS1_AUDIO_BANK_SAMPLE_BYTES
+#define P3_PS1_AUDIO_RESIDENT_BANK_BYTES P3_PS1_AUDIO_BANK_BYTES
 #define P3_PS1_AUDIO_MAX_VOLUME 0x3000u
 
 typedef struct P3Ps1Audio {
