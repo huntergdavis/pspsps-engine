@@ -1,16 +1,17 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-26 implemented and headless-verified.
+Status: Milestones 0-26 implemented and headless-verified; Milestone 27 in
+progress.
 
 Current pass scope:
 
-- Loaded-level question blocks consume parsed `contains` entity props as a
-  one-shot head-hit interaction.
+- Loaded-level trampoline entities act as deterministic bounce surfaces when
+  the player lands on them from above.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: completed.
+Result: in progress.
 
 Latest headless verification:
 
@@ -1086,3 +1087,39 @@ Implemented runtime behavior:
   from `question` to `question_empty`.
 - Full headless validation passed with host tests, Docker PS1 build, CD image
   generation, and artifact validation; DuckStation was not launched.
+
+## Milestone 27: Trampoline Entities
+
+Goal: make parsed loaded-level `trampoline` entities provide a deterministic
+upward bounce when the player lands on them from above.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 27.1 | Milestone plan and red-team notes | Reviewable doc commit | `docs: plan trampoline entities` |
+| 27.2 | Falling movement detects crossed trampoline tops and applies bounce velocity | Host tests cover bounce, strongest/nearest landing choice, and no side/upward trigger | `core: bounce on trampolines` |
+| 27.3 | Existing entity render path keeps trampoline sprites visible through camera culling | Host tests cover trampoline render command presence and camera position | `core: render trampoline entities` |
+| 27.4 | Full headless validation evidence recorded | `./scripts/build-all.sh` | `docs: record trampoline entities` |
+
+Red-team notes and resolutions:
+
+- Concern: this could become a broad entity physics system. Resolution: this
+  slice only treats static `trampoline` entities as landing triggers; moving
+  platforms, side collision, top standing, crush checks, and animation remain
+  later work.
+- Concern: trampoline bounce could fight solid floor landing. Resolution:
+  falling movement checks crossed trampoline tops before solid floor spans, so
+  an authored trampoline over a floor bounces instead of snapping to ground.
+- Concern: side overlap or upward movement could launch the player. Resolution:
+  bounce requires the player's feet to cross the trampoline top while moving
+  downward.
+- Concern: repeated bounce could pin the player. Resolution: bounce sets the
+  player just above the trampoline and applies upward velocity, so the next
+  frame is in the upward branch.
+- Concern: this might alter no-level jump replay hashes. Resolution:
+  trampoline handling is loaded-level-only; no-level fallback hashes remain
+  asserted.
+- Concern: emulator proof would conflict with the Johnny long-run test.
+  Resolution: verification remains host/Docker/headless only; DuckStation is
+  not launched.
