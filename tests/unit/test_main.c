@@ -1692,6 +1692,46 @@ static void test_shell_ui_audio_pause_resume(void)
     EXPECT_TRUE(audio_contains_event(&audio, P3_AUDIO_SFX_UI_CONFIRM));
 }
 
+static void test_shell_pause_restart_action(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    CountingStorage counting = {0u, 0u};
+    P3Storage storage = {&counting, counting_load, counting_save};
+    P3Shell shell;
+    P3Input input = {0u, 0u, 0u};
+    P3AudioList audio;
+
+    make_goal_at_spawn_level(&payloads, &level);
+
+    p3_shell_init_with_storage(&shell, &storage);
+    p3_shell_set_level(&shell, &level);
+    shell.state = P3_SHELL_PAUSE;
+    shell.game.frame = 77u;
+    shell.game.score = 555u;
+    shell.game.goal_reached = 1u;
+    shell.completed_ranked = 1u;
+    shell.completed_rank = 3u;
+    shell.completion_save_attempted = 1u;
+
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CROSS));
+    p3_shell_build_audio_list(&shell, &audio);
+
+    EXPECT_TRUE(shell.state == P3_SHELL_GAMEPLAY);
+    EXPECT_TRUE(shell.game.level == &level);
+    EXPECT_TRUE(shell.game.frame == 0u);
+    EXPECT_TRUE(shell.game.score == 0u);
+    EXPECT_TRUE(shell.game.goal_reached == 0u);
+    EXPECT_TRUE(shell.game.player_x == 16);
+    EXPECT_TRUE(shell.game.player_y == 32);
+    EXPECT_TRUE(shell.completed_ranked == 0u);
+    EXPECT_TRUE(shell.completed_rank == 0u);
+    EXPECT_TRUE(shell.completion_save_attempted == 0u);
+    EXPECT_TRUE(counting.loads == 0u);
+    EXPECT_TRUE(counting.saves == 0u);
+    EXPECT_TRUE(audio_contains_event(&audio, P3_AUDIO_SFX_UI_CONFIRM));
+}
+
 static void test_shell_audio_read_clear_and_held_edges(void)
 {
     P3Shell shell;
@@ -4851,6 +4891,7 @@ int main(void)
     test_shell_ui_audio_menu_move_confirm_back_and_idle();
     test_shell_ui_audio_save_load_action_and_options();
     test_shell_ui_audio_pause_resume();
+    test_shell_pause_restart_action();
     test_shell_audio_read_clear_and_held_edges();
     test_shell_audio_does_not_affect_render_or_game_hash();
     test_shell_audio_debug_overlay_toggle_stays_silent();

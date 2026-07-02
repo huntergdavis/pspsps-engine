@@ -525,6 +525,10 @@ void p3_shell_step(P3Shell *shell, const P3Input *input)
         if ((input->pressed & P3_BUTTON_START) != 0u) {
             shell->state = P3_SHELL_GAMEPLAY;
             shell_play_sfx(shell, P3_AUDIO_SFX_UI_CONFIRM);
+        } else if ((input->pressed & P3_BUTTON_CROSS) != 0u) {
+            shell_play_sfx(shell, P3_AUDIO_SFX_UI_CONFIRM);
+            start_gameplay(shell);
+            return;
         } else if ((input->pressed & P3_BUTTON_CIRCLE) != 0u) {
             shell_play_sfx(shell, P3_AUDIO_SFX_UI_BACK);
             go_title(shell);
