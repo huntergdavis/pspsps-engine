@@ -651,6 +651,10 @@ static void test_shell_save_load_menu_roundtrip(void)
 
     p3_shell_step(&shell, input_frame(&input, 0u));
     p3_shell_step(&shell, input_frame(&input, P3_BUTTON_DOWN));
+    EXPECT_TRUE(shell.save_menu_item == P3_SAVE_MENU_RETRY);
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_DOWN));
     EXPECT_TRUE(shell.save_menu_item == P3_SAVE_MENU_CONTINUE);
     p3_shell_step(&shell, input_frame(&input, 0u));
     p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CROSS));
@@ -671,7 +675,16 @@ static void test_shell_save_load_menu_failure_status(void)
 
     p3_shell_build_render_list(&shell, &render);
     EXPECT_TRUE(render_contains_text(&render, "> SAVE"));
+    EXPECT_TRUE(render_contains_text(&render, "  LOAD"));
+    EXPECT_TRUE(render_contains_text(&render, "  RETRY"));
+    EXPECT_TRUE(render_contains_text(&render, "  CONTINUE"));
     EXPECT_TRUE(render_contains_text(&render, "failed"));
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_UP));
+    EXPECT_TRUE(shell.save_menu_item == P3_SAVE_MENU_CONTINUE);
+    p3_shell_build_render_list(&shell, &render);
+    EXPECT_TRUE(render_contains_text(&render, "> CONTINUE"));
 }
 
 static void test_shell_submenus_idle_to_attract(void)

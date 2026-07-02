@@ -832,8 +832,9 @@ void p3_shell_build_render_list(const P3Shell *shell, P3RenderList *out)
         p3_render_push_text(out, 16, 64, "SAVE / LOAD", 0x7FFFu);
         p3_render_push_text(out, 16, 88, shell->save_menu_item == P3_SAVE_MENU_SAVE ? "> SAVE" : "  SAVE", 0x7FFFu);
         p3_render_push_text(out, 16, 104, shell->save_menu_item == P3_SAVE_MENU_LOAD ? "> LOAD" : "  LOAD", 0x7FFFu);
-        p3_render_push_text(out, 16, 120, shell->save_menu_item == P3_SAVE_MENU_CONTINUE ? "> CONTINUE" : "  CONTINUE", 0x7FFFu);
-        p3_render_push_text(out, 16, 152, p3_storage_status_name(shell->storage_status), 0x4210u);
+        p3_render_push_text(out, 16, 120, shell->save_menu_item == P3_SAVE_MENU_RETRY ? "> RETRY" : "  RETRY", 0x7FFFu);
+        p3_render_push_text(out, 16, 136, shell->save_menu_item == P3_SAVE_MENU_CONTINUE ? "> CONTINUE" : "  CONTINUE", 0x7FFFu);
+        p3_render_push_text(out, 16, 168, p3_storage_status_name(shell->storage_status), 0x4210u);
         break;
     case P3_SHELL_HIGH_SCORES:
         p3_render_push_text(out, 16, 64, "HIGH SCORES", 0x7FFFu);
