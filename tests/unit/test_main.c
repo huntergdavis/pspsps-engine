@@ -1075,8 +1075,9 @@ static void test_game_render_loaded_level_commands(void)
 
     p3_game_build_render_list(&game, &render);
     EXPECT_TRUE(render.overflowed == 0u);
-    EXPECT_TRUE(render.count == 11u);
+    EXPECT_TRUE(render.count == 12u);
     EXPECT_TRUE(render_contains_command(&render, P3_RENDER_TILE, "brick"));
+    EXPECT_TRUE(render_contains_command(&render, P3_RENDER_SPRITE, "flag"));
     EXPECT_TRUE(render_contains_command(&render, P3_RENDER_SPRITE, "swooper"));
     EXPECT_TRUE(render.commands[render.count - 1u].type == P3_RENDER_SPRITE);
     EXPECT_TRUE(strcmp(render.commands[render.count - 1u].id, "munchii") == 0);
@@ -1127,6 +1128,48 @@ static void test_game_render_loaded_level_camera_viewport(void)
     EXPECT_TRUE(render.commands[render.count - 1u].type == P3_RENDER_SPRITE);
     EXPECT_TRUE(strcmp(render.commands[render.count - 1u].id, "munchii") == 0);
     EXPECT_TRUE(render.commands[render.count - 1u].x == P3_CAMERA_TARGET_X);
+}
+
+static void test_game_render_loaded_goal_camera_position(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3RenderList render;
+    const P3RenderCommand *flag = 0;
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    level.width_tiles = 64u;
+    level.spawn_x = 40u;
+    level.goal_x = 45u;
+    level.goal_y = 2u;
+    level.tile_span_count = 1u;
+    level.tile_cell_count = 64u;
+    level.tile_spans[0].x = 0u;
+    level.tile_spans[0].y = 3u;
+    level.tile_spans[0].len = 64u;
+    level.tile_spans[0].kind = 0u;
+    level.entity_count = 0u;
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    EXPECT_TRUE(game.camera_x == 520);
+
+    p3_game_build_render_list(&game, &render);
+    for (uint32_t i = 0u; i < render.count; i++) {
+        if (render.commands[i].type == P3_RENDER_SPRITE &&
+            strcmp(render.commands[i].id, "flag") == 0) {
+            flag = &render.commands[i];
+            break;
+        }
+    }
+
+    EXPECT_TRUE(flag != 0);
+    if (flag != 0) {
+        EXPECT_TRUE(flag->x == 200);
+        EXPECT_TRUE(flag->y == 32);
+    }
 }
 
 static void test_game_loaded_level_floor_collision(void)
@@ -1641,6 +1684,7 @@ int main(void)
     test_game_level_camera_bounds();
     test_game_render_loaded_level_commands();
     test_game_render_loaded_level_camera_viewport();
+    test_game_render_loaded_goal_camera_position();
     test_game_loaded_level_floor_collision();
     test_game_loaded_level_falls_off_edge();
     test_game_loaded_level_blocks_right_wall();
