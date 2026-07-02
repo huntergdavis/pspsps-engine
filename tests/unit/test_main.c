@@ -2695,6 +2695,97 @@ static void test_game_loaded_level_chaser_lunge_does_not_affect_boneling_patrol(
     }
 }
 
+static void configure_ledge_patrol_level(P3Level *level, const char *hazard_kind)
+{
+    configure_moving_hazard_level(level, hazard_kind);
+    level->tile_span_count = 1u;
+    level->tile_cell_count = 2u;
+    level->tile_spans[0].x = 3u;
+    level->tile_spans[0].y = 3u;
+    level->tile_spans[0].len = 2u;
+    level->tile_spans[0].kind = 0u;
+    level->entities[0].x = 4u;
+    level->entities[0].y = 2u;
+}
+
+static void test_game_render_ground_hazard_patrol_clamps_to_support_left_edge(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3RenderList render;
+    const P3RenderCommand *hazard;
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    configure_ledge_patrol_level(&level, "boneling");
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    game.frame = P3_HAZARD_PATROL_PERIOD_FRAMES / 2u;
+
+    p3_game_build_render_list(&game, &render);
+    hazard = render_find_command(&render, P3_RENDER_SPRITE, "boneling");
+
+    EXPECT_TRUE(hazard != 0);
+    if (hazard != 0) {
+        EXPECT_TRUE(hazard->x == 48);
+        EXPECT_TRUE(hazard->y == 32);
+    }
+}
+
+static void test_game_loaded_level_ground_hazard_contact_uses_support_clamp(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3Input input = {0u, 0u, 0u};
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    configure_ledge_patrol_level(&level, "boneling");
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    game.frame = (P3_HAZARD_PATROL_PERIOD_FRAMES / 2u) - 1u;
+    game.player_x = 48;
+    game.player_y = 32;
+    game.player_vy = 0;
+    game.player_on_ground = 1u;
+
+    p3_game_step(&game, input_frame(&input, 0u));
+
+    EXPECT_TRUE(game.respawn_count == 1u);
+    EXPECT_TRUE(game.player_x == 16);
+    EXPECT_TRUE(game.player_y == 32);
+}
+
+static void test_game_render_rollo_patrol_clamps_to_support_left_edge(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3RenderList render;
+    const P3RenderCommand *hazard;
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    configure_ledge_patrol_level(&level, "rollo");
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    game.frame = P3_HAZARD_PATROL_PERIOD_FRAMES / 2u;
+
+    p3_game_build_render_list(&game, &render);
+    hazard = render_find_command(&render, P3_RENDER_SPRITE, "rollo");
+
+    EXPECT_TRUE(hazard != 0);
+    if (hazard != 0) {
+        EXPECT_TRUE(hazard->x == 48);
+        EXPECT_TRUE(hazard->y == 32);
+    }
+}
+
 static void test_game_loaded_level_can_stomp_lunging_chaser(void)
 {
     TestLevelPayloads payloads;
@@ -3507,6 +3598,9 @@ int main(void)
     test_game_loaded_level_chaser_does_not_lunge_out_of_range();
     test_game_loaded_level_chaser_requires_vertical_band();
     test_game_loaded_level_chaser_lunge_does_not_affect_boneling_patrol();
+    test_game_render_ground_hazard_patrol_clamps_to_support_left_edge();
+    test_game_loaded_level_ground_hazard_contact_uses_support_clamp();
+    test_game_render_rollo_patrol_clamps_to_support_left_edge();
     test_game_loaded_level_can_stomp_lunging_chaser();
     test_game_loaded_level_star_suppresses_lunging_chaser();
     test_game_loaded_level_stomps_ground_hazard();

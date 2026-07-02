@@ -280,6 +280,60 @@ static int16_t clamp_entity_x_to_level(const P3Game *game, int16_t x)
     return x;
 }
 
+static int ground_hazard_support_bounds(
+    const P3Game *game,
+    const P3LevelEntity *entity,
+    int16_t *out_min_x,
+    int16_t *out_max_x
+)
+{
+    uint16_t support_y;
+
+    if (!game_has_loaded_level(game) || entity == 0 || out_min_x == 0 || out_max_x == 0 ||
+        entity->y == UINT16_MAX) {
+        return 0;
+    }
+
+    support_y = (uint16_t)(entity->y + 1u);
+    for (uint16_t i = 0u; i < game->level->tile_span_count; i++) {
+        const P3LevelTileSpan *span = &game->level->tile_spans[i];
+
+        if (span->y != support_y ||
+            !p3_level_tile_is_solid(game->level, span->kind) ||
+            entity->x < span->x ||
+            entity->x >= (uint16_t)(span->x + span->len)) {
+            continue;
+        }
+
+        *out_min_x = (int16_t)(span->x * P3_TILE_SIZE);
+        *out_max_x = (int16_t)((span->x + span->len - 1u) * P3_TILE_SIZE);
+        return 1;
+    }
+
+    return 0;
+}
+
+static int16_t clamp_ground_hazard_x_to_support(
+    const P3Game *game,
+    const P3LevelEntity *entity,
+    int16_t x
+)
+{
+    int16_t min_x;
+    int16_t max_x;
+
+    if (!ground_hazard_support_bounds(game, entity, &min_x, &max_x)) {
+        return x;
+    }
+    if (x < min_x) {
+        return min_x;
+    }
+    if (x > max_x) {
+        return max_x;
+    }
+    return x;
+}
+
 static int16_t chaser_x_at(const P3Game *game, int16_t x, int16_t y)
 {
     int16_t player_center_x = (int16_t)(game->player_x + P3_PLAYER_COLLISION_W / 2);
@@ -332,6 +386,7 @@ static void loaded_entity_position_at(
                               P3_HAZARD_PATROL_PERIOD_FRAMES,
                               P3_HAZARD_PATROL_PIXELS
                           ));
+        x = clamp_ground_hazard_x_to_support(game, entity, x);
     } else if (strcmp(kind, "springer") == 0) {
         y = (int16_t)(y - triangle_offset_at(
                               frame,
