@@ -54,6 +54,7 @@ typedef struct P3Shell {
     uint32_t idle_frames;
     uint32_t attract_frames;
     P3Game game;
+    P3AudioList audio;
     const P3Level *level;
     P3SaveData save;
     P3Storage *storage;
@@ -67,6 +68,7 @@ void p3_shell_set_level(P3Shell *shell, const P3Level *level);
 void p3_shell_set_debug_stats(P3Shell *shell, const P3DebugStats *stats);
 void p3_shell_step(P3Shell *shell, const P3Input *input);
 void p3_shell_build_render_list(const P3Shell *shell, P3RenderList *out);
+void p3_shell_build_audio_list(const P3Shell *shell, P3AudioList *out);
 const char *p3_shell_state_name(P3ShellState state);
 P3StorageStatus p3_shell_last_storage_status(const P3Shell *shell);
 

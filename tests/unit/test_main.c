@@ -946,6 +946,63 @@ static void test_shell_attract_goal_does_not_insert_score(void)
     EXPECT_TRUE(shell.save.scores.count == 0u);
 }
 
+static void test_shell_audio_forwards_gameplay_jump(void)
+{
+    P3Shell shell;
+    P3Input input = {0u, 0u, 0u};
+    P3AudioList audio;
+
+    p3_shell_init(&shell);
+    shell.state = P3_SHELL_GAMEPLAY;
+
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CROSS));
+    p3_shell_build_audio_list(&shell, &audio);
+
+    EXPECT_TRUE(audio.count == 1u);
+    EXPECT_TRUE(audio_contains_event(&audio, P3_AUDIO_SFX_JUMP));
+}
+
+static void test_shell_audio_forwards_goal_before_completion(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Shell shell;
+    P3Input input = {0u, 0u, 0u};
+    P3AudioList audio;
+
+    make_goal_at_spawn_level(&payloads, &level);
+
+    p3_shell_init(&shell);
+    p3_shell_set_level(&shell, &level);
+    shell.state = P3_SHELL_GAMEPLAY;
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    p3_shell_build_audio_list(&shell, &audio);
+
+    EXPECT_TRUE(shell.state == P3_SHELL_HIGH_SCORES);
+    EXPECT_TRUE(audio.count == 1u);
+    EXPECT_TRUE(audio_contains_event(&audio, P3_AUDIO_SFX_GOAL));
+}
+
+static void test_shell_audio_forwards_attract_replay_jump(void)
+{
+    P3Shell shell;
+    P3Input input = {0u, 0u, 0u};
+    P3AudioList audio;
+
+    p3_shell_init(&shell);
+    shell.state = P3_SHELL_ATTRACT;
+    shell.attract_frames = 12u;
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    p3_shell_build_audio_list(&shell, &audio);
+
+    EXPECT_TRUE(shell.state == P3_SHELL_ATTRACT);
+    EXPECT_TRUE(shell.attract_frames == 13u);
+    EXPECT_TRUE(audio.count == 1u);
+    EXPECT_TRUE(audio_contains_event(&audio, P3_AUDIO_SFX_JUMP));
+}
+
 static void test_shell_vertical_slice_flow(void)
 {
     P3Shell shell;
@@ -3949,6 +4006,9 @@ int main(void)
     test_shell_goal_completion_routes_to_high_scores();
     test_shell_goal_completion_clamps_score();
     test_shell_attract_goal_does_not_insert_score();
+    test_shell_audio_forwards_gameplay_jump();
+    test_shell_audio_forwards_goal_before_completion();
+    test_shell_audio_forwards_attract_replay_jump();
     test_shell_vertical_slice_flow();
     test_scores_higher_better_stable_ties();
     test_scores_capacity_and_lower_better();

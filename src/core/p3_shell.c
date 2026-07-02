@@ -20,6 +20,23 @@ static void apply_level(P3Shell *shell)
     p3_game_set_level(&shell->game, shell->level);
 }
 
+static void copy_game_audio(P3Shell *shell)
+{
+    P3AudioList game_audio;
+
+    p3_game_build_audio_list(&shell->game, &game_audio);
+    for (uint32_t i = 0u; i < game_audio.count; i++) {
+        const P3AudioEvent *event = &game_audio.events[i];
+
+        if (event->type == P3_AUDIO_SFX) {
+            (void)p3_audio_push_sfx(&shell->audio, event->id, event->volume, event->pan);
+        }
+    }
+    if (game_audio.overflowed != 0u) {
+        shell->audio.overflowed = 1u;
+    }
+}
+
 static void reset_attract_game(P3Shell *shell)
 {
     p3_game_init(&shell->game);
@@ -122,6 +139,7 @@ void p3_shell_init_with_storage(P3Shell *shell, P3Storage *storage)
     shell->idle_frames = 0u;
     shell->attract_frames = 0u;
     p3_game_init(&shell->game);
+    p3_audio_list_init(&shell->audio);
     shell->level = 0;
     p3_save_defaults(&shell->save);
     shell->storage = storage;
@@ -272,6 +290,7 @@ static void step_attract(P3Shell *shell, const P3Input *input)
     replay.released = previous_held & ~held;
 
     p3_game_step(&shell->game, &replay);
+    copy_game_audio(shell);
     shell->attract_frames++;
     if (shell->attract_frames >= P3_SHELL_ATTRACT_LOOP_FRAMES) {
         shell->attract_frames = 0u;
@@ -294,6 +313,8 @@ static void complete_gameplay_run(P3Shell *shell)
 
 void p3_shell_step(P3Shell *shell, const P3Input *input)
 {
+    p3_audio_list_init(&shell->audio);
+
     if ((input->pressed & P3_BUTTON_SELECT) != 0u) {
         shell->debug_overlay_enabled = shell->debug_overlay_enabled == 0u ? 1u : 0u;
     }
@@ -380,6 +401,7 @@ void p3_shell_step(P3Shell *shell, const P3Input *input)
             return;
         }
         p3_game_step(&shell->game, input);
+        copy_game_audio(shell);
         if (shell->game.goal_reached != 0u) {
             complete_gameplay_run(shell);
             return;
@@ -404,6 +426,18 @@ void p3_shell_step(P3Shell *shell, const P3Input *input)
 P3StorageStatus p3_shell_last_storage_status(const P3Shell *shell)
 {
     return shell->storage_status;
+}
+
+void p3_shell_build_audio_list(const P3Shell *shell, P3AudioList *out)
+{
+    if (out == 0) {
+        return;
+    }
+    if (shell == 0) {
+        p3_audio_list_init(out);
+        return;
+    }
+    *out = shell->audio;
 }
 
 static void push_high_scores(const P3Shell *shell, P3RenderList *out)
