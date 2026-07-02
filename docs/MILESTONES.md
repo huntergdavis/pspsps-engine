@@ -1,6 +1,6 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-37 implemented and headless-verified; Milestone 38 in progress.
+Status: Milestones 0-38 implemented and headless-verified.
 
 Current pass scope:
 
@@ -9,7 +9,7 @@ Current pass scope:
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: in progress.
+Result: completed.
 
 Latest headless verification:
 
@@ -20,15 +20,17 @@ Latest headless verification:
 Passed:
 
 - Host CTest suite: `p3_unit_tests` and `assetc_initial_sprites`.
-- Docker PS1 build: `build-ps1/pspsps.exe` at 62 KB.
-- Docker CD image generation: `pspsps.bin` at 189 KB and `pspsps.cue`.
+- Docker PS1 build: `build-ps1/pspsps.exe` at 66 KB.
+- Docker CD image generation: `pspsps.bin` at 193 KB and `pspsps.cue`.
 - Artifact validator: executable/image layout, PS1 runtime symbols, generated
   sprite asset artifacts, runtime P2D sprite loading symbols, rejection of
   embedded atlas/CLUT symbols, runtime P2D level loading symbols, PS1
-  storage/SPI symbols, tile collision helper symbols, sprite VRAM budget, and
-  text/data/bss budget, plus `P2D` bundle headers/chunks/CRCs/budgets and PS1
-  CD probe symbols.
-- Latest PS1 ELF size: text 60748, data 30, bss 68784, total 129562 bytes.
+  storage/SPI symbols, tile collision helper symbols, shell/audio symbols, PS1
+  resident audio symbols/budget, sprite VRAM budget, and text/data/bss budget,
+  plus `P2D` bundle headers/chunks/CRCs/budgets and PS1 CD probe symbols.
+- Latest PS1 ELF size: text 64572, data 34, bss 68788, total 133394 bytes.
+- Latest resident audio budget: SPU start `0x1010`, 8 voices, 64-byte samples,
+  512-byte resident bank.
 - Latest sprite asset budget: 15 sprites, 74 frames, 26112-byte atlas,
   480-byte CLUTs, 26592 bytes total VRAM.
 - Latest P2D bundle budget: `COMMON.P2D` 34816 bytes / 4 chunks,
@@ -1827,3 +1829,31 @@ Red-team notes and resolutions:
 - Concern: emulator proof would conflict with the Johnny long-run test.
   Resolution: verification remains host/Docker/headless only; DuckStation is
   not launched.
+
+Implemented runtime behavior:
+
+- Added a shared deterministic resident-SFX mapping for every current gameplay
+  and UI audio id: `ui_move`, `ui_confirm`, `ui_back`, `jump`, `pickup`,
+  `stomp`, `respawn`, and `goal`.
+- Unknown or null audio ids resolve to `P3_AUDIO_SFX_SLOT_INVALID`, allowing
+  platform backends to ignore unsupported events without mutating core state.
+- Added PS1-only `P3Ps1Audio`, initialized from the runtime startup path.
+- The backend calls `SpuInit`, sets master volume, disables CD mix volume, keys
+  off existing voices, uploads a synthetic 512-byte resident ADPCM bank at
+  `0x1010`, and records SPU addresses/pitches for every resident slot.
+- The PS1 main loop now builds the shell's audio list after each shell step and
+  submits it to the SPU backend before rendering.
+- Playback uses an 8-voice fixed round-robin pool with key-off-before-reuse,
+  direct channel pitch/address/volume register writes, and Johnny-derived
+  instant-attack ADSR values (`ADSR1=0x00FF`, `ADSR2=0x0000`).
+- The backend clamps pan, fails closed on partial resident-bank upload, ignores
+  invalid slots, and counts dropped events without feeding any result back into
+  gameplay or shell state.
+- Artifact validation now requires shell-audio and PS1-audio map symbols,
+  rejects placeholder streaming/CD audio backend symbols, checks the resident
+  SPU start address, voice count, 64-byte sample alignment, and 96 KB
+  phase-1 resident-bank budget.
+- Host tests cover the shared id-to-slot mapping, reverse lookup, slot count,
+  and unknown-id rejection.
+- Full headless validation passed with host tests, Docker PS1 build, CD image
+  generation, and artifact validation; DuckStation was not launched.
