@@ -1,5 +1,6 @@
 #include "p3_input.h"
 #include "p3_ps1_assets.h"
+#include "p3_ps1_cd.h"
 #include "p3_ps1_input.h"
 #include "p3_ps1_renderer.h"
 #include "p3_ps1_storage.h"
@@ -14,6 +15,7 @@ int main(void)
 {
     P3Ps1Renderer renderer;
     P3Ps1Assets assets;
+    P3Ps1CdProbe cd_probe;
     P3Ps1Storage ps1_storage;
     P3Storage storage;
     P3Shell shell;
@@ -28,6 +30,8 @@ int main(void)
     p3_ps1_assets_init(&assets);
     p3_ps1_renderer_init(&renderer, &assets);
     p3_ps1_assets_upload(&assets);
+    p3_ps1_cd_probe_init(&cd_probe);
+    (void)p3_ps1_cd_probe_bundles(&cd_probe);
     p3_ps1_input_init();
 
     for (;;) {
