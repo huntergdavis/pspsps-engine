@@ -1196,6 +1196,104 @@ static void test_shell_completion_save_prompt_rendering(void)
     EXPECT_TRUE(render_contains_text(&render, "SAVE failed"));
 }
 
+static void test_shell_completion_save_action_persists_score(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3StorageFake fake;
+    P3Storage storage;
+    P3Shell shell;
+    P3Input input = {0u, 0u, 0u};
+    P3AudioList audio;
+    P3RenderList render;
+    P3SaveData loaded;
+
+    make_goal_at_spawn_level(&payloads, &level);
+    p3_storage_fake_init(&fake);
+    storage = p3_storage_fake_as_storage(&fake);
+
+    p3_shell_init_with_storage(&shell, &storage);
+    p3_shell_set_level(&shell, &level);
+    shell.state = P3_SHELL_GAMEPLAY;
+    shell.game.score = 2468u;
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    EXPECT_TRUE(shell.state == P3_SHELL_RUN_COMPLETE);
+    EXPECT_TRUE(fake.has_save == 0);
+    EXPECT_TRUE(shell.completion_save_attempted == 0u);
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_SQUARE));
+    p3_shell_build_audio_list(&shell, &audio);
+    p3_shell_build_render_list(&shell, &render);
+
+    EXPECT_TRUE(shell.state == P3_SHELL_RUN_COMPLETE);
+    EXPECT_TRUE(shell.completion_save_attempted == 1u);
+    EXPECT_TRUE(p3_shell_last_storage_status(&shell) == P3_STORAGE_OK);
+    EXPECT_TRUE(fake.has_save);
+    EXPECT_TRUE(audio_contains_event(&audio, P3_AUDIO_SFX_UI_CONFIRM));
+    EXPECT_TRUE(render_contains_text(&render, "SAVE ok"));
+    EXPECT_TRUE(p3_storage_load(&storage, &loaded) == P3_STORAGE_OK);
+    EXPECT_TRUE(loaded.scores.count == 1u);
+    if (loaded.scores.count == 1u) {
+        const P3ScoreEntry *entry = p3_scores_entry(&loaded.scores, 0u);
+        EXPECT_TRUE(entry != 0);
+        if (entry != 0) {
+            EXPECT_TRUE(entry->value == 2468);
+            EXPECT_TRUE(strcmp(entry->name, "RUN") == 0);
+        }
+    }
+}
+
+static void test_shell_completion_save_action_failure_paths(void)
+{
+    P3StorageFake fake;
+    P3Storage storage;
+    P3Shell shell;
+    P3Shell no_storage_shell;
+    P3Shell muted_shell;
+    P3Input input = {0u, 0u, 0u};
+    P3AudioList audio;
+    P3RenderList render;
+
+    p3_storage_fake_init(&fake);
+    fake.fail_save = 1;
+    storage = p3_storage_fake_as_storage(&fake);
+
+    p3_shell_init_with_storage(&shell, &storage);
+    shell.state = P3_SHELL_RUN_COMPLETE;
+    EXPECT_TRUE(p3_scores_insert(&shell.save.scores, 111, "RUN"));
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_SQUARE));
+    p3_shell_build_audio_list(&shell, &audio);
+    p3_shell_build_render_list(&shell, &render);
+    EXPECT_TRUE(shell.state == P3_SHELL_RUN_COMPLETE);
+    EXPECT_TRUE(shell.completion_save_attempted == 1u);
+    EXPECT_TRUE(p3_shell_last_storage_status(&shell) == P3_STORAGE_FAILED);
+    EXPECT_TRUE(fake.has_save == 0);
+    EXPECT_TRUE(audio_contains_event(&audio, P3_AUDIO_SFX_UI_CONFIRM));
+    EXPECT_TRUE(render_contains_text(&render, "SAVE failed"));
+
+    input_frame(&input, 0u);
+    p3_shell_init(&no_storage_shell);
+    no_storage_shell.state = P3_SHELL_RUN_COMPLETE;
+    p3_shell_step(&no_storage_shell, input_frame(&input, P3_BUTTON_SQUARE));
+    p3_shell_build_render_list(&no_storage_shell, &render);
+    EXPECT_TRUE(no_storage_shell.state == P3_SHELL_RUN_COMPLETE);
+    EXPECT_TRUE(no_storage_shell.completion_save_attempted == 1u);
+    EXPECT_TRUE(p3_shell_last_storage_status(&no_storage_shell) == P3_STORAGE_FAILED);
+    EXPECT_TRUE(render_contains_text(&render, "SAVE failed"));
+
+    input_frame(&input, 0u);
+    p3_shell_init(&muted_shell);
+    muted_shell.state = P3_SHELL_RUN_COMPLETE;
+    muted_shell.save.settings.sound_muted = 1u;
+    p3_shell_step(&muted_shell, input_frame(&input, P3_BUTTON_SQUARE));
+    p3_shell_build_audio_list(&muted_shell, &audio);
+    EXPECT_TRUE(muted_shell.state == P3_SHELL_RUN_COMPLETE);
+    EXPECT_TRUE(muted_shell.completion_save_attempted == 1u);
+    EXPECT_TRUE(audio.count == 0u);
+}
+
 static void test_shell_completion_determinism_and_idle(void)
 {
     P3Shell shell;
@@ -4534,6 +4632,8 @@ int main(void)
     test_shell_goal_completion_clamps_score();
     test_shell_completion_actions_route_and_audio();
     test_shell_completion_save_prompt_rendering();
+    test_shell_completion_save_action_persists_score();
+    test_shell_completion_save_action_failure_paths();
     test_shell_completion_determinism_and_idle();
     test_shell_attract_goal_does_not_insert_score();
     test_shell_audio_forwards_gameplay_jump();

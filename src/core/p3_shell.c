@@ -466,6 +466,13 @@ void p3_shell_step(P3Shell *shell, const P3Input *input)
         return;
 
     case P3_SHELL_RUN_COMPLETE:
+        if ((input->pressed & P3_BUTTON_SQUARE) != 0u) {
+            shell->storage_status = p3_storage_save(shell->storage, &shell->save);
+            shell->completion_save_attempted = 1u;
+            shell_play_sfx(shell, P3_AUDIO_SFX_UI_CONFIRM);
+            reset_idle(shell);
+            return;
+        }
         if ((input->pressed & P3_BUTTON_CROSS) != 0u) {
             shell->state = P3_SHELL_HIGH_SCORES;
             shell_play_sfx(shell, P3_AUDIO_SFX_UI_CONFIRM);
