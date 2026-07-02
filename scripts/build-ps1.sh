@@ -9,12 +9,14 @@ docker_init
 
 image="${PSPSPS_PS1_IMAGE:-pspsps-engine-ps1-dev:amd64}"
 build_dir="/project/build-ps1"
+container_user="$(id -u):$(id -g)"
 
 if [ "${1:-}" = "clean" ]; then
     rm -rf build-ps1
 fi
 
 "${DOCKER_CMD[@]}" run --rm --platform linux/amd64 \
+    --user "$container_user" \
     -v "$PWD":/project \
     "$image" \
     bash -lc "

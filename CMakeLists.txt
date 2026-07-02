@@ -67,7 +67,6 @@ if(PSPSPS_BUILD_PS1)
     target_compile_options(pspsps PRIVATE
         -Wall
         -Wextra
-        -Wpedantic
         -ffunction-sections
         -fdata-sections
     )
