@@ -40,6 +40,7 @@ endif()
 
 if(PSPSPS_BUILD_TESTS)
     enable_testing()
+    find_package(Python3 COMPONENTS Interpreter REQUIRED)
 
     add_executable(p3_unit_tests
         src/host/p3_storage_fake.c
@@ -55,6 +56,14 @@ if(PSPSPS_BUILD_TESTS)
     endif()
 
     add_test(NAME p3_unit_tests COMMAND p3_unit_tests)
+    add_test(
+        NAME assetc_initial_sprites
+        COMMAND
+            ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/tools/test_assetc.py
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+    set_tests_properties(assetc_initial_sprites PROPERTIES SKIP_RETURN_CODE 77)
 endif()
 
 if(PSPSPS_BUILD_PS1)

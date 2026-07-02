@@ -4,10 +4,14 @@
 from __future__ import annotations
 
 import argparse
+import ast
 import json
 import re
 import sys
 from pathlib import Path
+
+INITIAL_SPRITES = ("munchii", "prickle", "steak", "swooper")
+MAX_4BPP_COLORS = 16
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -26,6 +30,26 @@ def build_parser() -> argparse.ArgumentParser:
         help="path to scamper-engine checkout",
     )
     scamper_sprites.add_argument(
+        "--out",
+        default="-",
+        help="output JSON path, or '-' for stdout",
+    )
+
+    scamper_sprite_pack = subparsers.add_parser(
+        "scamper-sprite-pack",
+        help="convert selected scamper glyph sprites to indexed PS1-ready JSON",
+    )
+    scamper_sprite_pack.add_argument(
+        "--scamper-root",
+        default="../scamper-engine",
+        help="path to scamper-engine checkout",
+    )
+    scamper_sprite_pack.add_argument(
+        "--sprites",
+        default=",".join(INITIAL_SPRITES),
+        help="comma-separated sprite ids to convert",
+    )
+    scamper_sprite_pack.add_argument(
         "--out",
         default="-",
         help="output JSON path, or '-' for stdout",
@@ -62,6 +86,214 @@ def _dimension(value: str, consts: dict[str, int]) -> int:
     if value in consts:
         return consts[value]
     raise ValueError(f"unknown sprite dimension expression: {value}")
+
+
+def _find_array_body(text: str, const_name: str) -> str:
+    match = re.search(rf"(?:pub\s+)?const\s+{re.escape(const_name)}\b", text)
+    if not match:
+        raise ValueError(f"missing const array {const_name}")
+
+    eq = text.index("=", match.end())
+    start = text.index("[", eq)
+    depth = 0
+    body_start = start + 1
+    in_string = False
+    escaped = False
+
+    for i in range(start, len(text)):
+        ch = text[i]
+        if in_string:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_string = False
+            continue
+
+        if ch == '"':
+            in_string = True
+        elif ch == "[":
+            depth += 1
+            if depth == 1:
+                body_start = i + 1
+        elif ch == "]":
+            depth -= 1
+            if depth == 0:
+                return text[body_start:i]
+
+    raise ValueError(f"unterminated array for {const_name}")
+
+
+def _parse_rust_strings(text: str) -> list[str]:
+    rows: list[str] = []
+    for match in re.finditer(r'"((?:\\.|[^"\\])*)"', text):
+        rows.append(ast.literal_eval(f'"{match.group(1)}"'))
+    return rows
+
+
+def _parse_frame_array(text: str, const_name: str) -> list[list[str]]:
+    body = _find_array_body(text, const_name)
+    frames: list[list[str]] = []
+    for frame_match in re.finditer(r"&\s*\[(.*?)\]", body, re.DOTALL):
+        rows = _parse_rust_strings(frame_match.group(1))
+        if rows:
+            frames.append(rows)
+    if not frames:
+        raise ValueError(f"no frames parsed for {const_name}")
+    return frames
+
+
+def _anim_field(body: str, name: str) -> str:
+    match = re.search(rf"\b{name}:\s*([^,}}]+)", body)
+    if not match:
+        raise ValueError(f"missing Anim field {name!r}: {body}")
+    return match.group(1).strip()
+
+
+def _parse_anim_array(text: str, const_name: str) -> list[dict[str, object]]:
+    body = _find_array_body(text, const_name)
+    anims: list[dict[str, object]] = []
+    for match in re.finditer(r"Anim\s*\{([^}]+)\}", body, re.DOTALL):
+        anim_body = match.group(1)
+        name = _anim_field(anim_body, "name")
+        fps = _anim_field(anim_body, "fps")
+        frames = _anim_field(anim_body, "frames")
+        name_match = re.fullmatch(r'"([^"]+)"', name)
+        if not name_match or not fps.isdigit():
+            raise ValueError(f"bad Anim expression: {anim_body}")
+        anims.append(
+            {
+                "name": name_match.group(1),
+                "fps": int(fps),
+                "frames_const": frames,
+            }
+        )
+    if not anims:
+        raise ValueError(f"no animations parsed for {const_name}")
+    return anims
+
+
+def _rgb_for_palette_func(func_name: str, glyph: str) -> tuple[int, int, int]:
+    if func_name == "munchii::beagle_rgb":
+        if glyph in "@o^xX-":
+            return (28, 22, 18)
+        if glyph in "=_":
+            return (238, 230, 214)
+        return (156, 102, 58)
+
+    if func_name == "prickle_rgb":
+        if glyph == "o":
+            return (18, 14, 22)
+        if glyph in "^/\\":
+            return (198, 90, 178)
+        return (122, 60, 120)
+
+    if func_name == "steak_rgb":
+        if glyph == "#":
+            return (188, 64, 52)
+        if glyph in "()":
+            return (120, 50, 38)
+        return (236, 214, 196)
+
+    if func_name == "swooper_rgb":
+        if glyph == "o":
+            return (20, 16, 24)
+        if glyph in "^v":
+            return (208, 196, 224)
+        return (150, 120, 168)
+
+    raise ValueError(f"no palette conversion for {func_name}")
+
+
+def _ps1_bgr555(rgb: tuple[int, int, int]) -> int:
+    red, green, blue = rgb
+    return (red >> 3) | ((green >> 3) << 5) | ((blue >> 3) << 10)
+
+
+def _pack_sprite(sprite: dict[str, object], source_text: str, anim_const: str) -> dict[str, object]:
+    width = int(sprite["width"])
+    height = int(sprite["height"])
+    palette_func = str(sprite["palette"])
+    anims = _parse_anim_array(source_text, anim_const)
+    glyph_indices: dict[str, int] = {" ": 0}
+    color_indices: dict[tuple[int, int, int], int] = {(0, 0, 0): 0}
+    glyphs_by_index: list[list[str]] = [[" "]]
+    packed_anims = []
+    total_pixels = 0
+    total_frames = 0
+
+    for anim in anims:
+        frames = _parse_frame_array(source_text, str(anim["frames_const"]))
+        packed_frames = []
+        for frame_index, rows in enumerate(frames):
+            if len(rows) != height:
+                raise ValueError(
+                    f"{sprite['id']}/{anim['name']} frame {frame_index}: "
+                    f"{len(rows)} rows, expected {height}"
+                )
+
+            indexed_rows = []
+            glyph_rows = []
+            for row in rows:
+                row_width = len(row)
+                if row_width > width:
+                    raise ValueError(
+                        f"{sprite['id']}/{anim['name']} frame {frame_index}: "
+                        f"row is {row_width} columns, expected <= {width}"
+                    )
+                padded = row + (" " * (width - row_width))
+                glyph_rows.append(padded)
+                indexed = []
+                for glyph in padded:
+                    if glyph not in glyph_indices:
+                        rgb = _rgb_for_palette_func(palette_func, glyph)
+                        if rgb not in color_indices:
+                            color_indices[rgb] = len(color_indices)
+                            glyphs_by_index.append([])
+                        glyph_indices[glyph] = color_indices[rgb]
+                        glyphs_by_index[glyph_indices[glyph]].append(glyph)
+                    index = glyph_indices[glyph]
+                    if index >= MAX_4BPP_COLORS:
+                        raise ValueError(f"{sprite['id']} exceeds {MAX_4BPP_COLORS}-color 4bpp CLUT")
+                    indexed.append(f"{index:X}")
+                indexed_rows.append("".join(indexed))
+            packed_frames.append({"glyph_rows": glyph_rows, "rows": indexed_rows})
+            total_frames += 1
+            total_pixels += width * height
+
+        packed_anims.append(
+            {
+                "name": anim["name"],
+                "fps": anim["fps"],
+                "frames": packed_frames,
+            }
+        )
+
+    palette = []
+    for rgb, index in sorted(color_indices.items(), key=lambda item: item[1]):
+        palette.append(
+            {
+                "index": index,
+                "glyphs": "".join(glyphs_by_index[index]),
+                "rgb": list(rgb),
+                "ps1_bgr555": _ps1_bgr555(rgb),
+            }
+        )
+
+    return {
+        "id": sprite["id"],
+        "role": sprite["role"],
+        "width": width,
+        "height": height,
+        "palette": palette,
+        "animations": packed_anims,
+        "stats": {
+            "frames": total_frames,
+            "pixels": total_pixels,
+            "palette_entries": len(palette),
+        },
+    }
 
 
 def export_scamper_sprites(scamper_root: Path) -> dict[str, object]:
@@ -101,6 +333,45 @@ def export_scamper_sprites(scamper_root: Path) -> dict[str, object]:
     }
 
 
+def export_scamper_sprite_pack(scamper_root: Path, sprite_ids: list[str]) -> dict[str, object]:
+    sprite_path = scamper_root / "engine/src/sprite.rs"
+    munchii_path = scamper_root / "engine/src/munchii.rs"
+    sprite_text = sprite_path.read_text(encoding="utf-8")
+    munchii_text = munchii_path.read_text(encoding="utf-8")
+    registry = export_scamper_sprites(scamper_root)
+    sprites_by_id = {str(sprite["id"]): sprite for sprite in registry["sprites"]}  # type: ignore[index]
+    packed_sprites = []
+
+    for sprite_id in sprite_ids:
+        if sprite_id not in sprites_by_id:
+            raise ValueError(f"unknown scamper sprite id: {sprite_id}")
+        sprite = sprites_by_id[sprite_id]
+        anim_ref = str(sprite["animations"])
+        if anim_ref == "munchii::ALL":
+            packed_sprites.append(_pack_sprite(sprite, munchii_text, "ALL"))
+        else:
+            packed_sprites.append(_pack_sprite(sprite, sprite_text, anim_ref))
+
+    return {
+        "format": "pspsps-sprite-pack-v1",
+        "source": {
+            "sprite_registry": str(sprite_path),
+            "munchii": str(munchii_path),
+        },
+        "budgets": {
+            "max_colors_per_sprite": MAX_4BPP_COLORS,
+            "max_frame_pixels": 256,
+        },
+        "count": len(packed_sprites),
+        "stats": {
+            "frames": sum(int(sprite["stats"]["frames"]) for sprite in packed_sprites),  # type: ignore[index]
+            "pixels": sum(int(sprite["stats"]["pixels"]) for sprite in packed_sprites),  # type: ignore[index]
+            "max_palette_entries": max(int(sprite["stats"]["palette_entries"]) for sprite in packed_sprites),  # type: ignore[index]
+        },
+        "sprites": packed_sprites,
+    }
+
+
 def write_json(data: object, out_path: str) -> None:
     text = json.dumps(data, indent=2, sort_keys=True) + "\n"
     if out_path == "-":
@@ -123,6 +394,12 @@ def main(argv: list[str]) -> int:
 
     if args.command == "scamper-sprites":
         data = export_scamper_sprites(Path(args.scamper_root))
+        write_json(data, args.out)
+        return 0
+
+    if args.command == "scamper-sprite-pack":
+        sprite_ids = [item.strip() for item in args.sprites.split(",") if item.strip()]
+        data = export_scamper_sprite_pack(Path(args.scamper_root), sprite_ids)
         write_json(data, args.out)
         return 0
 
