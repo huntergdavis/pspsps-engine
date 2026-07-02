@@ -714,6 +714,37 @@ static void test_shell_options_cycles_fidelity(void)
     EXPECT_TRUE(shell.state == P3_SHELL_MAIN_MENU);
 }
 
+static void test_shell_start_game_uses_installed_level(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Shell shell;
+    P3Input input = {0u, 0u, 0u};
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+
+    p3_shell_init(&shell);
+    p3_shell_set_level(&shell, &level);
+    EXPECT_TRUE(shell.level == &level);
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    EXPECT_TRUE(shell.state == P3_SHELL_TITLE);
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CROSS));
+    EXPECT_TRUE(shell.state == P3_SHELL_MAIN_MENU);
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CROSS));
+
+    EXPECT_TRUE(shell.state == P3_SHELL_GAMEPLAY);
+    EXPECT_TRUE(shell.game.level == &level);
+    EXPECT_TRUE(shell.game.player_x == 16);
+    EXPECT_TRUE(shell.game.player_y == 32);
+
+    p3_shell_set_level(&shell, 0);
+    EXPECT_TRUE(shell.level == 0);
+    EXPECT_TRUE(shell.game.level == 0);
+}
+
 static void test_shell_vertical_slice_flow(void)
 {
     P3Shell shell;
@@ -1034,6 +1065,7 @@ int main(void)
     test_shell_high_scores_render_records();
     test_shell_high_scores_render_empty();
     test_shell_options_cycles_fidelity();
+    test_shell_start_game_uses_installed_level();
     test_shell_vertical_slice_flow();
     test_scores_higher_better_stable_ties();
     test_scores_capacity_and_lower_better();

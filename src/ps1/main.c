@@ -2,6 +2,7 @@
 #include "p3_ps1_assets.h"
 #include "p3_ps1_cd.h"
 #include "p3_ps1_input.h"
+#include "p3_ps1_level.h"
 #include "p3_ps1_renderer.h"
 #include "p3_ps1_storage.h"
 #include "p3_render.h"
@@ -18,6 +19,7 @@ int main(void)
     P3Ps1CdProbe cd_probe;
     P3Ps1Storage ps1_storage;
     P3Storage storage;
+    P3Level level;
     P3Shell shell;
     P3Input input = {0u, 0u, 0u};
     P3RenderList render_list;
@@ -33,6 +35,11 @@ int main(void)
     (void)p3_ps1_cd_probe_bundles(&cd_probe);
     if (!p3_ps1_assets_load_from_cd(&assets)) {
         printf("P2D sprite chunks unavailable; primitive fallback\n");
+    }
+    if (p3_ps1_level_load_from_cd(&level)) {
+        p3_shell_set_level(&shell, &level);
+    } else {
+        printf("LEVEL001 unavailable; tiny scene fallback\n");
     }
     p3_ps1_assets_upload(&assets);
     p3_ps1_input_init();

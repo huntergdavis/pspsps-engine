@@ -75,6 +75,7 @@ if(PSPSPS_BUILD_PS1)
         src/ps1/p3_ps1_cd.c
         src/ps1/p3_ps1_assets.c
         src/ps1/p3_ps1_input.c
+        src/ps1/p3_ps1_level.c
         src/ps1/p3_ps1_renderer.c
         src/ps1/p3_ps1_spi.c
         src/ps1/p3_ps1_storage.c

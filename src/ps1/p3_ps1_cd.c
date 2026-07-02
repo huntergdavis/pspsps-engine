@@ -118,7 +118,14 @@ int p3_ps1_cd_probe_bundles(P3Ps1CdProbe *probe)
     return common_ok && level_ok;
 }
 
-int p3_ps1_cd_read_common_chunk(const char *chunk_type, void *dst, uint32_t dst_capacity, uint32_t *out_size)
+static int read_bundle_chunk(
+    const char *path,
+    uint16_t expected_kind,
+    const char *chunk_type,
+    void *dst,
+    uint32_t dst_capacity,
+    uint32_t *out_size
+)
 {
     CdlFILE file;
     P3P2DBundleInfo info;
@@ -137,7 +144,7 @@ int p3_ps1_cd_read_common_chunk(const char *chunk_type, void *dst, uint32_t dst_
     }
 
     ensure_cd_initialized();
-    if (!read_bundle_header("\\COMMON.P2D;1", P3_P2D_KIND_COMMON, &file, &info)) {
+    if (!read_bundle_header(path, expected_kind, &file, &info)) {
         return 0;
     }
 
@@ -175,4 +182,14 @@ int p3_ps1_cd_read_common_chunk(const char *chunk_type, void *dst, uint32_t dst_
         *out_size = chunk->compressed_size;
     }
     return 1;
+}
+
+int p3_ps1_cd_read_common_chunk(const char *chunk_type, void *dst, uint32_t dst_capacity, uint32_t *out_size)
+{
+    return read_bundle_chunk("\\COMMON.P2D;1", P3_P2D_KIND_COMMON, chunk_type, dst, dst_capacity, out_size);
+}
+
+int p3_ps1_cd_read_level001_chunk(const char *chunk_type, void *dst, uint32_t dst_capacity, uint32_t *out_size)
+{
+    return read_bundle_chunk("\\LEVEL001.P2D;1", P3_P2D_KIND_LEVEL, chunk_type, dst, dst_capacity, out_size);
 }

@@ -15,10 +15,16 @@ static void apply_save_settings(P3Shell *shell)
     p3_game_set_fidelity_tier(&shell->game, shell_saved_tier(&shell->save));
 }
 
+static void apply_level(P3Shell *shell)
+{
+    p3_game_set_level(&shell->game, shell->level);
+}
+
 static void reset_attract_game(P3Shell *shell)
 {
     p3_game_init(&shell->game);
     apply_save_settings(shell);
+    apply_level(shell);
 }
 
 static void boot_load_save(P3Shell *shell)
@@ -115,9 +121,19 @@ void p3_shell_init_with_storage(P3Shell *shell, P3Storage *storage)
     shell->idle_frames = 0u;
     shell->attract_frames = 0u;
     p3_game_init(&shell->game);
+    shell->level = 0;
     p3_save_defaults(&shell->save);
     shell->storage = storage;
     shell->storage_status = P3_STORAGE_NO_SAVE;
+}
+
+void p3_shell_set_level(P3Shell *shell, const P3Level *level)
+{
+    if (shell == 0) {
+        return;
+    }
+    shell->level = (level != 0 && level->loaded != 0u) ? level : 0;
+    apply_level(shell);
 }
 
 static void load_save_from_storage(P3Shell *shell)
@@ -282,6 +298,7 @@ void p3_shell_step(P3Shell *shell, const P3Input *input)
             case P3_MENU_START_GAME:
                 p3_game_init(&shell->game);
                 apply_save_settings(shell);
+                apply_level(shell);
                 shell->state = P3_SHELL_GAMEPLAY;
                 break;
             case P3_MENU_LOAD_GAME:

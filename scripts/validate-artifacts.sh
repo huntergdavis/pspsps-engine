@@ -71,12 +71,16 @@ if [ -f build-ps1/pspsps.map ]; then
     require_text "p3_ps1_input_read" build-ps1/pspsps.map
     require_text "p3_shell_step" build-ps1/pspsps.map
     require_text "p3_game_step" build-ps1/pspsps.map
+    require_text "p3_level_parse_chunks" build-ps1/pspsps.map
+    require_text "p3_shell_set_level" build-ps1/pspsps.map
     require_text "p3_ps1_assets_upload" build-ps1/pspsps.map
     require_text "p3_ps1_assets_load_from_cd" build-ps1/pspsps.map
     require_text "p3_p2d_parse_header" build-ps1/pspsps.map
     require_text "p3_ps1_cd_probe_bundles" build-ps1/pspsps.map
     require_text "p3_ps1_cd_probe_init" build-ps1/pspsps.map
     require_text "p3_ps1_cd_read_common_chunk" build-ps1/pspsps.map
+    require_text "p3_ps1_cd_read_level001_chunk" build-ps1/pspsps.map
+    require_text "p3_ps1_level_load_from_cd" build-ps1/pspsps.map
     require_text "p3_ps1_storage_as_storage" build-ps1/pspsps.map
     require_text "p3_ps1_storage_init" build-ps1/pspsps.map
     require_text "p3_ps1_spi_create_request" build-ps1/pspsps.map
