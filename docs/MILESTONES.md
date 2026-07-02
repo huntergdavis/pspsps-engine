@@ -1,16 +1,16 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-18 implemented and headless-verified.
+Status: Milestones 0-18 implemented and headless-verified; Milestone 19 in progress.
 
 Current pass scope:
 
-- Core shell now owns a Select-toggle debug overlay whose text commands are part
-  of deterministic render-list hashing.
-- Platform-specific memory/VRAM/fatal data enters through explicit debug
-  stats fields instead of being invented by gameplay code.
+- Loaded level tile kind names will drive initial player floor collision instead
+  of the hardcoded one-screen ground line.
+- The no-level tiny scene keeps the legacy flat-ground fallback until the static
+  scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: completed.
+Result: in progress.
 
 Latest headless verification:
 
@@ -651,3 +651,40 @@ Implemented runtime behavior:
   text contents, overlay count delta, and render-list hash changes.
 - PS1 feeds the debug stats setter each frame with current sprite VRAM page use,
   and artifact validation now requires `p3_shell_set_debug_stats` in the map.
+
+## Milestone 19: Tile-Kind Floor Collision
+
+Goal: make loaded levels use collision derived from tile kind names for initial
+floor landing and falling, while preserving the existing no-level flat-ground
+fallback.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 19.1 | Milestone plan and red-team notes | Reviewable doc commit | `docs: plan tile collision slice` |
+| 19.2 | Core `p3_level` exposes tile-kind solidity helpers | Host tests cover solid and non-solid names | `core: add tile solidity metadata` |
+| 19.3 | `P3Game` resolves loaded-level floor Y from solid tile spans and falls when no floor exists | Host tests cover landing on platform, falling off edge, and fallback ground | `core: collide player with level floors` |
+| 19.4 | Full headless validation evidence recorded | `./scripts/build-all.sh` | `docs: record tile collision slice` |
+
+Red-team notes and resolutions:
+
+- Concern: this could overclaim a full collision system. Resolution: this slice
+  implements only top-of-tile floor collision for the player; side collision,
+  ceilings, slopes, moving platforms, destructible crumble behavior, and entity
+  interactions remain later slices.
+- Concern: tile names could make gameplay depend on render assets. Resolution:
+  collision classification lives in core `p3_level` helpers and consumes tile
+  kind names from the parsed level metadata, not renderer colors or textures.
+- Concern: the current tiny scene uses a different visual floor height.
+  Resolution: no-level gameplay keeps the legacy `P3_PLAYER_GROUND_Y` fallback;
+  loaded-level gameplay uses tile spans and a collision height.
+- Concern: walking off a loaded-level platform could leave `player_on_ground`
+  stuck true. Resolution: each step checks whether a solid floor remains under
+  the player's feet and starts falling when it does not.
+- Concern: fast falling could tunnel through a one-tile platform. Resolution:
+  landing checks compare the previous foot Y and current foot Y against the
+  nearest solid floor crossed this frame.
+- Concern: emulator proof would conflict with the Johnny long-run test.
+  Resolution: verification remains host/Docker/headless only; DuckStation is not
+  launched.
