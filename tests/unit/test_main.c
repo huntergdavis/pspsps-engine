@@ -1,4 +1,5 @@
 #include "p3_input.h"
+#include "p3_render.h"
 #include "p3_save.h"
 #include "p3_scores.h"
 #include "p3_shell.h"
@@ -245,6 +246,36 @@ static void test_storage_fake_statuses(void)
     EXPECT_TRUE(p3_storage_save(&storage, &save) == P3_STORAGE_FAILED);
 }
 
+static void test_render_list_hash_and_capacity(void)
+{
+    P3RenderList a;
+    P3RenderList b;
+
+    p3_render_list_init(&a);
+    p3_render_list_init(&b);
+
+    EXPECT_TRUE(p3_render_push_clear(&a, 0x0000u));
+    EXPECT_TRUE(p3_render_push_text(&a, 8, 16, "PSPSPS", 0x7FFFu));
+    EXPECT_TRUE(p3_render_push_sprite(&a, 100, 120, "munchii", 0u));
+
+    EXPECT_TRUE(p3_render_push_clear(&b, 0x0000u));
+    EXPECT_TRUE(p3_render_push_text(&b, 8, 16, "PSPSPS", 0x7FFFu));
+    EXPECT_TRUE(p3_render_push_sprite(&b, 100, 120, "munchii", 0u));
+
+    EXPECT_TRUE(a.count == 3u);
+    EXPECT_TRUE(p3_render_list_hash(&a) == p3_render_list_hash(&b));
+
+    EXPECT_TRUE(p3_render_push_rect(&b, 0, 0, 16, 16, 0x001Fu));
+    EXPECT_TRUE(p3_render_list_hash(&a) != p3_render_list_hash(&b));
+
+    p3_render_list_init(&a);
+    for (uint32_t i = 0u; i < P3_RENDER_CAPACITY; i++) {
+        EXPECT_TRUE(p3_render_push_tile(&a, (int16_t)i, 0, "ground", 0u));
+    }
+    EXPECT_TRUE(!p3_render_push_tile(&a, 0, 0, "overflow", 0u));
+    EXPECT_TRUE(a.overflowed == 1u);
+}
+
 int main(void)
 {
     test_version_string();
@@ -257,6 +288,7 @@ int main(void)
     test_save_roundtrip_and_crc();
     test_save_rejects_bad_inputs();
     test_storage_fake_statuses();
+    test_render_list_hash_and_capacity();
 
     if (failures != 0) {
         fprintf(stderr, "%d test failure(s)\n", failures);
