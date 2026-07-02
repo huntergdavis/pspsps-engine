@@ -943,6 +943,49 @@ static void test_shell_options_sound_mute_toggle_audio(void)
     EXPECT_TRUE(render_contains_text(&render, "SOUND ON"));
 }
 
+static void test_shell_options_difficulty_cycles(void)
+{
+    P3Shell shell;
+    P3Input input = {0u, 0u, 0u};
+    P3AudioList audio;
+    P3RenderList render;
+
+    p3_shell_init(&shell);
+    shell.state = P3_SHELL_OPTIONS;
+    shell.options_menu_item = P3_OPTIONS_MENU_DIFFICULTY;
+
+    p3_shell_build_render_list(&shell, &render);
+    EXPECT_TRUE(render_contains_text(&render, "DIFF EASY"));
+
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CROSS));
+    p3_shell_build_audio_list(&shell, &audio);
+    p3_shell_build_render_list(&shell, &render);
+    EXPECT_TRUE(shell.save.settings.difficulty == 1u);
+    EXPECT_TRUE(audio_contains_event(&audio, P3_AUDIO_SFX_UI_MOVE));
+    EXPECT_TRUE(render_contains_text(&render, "DIFF NORMAL"));
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_RIGHT));
+    p3_shell_build_render_list(&shell, &render);
+    EXPECT_TRUE(shell.save.settings.difficulty == 2u);
+    EXPECT_TRUE(render_contains_text(&render, "DIFF HARD"));
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_RIGHT));
+    EXPECT_TRUE(shell.save.settings.difficulty == 0u);
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_LEFT));
+    EXPECT_TRUE(shell.save.settings.difficulty == 2u);
+
+    shell.save.settings.difficulty = 9u;
+    p3_shell_build_render_list(&shell, &render);
+    EXPECT_TRUE(render_contains_text(&render, "DIFF NORMAL"));
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CROSS));
+    EXPECT_TRUE(shell.save.settings.difficulty == 2u);
+}
+
 static void test_shell_muted_suppresses_gameplay_and_attract_audio(void)
 {
     P3Shell shell;
@@ -1023,6 +1066,38 @@ static void test_shell_sound_mute_save_load_persistence(void)
     EXPECT_TRUE(loaded.save.settings.sound_muted == 1u);
 }
 
+static void test_shell_difficulty_save_load_persistence(void)
+{
+    P3StorageFake fake;
+    P3Storage storage;
+    P3Shell shell;
+    P3Shell loaded;
+    P3Input input = {0u, 0u, 0u};
+    P3RenderList render;
+
+    p3_storage_fake_init(&fake);
+    storage = p3_storage_fake_as_storage(&fake);
+
+    p3_shell_init_with_storage(&shell, &storage);
+    shell.state = P3_SHELL_OPTIONS;
+    shell.options_menu_item = P3_OPTIONS_MENU_DIFFICULTY;
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_LEFT));
+    EXPECT_TRUE(shell.save.settings.difficulty == 2u);
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    shell.state = P3_SHELL_SAVE_LOAD;
+    shell.save_menu_item = P3_SAVE_MENU_SAVE;
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CROSS));
+    EXPECT_TRUE(p3_shell_last_storage_status(&shell) == P3_STORAGE_OK);
+
+    p3_shell_init_with_storage(&loaded, &storage);
+    p3_shell_step(&loaded, input_frame(&input, 0u));
+    EXPECT_TRUE(loaded.save.settings.difficulty == 2u);
+    loaded.state = P3_SHELL_OPTIONS;
+    p3_shell_build_render_list(&loaded, &render);
+    EXPECT_TRUE(render_contains_text(&render, "DIFF HARD"));
+}
+
 static void test_shell_sound_mute_does_not_affect_gameplay_or_render_hash(void)
 {
     P3Shell audible;
@@ -1051,6 +1126,26 @@ static void test_shell_sound_mute_does_not_affect_gameplay_or_render_hash(void)
     EXPECT_TRUE(muted_audio.count == 0u);
     EXPECT_TRUE(p3_game_state_hash(&audible.game) == p3_game_state_hash(&muted.game));
     EXPECT_TRUE(p3_render_list_hash(&audible_render) == p3_render_list_hash(&muted_render));
+}
+
+static void test_shell_difficulty_does_not_affect_gameplay_hash(void)
+{
+    P3Shell easy;
+    P3Shell hard;
+    P3Input easy_input = {0u, 0u, 0u};
+    P3Input hard_input = {0u, 0u, 0u};
+
+    p3_shell_init(&easy);
+    p3_shell_init(&hard);
+    easy.state = P3_SHELL_GAMEPLAY;
+    hard.state = P3_SHELL_GAMEPLAY;
+    easy.save.settings.difficulty = 0u;
+    hard.save.settings.difficulty = 2u;
+
+    p3_shell_step(&easy, input_frame(&easy_input, P3_BUTTON_CROSS | P3_BUTTON_RIGHT));
+    p3_shell_step(&hard, input_frame(&hard_input, P3_BUTTON_CROSS | P3_BUTTON_RIGHT));
+
+    EXPECT_TRUE(p3_game_state_hash(&easy.game) == p3_game_state_hash(&hard.game));
 }
 
 static void test_shell_debug_overlay_toggle_does_not_stop_gameplay(void)
@@ -4955,10 +5050,13 @@ int main(void)
     test_shell_options_rows_render_and_navigate();
     test_shell_options_returns_to_main_menu();
     test_shell_options_sound_mute_toggle_audio();
+    test_shell_options_difficulty_cycles();
     test_shell_muted_suppresses_gameplay_and_attract_audio();
     test_shell_boot_loaded_mute_suppresses_ui_audio();
     test_shell_sound_mute_save_load_persistence();
+    test_shell_difficulty_save_load_persistence();
     test_shell_sound_mute_does_not_affect_gameplay_or_render_hash();
+    test_shell_difficulty_does_not_affect_gameplay_hash();
     test_shell_debug_overlay_toggle_does_not_stop_gameplay();
     test_shell_debug_overlay_render_hash_path();
     test_shell_start_game_uses_installed_level();

@@ -293,6 +293,23 @@ static void cycle_fidelity(P3Shell *shell, int direction)
     shell->save.settings.default_tier = (uint8_t)shell->game.fidelity_tier;
 }
 
+static void cycle_difficulty(P3Shell *shell, int direction)
+{
+    int difficulty = (int)shell->save.settings.difficulty;
+
+    if (difficulty < 0 || difficulty > 2) {
+        difficulty = 1;
+    }
+    difficulty += direction;
+    if (difficulty < 0) {
+        difficulty = 2;
+    } else if (difficulty > 2) {
+        difficulty = 0;
+    }
+
+    shell->save.settings.difficulty = (uint8_t)difficulty;
+}
+
 static void step_options(P3Shell *shell, const P3Input *input)
 {
     if ((input->pressed & P3_BUTTON_CIRCLE) != 0u) {
@@ -319,6 +336,12 @@ static void step_options(P3Shell *shell, const P3Input *input)
             reset_idle(shell);
             return;
         }
+        if (shell->options_menu_item == P3_OPTIONS_MENU_DIFFICULTY) {
+            cycle_difficulty(shell, 1);
+            shell_play_sfx(shell, P3_AUDIO_SFX_UI_MOVE);
+            reset_idle(shell);
+            return;
+        }
         cycle_fidelity(shell, 1);
         shell_play_sfx(shell, P3_AUDIO_SFX_UI_MOVE);
         reset_idle(shell);
@@ -328,6 +351,12 @@ static void step_options(P3Shell *shell, const P3Input *input)
         if (shell->options_menu_item == P3_OPTIONS_MENU_SOUND) {
             shell->save.settings.sound_muted = shell->save.settings.sound_muted == 0u ? 1u : 0u;
             shell_play_sfx(shell, P3_AUDIO_SFX_UI_CONFIRM);
+            reset_idle(shell);
+            return;
+        }
+        if (shell->options_menu_item == P3_OPTIONS_MENU_DIFFICULTY) {
+            cycle_difficulty(shell, -1);
+            shell_play_sfx(shell, P3_AUDIO_SFX_UI_MOVE);
             reset_idle(shell);
             return;
         }
