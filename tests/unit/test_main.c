@@ -1192,6 +1192,110 @@ static void test_game_loaded_level_falls_off_edge(void)
     EXPECT_TRUE(game.player_y > 32);
 }
 
+static void test_game_loaded_level_blocks_right_wall(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3Input input = {0u, 0u, 0u};
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    level.spawn_x = 1u;
+    level.spawn_y = 2u;
+    level.tile_span_count = 2u;
+    level.tile_cell_count = 7u;
+    level.tile_spans[0].x = 0u;
+    level.tile_spans[0].y = 3u;
+    level.tile_spans[0].len = 6u;
+    level.tile_spans[0].kind = 0u;
+    level.tile_spans[1].x = 3u;
+    level.tile_spans[1].y = 2u;
+    level.tile_spans[1].len = 1u;
+    level.tile_spans[1].kind = 1u;
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    EXPECT_TRUE(game.player_on_ground == 1u);
+
+    for (uint32_t i = 0u; i < 20u; i++) {
+        p3_game_step(&game, input_frame(&input, P3_BUTTON_RIGHT));
+    }
+
+    EXPECT_TRUE(game.player_x == 32);
+    EXPECT_TRUE(game.player_vx == 0);
+    EXPECT_TRUE(game.player_on_ground == 1u);
+}
+
+static void test_game_loaded_level_blocks_left_wall(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3Input input = {0u, 0u, 0u};
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    level.spawn_x = 3u;
+    level.spawn_y = 2u;
+    level.tile_span_count = 2u;
+    level.tile_cell_count = 7u;
+    level.tile_spans[0].x = 0u;
+    level.tile_spans[0].y = 3u;
+    level.tile_spans[0].len = 6u;
+    level.tile_spans[0].kind = 0u;
+    level.tile_spans[1].x = 1u;
+    level.tile_spans[1].y = 2u;
+    level.tile_spans[1].len = 1u;
+    level.tile_spans[1].kind = 1u;
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    EXPECT_TRUE(game.player_on_ground == 1u);
+
+    for (uint32_t i = 0u; i < 20u; i++) {
+        p3_game_step(&game, input_frame(&input, P3_BUTTON_LEFT));
+    }
+
+    EXPECT_TRUE(game.player_x == 32);
+    EXPECT_TRUE(game.player_vx == 0);
+    EXPECT_TRUE(game.player_on_ground == 1u);
+}
+
+static void test_game_loaded_level_wall_gap_allows_motion(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3Input input = {0u, 0u, 0u};
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    level.spawn_x = 1u;
+    level.spawn_y = 2u;
+    level.tile_span_count = 2u;
+    level.tile_cell_count = 7u;
+    level.tile_spans[0].x = 0u;
+    level.tile_spans[0].y = 3u;
+    level.tile_spans[0].len = 6u;
+    level.tile_spans[0].kind = 0u;
+    level.tile_spans[1].x = 3u;
+    level.tile_spans[1].y = 1u;
+    level.tile_spans[1].len = 1u;
+    level.tile_spans[1].kind = 1u;
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    EXPECT_TRUE(game.player_on_ground == 1u);
+
+    for (uint32_t i = 0u; i < 20u; i++) {
+        p3_game_step(&game, input_frame(&input, P3_BUTTON_RIGHT));
+    }
+
+    EXPECT_TRUE(game.player_x > 32);
+    EXPECT_TRUE(game.player_on_ground == 1u);
+}
+
 static void test_game_player_controller_replay(void)
 {
     P3Game game;
@@ -1292,6 +1396,9 @@ int main(void)
     test_game_render_loaded_level_camera_viewport();
     test_game_loaded_level_floor_collision();
     test_game_loaded_level_falls_off_edge();
+    test_game_loaded_level_blocks_right_wall();
+    test_game_loaded_level_blocks_left_wall();
+    test_game_loaded_level_wall_gap_allows_motion();
     test_game_player_controller_replay();
     test_game_fidelity_switching_changes_render_only();
 

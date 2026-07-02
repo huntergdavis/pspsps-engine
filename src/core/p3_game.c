@@ -103,12 +103,133 @@ static int16_t player_right_x(const P3Game *game)
     return (int16_t)(game->player_x + P3_PLAYER_COLLISION_W - 1);
 }
 
+static int16_t player_bottom_y(const P3Game *game)
+{
+    return (int16_t)(game->player_y + P3_PLAYER_COLLISION_H - 1);
+}
+
 static int span_overlaps_player_x(const P3LevelTileSpan *span, int16_t left_x, int16_t right_x)
 {
     int16_t span_left = (int16_t)(span->x * P3_TILE_SIZE);
     int16_t span_right = (int16_t)((span->x + span->len) * P3_TILE_SIZE - 1);
 
     return right_x >= span_left && left_x <= span_right;
+}
+
+static int span_overlaps_y(const P3LevelTileSpan *span, int16_t top_y, int16_t bottom_y)
+{
+    int16_t span_top = (int16_t)(span->y * P3_TILE_SIZE);
+    int16_t span_bottom = (int16_t)(span_top + P3_TILE_SIZE - 1);
+
+    return bottom_y >= span_top && top_y <= span_bottom;
+}
+
+static int find_loaded_right_wall_x(
+    const P3Game *game,
+    int16_t previous_x,
+    int16_t current_x,
+    int16_t *out_wall_x
+)
+{
+    int16_t top_y = game->player_y;
+    int16_t bottom_y = player_bottom_y(game);
+    int16_t current_right_x = (int16_t)(current_x + P3_PLAYER_COLLISION_W - 1);
+    int16_t best_wall_x = 32767;
+    int found = 0;
+
+    if (!game_has_loaded_level(game) || out_wall_x == 0 || current_x <= previous_x) {
+        return 0;
+    }
+
+    for (uint16_t i = 0u; i < game->level->tile_span_count; i++) {
+        const P3LevelTileSpan *span = &game->level->tile_spans[i];
+        int16_t wall_left_x;
+        int16_t wall_right_x;
+
+        if (!p3_level_tile_is_solid(game->level, span->kind) ||
+            !span_overlaps_y(span, top_y, bottom_y)) {
+            continue;
+        }
+
+        wall_left_x = (int16_t)(span->x * P3_TILE_SIZE);
+        wall_right_x = (int16_t)((span->x + span->len) * P3_TILE_SIZE - 1);
+        if (current_right_x >= wall_left_x && current_x <= wall_right_x &&
+            previous_x <= wall_left_x && wall_left_x < best_wall_x) {
+            best_wall_x = wall_left_x;
+            found = 1;
+        }
+    }
+
+    if (!found) {
+        return 0;
+    }
+
+    *out_wall_x = best_wall_x;
+    return 1;
+}
+
+static int find_loaded_left_wall_x(
+    const P3Game *game,
+    int16_t previous_x,
+    int16_t current_x,
+    int16_t *out_wall_x
+)
+{
+    int16_t top_y = game->player_y;
+    int16_t bottom_y = player_bottom_y(game);
+    int16_t previous_right_x = (int16_t)(previous_x + P3_PLAYER_COLLISION_W - 1);
+    int16_t current_right_x = (int16_t)(current_x + P3_PLAYER_COLLISION_W - 1);
+    int16_t best_wall_x = -32768;
+    int found = 0;
+
+    if (!game_has_loaded_level(game) || out_wall_x == 0 || current_x >= previous_x) {
+        return 0;
+    }
+
+    for (uint16_t i = 0u; i < game->level->tile_span_count; i++) {
+        const P3LevelTileSpan *span = &game->level->tile_spans[i];
+        int16_t wall_left_x;
+        int16_t wall_right_x;
+
+        if (!p3_level_tile_is_solid(game->level, span->kind) ||
+            !span_overlaps_y(span, top_y, bottom_y)) {
+            continue;
+        }
+
+        wall_left_x = (int16_t)(span->x * P3_TILE_SIZE);
+        wall_right_x = (int16_t)((span->x + span->len) * P3_TILE_SIZE - 1);
+        if (current_x <= wall_right_x && current_right_x >= wall_left_x &&
+            previous_right_x >= wall_right_x && wall_right_x > best_wall_x) {
+            best_wall_x = wall_right_x;
+            found = 1;
+        }
+    }
+
+    if (!found) {
+        return 0;
+    }
+
+    *out_wall_x = best_wall_x;
+    return 1;
+}
+
+static void move_player_x(P3Game *game)
+{
+    int16_t previous_x = game->player_x;
+    int16_t target_x = (int16_t)(game->player_x + game->player_vx);
+    int16_t wall_x;
+
+    if (game_has_loaded_level(game)) {
+        if (target_x > previous_x && find_loaded_right_wall_x(game, previous_x, target_x, &wall_x)) {
+            target_x = (int16_t)(wall_x - P3_PLAYER_COLLISION_W);
+            game->player_vx = 0;
+        } else if (target_x < previous_x && find_loaded_left_wall_x(game, previous_x, target_x, &wall_x)) {
+            target_x = (int16_t)(wall_x + 1);
+            game->player_vx = 0;
+        }
+    }
+
+    game->player_x = target_x;
 }
 
 static int find_loaded_floor_top_y(
@@ -225,7 +346,7 @@ void p3_game_step(P3Game *game, const P3Input *input)
         game->player_on_ground = 0u;
     }
 
-    game->player_x = (int16_t)(game->player_x + game->player_vx);
+    move_player_x(game);
     if (game->player_x < P3_PLAYER_MIN_X) {
         game->player_x = P3_PLAYER_MIN_X;
     } else if (game->player_x > player_max_x(game)) {
