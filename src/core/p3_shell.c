@@ -1,5 +1,7 @@
 #include "p3_shell.h"
 
+#include <stdio.h>
+
 static P3FidelityTier shell_saved_tier(const P3SaveData *save)
 {
     if (save->settings.default_tier >= (uint8_t)P3_FIDELITY_COUNT) {
@@ -262,6 +264,23 @@ P3StorageStatus p3_shell_last_storage_status(const P3Shell *shell)
     return shell->storage_status;
 }
 
+static void push_high_scores(const P3Shell *shell, P3RenderList *out)
+{
+    if (shell->save.scores.count == 0u) {
+        p3_render_push_text(out, 16, 88, "NO RECORDS", 0x4210u);
+        return;
+    }
+
+    for (uint32_t i = 0u; i < shell->save.scores.count; i++) {
+        const P3ScoreEntry *entry = p3_scores_entry(&shell->save.scores, i);
+        char row[32];
+        if (entry != 0) {
+            snprintf(row, sizeof(row), "%u %s %06ld", (unsigned)(i + 1u), entry->name, (long)entry->value);
+            p3_render_push_text(out, 16, (int16_t)(88 + (int16_t)i * 12), row, 0x7FFFu);
+        }
+    }
+}
+
 const char *p3_shell_state_name(P3ShellState state)
 {
     switch (state) {
@@ -306,7 +325,7 @@ void p3_shell_build_render_list(const P3Shell *shell, P3RenderList *out)
         break;
     case P3_SHELL_HIGH_SCORES:
         p3_render_push_text(out, 16, 64, "HIGH SCORES", 0x7FFFu);
-        p3_render_push_text(out, 16, 88, "NO RECORDS", 0x4210u);
+        push_high_scores(shell, out);
         break;
     case P3_SHELL_OPTIONS:
         p3_render_push_text(out, 16, 64, "OPTIONS", 0x7FFFu);

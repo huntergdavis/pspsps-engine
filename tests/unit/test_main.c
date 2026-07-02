@@ -300,6 +300,35 @@ static void test_shell_render_hashes(void)
     EXPECT_TRUE(attract.commands[attract.count - 1u].type == P3_RENDER_SPRITE);
 }
 
+static void test_shell_high_scores_render_records(void)
+{
+    P3Shell shell;
+    P3RenderList render;
+
+    p3_shell_init(&shell);
+    shell.state = P3_SHELL_HIGH_SCORES;
+    EXPECT_TRUE(p3_scores_insert(&shell.save.scores, 1200, "AAA"));
+    EXPECT_TRUE(p3_scores_insert(&shell.save.scores, 2500, "WIN"));
+
+    p3_shell_build_render_list(&shell, &render);
+    EXPECT_TRUE(render_contains_text(&render, "HIGH SCORES"));
+    EXPECT_TRUE(render_contains_text(&render, "1 WIN 002500"));
+    EXPECT_TRUE(render_contains_text(&render, "2 AAA 001200"));
+    EXPECT_TRUE(!render_contains_text(&render, "NO RECORDS"));
+}
+
+static void test_shell_high_scores_render_empty(void)
+{
+    P3Shell shell;
+    P3RenderList render;
+
+    p3_shell_init(&shell);
+    shell.state = P3_SHELL_HIGH_SCORES;
+
+    p3_shell_build_render_list(&shell, &render);
+    EXPECT_TRUE(render_contains_text(&render, "NO RECORDS"));
+}
+
 static void test_shell_vertical_slice_flow(void)
 {
     P3Shell shell;
@@ -579,6 +608,8 @@ int main(void)
     test_shell_save_load_menu_failure_status();
     test_shell_attract_timeout_and_exit();
     test_shell_render_hashes();
+    test_shell_high_scores_render_records();
+    test_shell_high_scores_render_empty();
     test_shell_vertical_slice_flow();
     test_scores_higher_better_stable_ties();
     test_scores_capacity_and_lower_better();
