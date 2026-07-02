@@ -8,6 +8,7 @@ architecture.
 The current repository state is a design-first skeleton. Start here:
 
 - [Design document](docs/DESIGN.md)
+- [Implementation milestones](docs/MILESTONES.md)
 - [Source layout](src/README.md)
 - [Test layout](tests/README.md)
 - [Asset layout](assets/README.md)
@@ -25,4 +26,3 @@ The first code milestone is a bootable 320x240 PS1 executable that loads a
 tiny bundled asset pack, reads a digital controller, advances a deterministic
 fixed-point player controller, renders a tile floor plus one sprite, and passes
 the same replay through the host harness.
-
