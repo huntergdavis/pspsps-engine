@@ -1,16 +1,15 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-31 implemented and headless-verified.
+Status: Milestones 0-31 implemented and headless-verified; Milestone 32 in progress.
 
 Current pass scope:
 
-- Loaded-level moving hazard positions add deterministic enemy motion for
-  imported hazard ids.
+- Common sprite assets expand to the registered yard-romp entity art set.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: completed.
+Result: in progress.
 
 Latest headless verification:
 
@@ -1396,3 +1395,43 @@ Implemented runtime behavior:
   stability.
 - Full headless validation passed with host tests, Docker PS1 build, CD image
   generation, and artifact validation; DuckStation was not launched.
+
+## Milestone 32: Yard-Romp Sprite Asset Expansion
+
+Goal: expand `COMMON.P2D` and the PS1 sprite metadata from the four-sprite
+starter pack to the registered Scamper art used by the imported `yard-romp-1`
+entities.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 32.1 | Milestone plan and red-team notes | Reviewable doc commit | `docs: plan yard romp sprite expansion` |
+| 32.2 | `assetc` palette conversion supports the imported entity sprite ids and defaults to the yard-romp registered set | Asset tests cover sprite ids, frame/VRAM budgets, and generated metadata | `tools: expand yard romp sprite assets` |
+| 32.3 | Generated sprite fixtures and P2D goldens are refreshed for the expanded common pack | Host asset test and artifact validator compare regenerated manifests | included with implementation commit |
+| 32.4 | Full headless validation evidence recorded | `./scripts/build-all.sh` | `docs: record yard romp sprite expansion` |
+
+Red-team notes and resolutions:
+
+- Concern: expanding art could silently exceed PS1 VRAM or metadata budgets.
+  Resolution: keep the default set to 15 registered ids, under the existing
+  16-sprite, 128-frame, 256-pixel-high atlas, and 64 KB sprite VRAM gates.
+- Concern: this could turn into a full campaign asset import. Resolution: this
+  slice only covers `yard-romp-1` registered entity art: `munchii`, enemy
+  hazards, pickups/powerups, trampoline/lift, and the existing `steak` test
+  item. Later worlds, markers, tiles, particles, audio, and boss assets remain
+  separate slices.
+- Concern: `question`, `question_empty`, `flag`, `checkpoint`, and
+  `checkpoint_active` are already visible but not Scamper registry sprites.
+  Resolution: they continue through the existing primitive fallback until
+  dedicated pspsps marker art is added.
+- Concern: changing generated sprite counts could break PS1 runtime chunk
+  parsing. Resolution: regenerate the tracked header/golden manifests together;
+  runtime `COMMON.P2D` chunk sizes must match the generated constants used by
+  `p3_ps1_assets`.
+- Concern: expanded sprite art could change gameplay determinism. Resolution:
+  only asset compiler outputs, sprite metadata, and render texture lookup
+  change; core game state hashes remain tier-independent.
+- Concern: emulator proof would conflict with the Johnny long-run test.
+  Resolution: verification remains host/Docker/headless only; DuckStation is
+  not launched.
