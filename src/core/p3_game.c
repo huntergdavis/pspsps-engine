@@ -1254,6 +1254,9 @@ static void push_loaded_level(const P3Game *game, P3RenderList *out, uint16_t ti
         if (entity_is_collected(game, i) && entity_kind_is_collectible(kind)) {
             continue;
         }
+        if (entity_is_defeated(game, i) && entity_kind_is_hazard(kind)) {
+            continue;
+        }
         if (x >= P3_SCREEN_W || (int16_t)(x + P3_TILE_SIZE) <= 0 ||
             y >= P3_SCREEN_H || (int16_t)(y + P3_TILE_SIZE) <= 0) {
             continue;
