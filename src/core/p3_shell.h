@@ -61,6 +61,7 @@ typedef struct P3Shell {
     uint8_t debug_overlay_enabled;
     uint32_t idle_frames;
     uint32_t attract_frames;
+    uint8_t boot_status_visible;
     int32_t completed_score;
     uint32_t completed_frame;
     uint8_t completion_save_attempted;

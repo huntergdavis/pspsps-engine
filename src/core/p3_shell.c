@@ -168,6 +168,7 @@ void p3_shell_init_with_storage(P3Shell *shell, P3Storage *storage)
     shell->debug_overlay_enabled = 0u;
     shell->idle_frames = 0u;
     shell->attract_frames = 0u;
+    shell->boot_status_visible = 0u;
     shell->completed_score = 0;
     shell->completed_frame = 0u;
     shell->completion_save_attempted = 0u;
@@ -391,6 +392,7 @@ void p3_shell_step(P3Shell *shell, const P3Input *input)
     case P3_SHELL_BOOT:
         boot_load_save(shell);
         go_title(shell);
+        shell->boot_status_visible = 1u;
         return;
 
     case P3_SHELL_TITLE:
@@ -645,6 +647,11 @@ void p3_shell_build_render_list(const P3Shell *shell, P3RenderList *out)
         break;
     case P3_SHELL_TITLE:
         p3_render_push_text(out, 16, 96, "PRESS CROSS", 0x7FE0u);
+        if (shell->boot_status_visible != 0u) {
+            char row[32];
+            snprintf(row, sizeof(row), "BOOT LOAD %s", p3_storage_status_name(shell->storage_status));
+            p3_render_push_text(out, 16, 120, row, 0x4210u);
+        }
         break;
     case P3_SHELL_MAIN_MENU:
         p3_render_push_text(out, 16, 56, shell->menu_item == P3_MENU_START_GAME ? "> START" : "  START", 0x7FFFu);
