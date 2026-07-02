@@ -715,6 +715,21 @@ static void push_loaded_level(const P3Game *game, P3RenderList *out, uint16_t ti
         }
     }
 
+    for (uint16_t i = 0u; i < level->checkpoint_count; i++) {
+        const P3LevelCheckpoint *checkpoint = &level->checkpoints[i];
+        const char *id = game->active_checkpoint == i ? "checkpoint_active" : "checkpoint";
+        int16_t x = (int16_t)(checkpoint->x * P3_TILE_SIZE - camera_x);
+        int16_t y = (int16_t)(checkpoint->y * P3_TILE_SIZE);
+
+        if (x >= P3_SCREEN_W || (int16_t)(x + P3_TILE_SIZE) <= 0 ||
+            y >= P3_SCREEN_H || (int16_t)(y + P3_TILE_SIZE) <= 0) {
+            continue;
+        }
+        if (!p3_render_push_sprite(out, x, y, id, tier_flags)) {
+            return;
+        }
+    }
+
     for (uint16_t i = 0u; i < level->entity_count; i++) {
         const P3LevelEntity *entity = &level->entities[i];
         const char *kind = p3_level_entity_kind(level, entity->kind);

@@ -346,6 +346,16 @@ static int render_contains_command(const P3RenderList *render, P3RenderCommandTy
     return 0;
 }
 
+static const P3RenderCommand *render_find_command(const P3RenderList *render, P3RenderCommandType type, const char *id)
+{
+    for (uint32_t i = 0u; i < render->count; i++) {
+        if (render->commands[i].type == type && strcmp(render->commands[i].id, id) == 0) {
+            return &render->commands[i];
+        }
+    }
+    return 0;
+}
+
 typedef struct CountingStorage {
     uint32_t loads;
     uint32_t saves;
@@ -1184,9 +1194,10 @@ static void test_game_render_loaded_level_commands(void)
 
     p3_game_build_render_list(&game, &render);
     EXPECT_TRUE(render.overflowed == 0u);
-    EXPECT_TRUE(render.count == 12u);
+    EXPECT_TRUE(render.count == 13u);
     EXPECT_TRUE(render_contains_command(&render, P3_RENDER_TILE, "brick"));
     EXPECT_TRUE(render_contains_command(&render, P3_RENDER_SPRITE, "flag"));
+    EXPECT_TRUE(render_contains_command(&render, P3_RENDER_SPRITE, "checkpoint"));
     EXPECT_TRUE(render_contains_command(&render, P3_RENDER_SPRITE, "swooper"));
     EXPECT_TRUE(render.commands[render.count - 1u].type == P3_RENDER_SPRITE);
     EXPECT_TRUE(strcmp(render.commands[render.count - 1u].id, "munchii") == 0);
@@ -1278,6 +1289,90 @@ static void test_game_render_loaded_goal_camera_position(void)
     if (flag != 0) {
         EXPECT_TRUE(flag->x == 200);
         EXPECT_TRUE(flag->y == 32);
+    }
+}
+
+static void test_game_render_loaded_checkpoint_markers(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3Input input = {0u, 0u, 0u};
+    P3RenderList render;
+    const P3RenderCommand *checkpoint;
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    level.spawn_x = 1u;
+    level.spawn_y = 2u;
+    level.checkpoint_count = 1u;
+    level.checkpoints[0].x = 2u;
+    level.checkpoints[0].y = 2u;
+    level.tile_span_count = 1u;
+    level.tile_cell_count = 6u;
+    level.tile_spans[0].x = 0u;
+    level.tile_spans[0].y = 3u;
+    level.tile_spans[0].len = 6u;
+    level.tile_spans[0].kind = 0u;
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    p3_game_build_render_list(&game, &render);
+    checkpoint = render_find_command(&render, P3_RENDER_SPRITE, "checkpoint");
+
+    EXPECT_TRUE(checkpoint != 0);
+    if (checkpoint != 0) {
+        EXPECT_TRUE(checkpoint->x == 32);
+        EXPECT_TRUE(checkpoint->y == 32);
+    }
+    EXPECT_TRUE(!render_contains_command(&render, P3_RENDER_SPRITE, "checkpoint_active"));
+
+    p3_game_step(&game, input_frame(&input, P3_BUTTON_RIGHT));
+    p3_game_build_render_list(&game, &render);
+
+    EXPECT_TRUE(!render_contains_command(&render, P3_RENDER_SPRITE, "checkpoint"));
+    checkpoint = render_find_command(&render, P3_RENDER_SPRITE, "checkpoint_active");
+    EXPECT_TRUE(checkpoint != 0);
+    if (checkpoint != 0) {
+        EXPECT_TRUE(checkpoint->x == 32);
+        EXPECT_TRUE(checkpoint->y == 32);
+    }
+}
+
+static void test_game_render_loaded_checkpoint_camera_position(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3RenderList render;
+    const P3RenderCommand *checkpoint;
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    level.width_tiles = 64u;
+    level.spawn_x = 40u;
+    level.checkpoint_count = 1u;
+    level.checkpoints[0].x = 45u;
+    level.checkpoints[0].y = 2u;
+    level.tile_span_count = 1u;
+    level.tile_cell_count = 64u;
+    level.tile_spans[0].x = 0u;
+    level.tile_spans[0].y = 3u;
+    level.tile_spans[0].len = 64u;
+    level.tile_spans[0].kind = 0u;
+    level.entity_count = 0u;
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    EXPECT_TRUE(game.camera_x == 520);
+
+    p3_game_build_render_list(&game, &render);
+    checkpoint = render_find_command(&render, P3_RENDER_SPRITE, "checkpoint");
+
+    EXPECT_TRUE(checkpoint != 0);
+    if (checkpoint != 0) {
+        EXPECT_TRUE(checkpoint->x == 200);
+        EXPECT_TRUE(checkpoint->y == 32);
     }
 }
 
@@ -1949,6 +2044,8 @@ int main(void)
     test_game_render_loaded_level_commands();
     test_game_render_loaded_level_camera_viewport();
     test_game_render_loaded_goal_camera_position();
+    test_game_render_loaded_checkpoint_markers();
+    test_game_render_loaded_checkpoint_camera_position();
     test_game_loaded_level_floor_collision();
     test_game_loaded_level_falls_off_edge();
     test_game_loaded_level_blocks_right_wall();
