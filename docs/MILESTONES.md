@@ -1,15 +1,15 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-33 implemented and headless-verified.
+Status: Milestones 0-33 implemented and headless-verified; Milestone 34 in progress.
 
 Current pass scope:
 
-- Loaded-level enemy hazards gain bounded stomp defeat behavior.
+- Loaded-level chaser hazards gain a stateless proximity lunge.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: completed.
+Result: in progress.
 
 Latest headless verification:
 
@@ -1527,3 +1527,44 @@ Implemented runtime behavior:
   lethality, star-immunity non-defeat, and no-level replay stability.
 - Full headless validation passed with host tests, Docker PS1 build, CD image
   generation, and artifact validation; DuckStation was not launched.
+
+## Milestone 34: Chaser Proximity Lunge
+
+Goal: make loaded-level `chaser` hazards react to nearby Munchii with a small
+deterministic lunge, without introducing mutable enemy AI state.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 34.1 | Milestone plan and red-team notes | Reviewable doc commit | `docs: plan chaser proximity lunge` |
+| 34.2 | `chaser` position helper offsets toward nearby player and feeds both collision and render | Host tests cover alert-left/right contact and render coordinates | `core: add chaser proximity lunge` |
+| 34.3 | Non-alert and existing hazard rules stay stable | Host tests cover out-of-range, vertical mismatch, stomp, star, non-chasers, and no-level stability | `core: harden chaser lunge rules` |
+| 34.4 | Full headless validation evidence recorded | `./scripts/build-all.sh` | `docs: record chaser proximity lunge` |
+
+Red-team notes and resolutions:
+
+- Concern: this could become an unreviewable actor/AI system. Resolution: this
+  slice adds no enemy velocity, facing, alert timers, pathfinding, or mutable
+  per-enemy state; chaser position remains a pure function of game/player
+  state, entity coordinates, and frame.
+- Concern: render and collision could diverge. Resolution: the lunge is added
+  inside the existing loaded-entity position helper already shared by moving
+  hazard contact and render.
+- Concern: instant reaction could create unfair off-screen hits. Resolution:
+  the alert range and lunge distance are small, horizontal, camera-independent,
+  and clamped to level bounds.
+- Concern: vertical mismatch could make chasers attack through platforms.
+  Resolution: alerting requires the player to be within a small vertical band
+  of the chaser's authored row.
+- Concern: non-chaser patrol behavior could regress. Resolution: boneling and
+  rollo keep the existing triangle patrol; only `chaser` gets proximity lunge
+  behavior.
+- Concern: stomp/star rules could regress. Resolution: lunge only changes the
+  resolved hazard position; existing stomp, defeated, and star-immunity gates
+  remain authoritative.
+- Concern: no-level replay hashes could move. Resolution: chaser lunge is
+  loaded-level-only and no-level hashes remain asserted.
+- Concern: emulator proof would conflict with the Johnny long-run test.
+  Resolution: verification remains host/Docker/headless only; DuckStation is
+  not launched.
