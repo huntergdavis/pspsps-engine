@@ -1,16 +1,15 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-29 implemented and headless-verified.
+Status: Milestones 0-29 implemented and headless-verified; Milestone 30 in progress.
 
 Current pass scope:
 
-- Loaded-level powerup items add deterministic star immunity and flutter glide
-  state.
+- Loaded-level lift entities add deterministic vertical moving platforms.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: completed.
+Result: in progress.
 
 Latest headless verification:
 
@@ -1267,3 +1266,43 @@ Implemented runtime behavior:
   collar sprite hiding, glide fall-speed capping, and glide preconditions.
 - Full headless validation passed with host tests, Docker PS1 build, CD image
   generation, and artifact validation; DuckStation was not launched.
+
+## Milestone 30: Lift Platforms
+
+Goal: make imported loaded-level `lift` entities behave as deterministic
+vertical moving platforms that the player can land on and ride.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 30.1 | Milestone plan and red-team notes | Reviewable doc commit | `docs: plan lift platforms` |
+| 30.2 | Falling movement lands on moving lift tops and grounded players ride their vertical delta | Host tests cover landing, riding upward/downward, side miss, and no-level stability | `core: ride lift platforms` |
+| 30.3 | Loaded-level renderer draws `lift` sprites at the same frame-derived moving position as collision | Host tests cover moving lift render coordinates and camera culling | `core: render moving lift platforms` |
+| 30.4 | Full headless validation evidence recorded | `./scripts/build-all.sh` | `docs: record lift platforms` |
+
+Red-team notes and resolutions:
+
+- Concern: this could quietly become the full Scamper moving-platform system.
+  Resolution: this slice only supports parsed `lift` entities as vertical
+  elevators; horizontal trams, side pushing, crush checks, slopes, animation,
+  and editor-authored timing remain later work.
+- Concern: moving platform state could add save/hash churn. Resolution: lift
+  position is derived from `P3Game.frame` and entity index; no mutable per-lift
+  state is added.
+- Concern: lift collision could fight trampolines or tile floors. Resolution:
+  falling movement keeps trampoline bounces first, then checks crossed lift
+  tops, then falls back to solid tile floors.
+- Concern: riding a lift could keep the player attached after walking off.
+  Resolution: grounded carry only applies when the player's feet are exactly
+  on the previous lift top and the current horizontal player bounds overlap
+  the lift top.
+- Concern: collision and render could disagree by one frame. Resolution:
+  landing, riding, and rendering all use the same frame-derived lift-position
+  helper, with physics using the next frame for the post-step platform top.
+- Concern: a moving lift could affect the legacy no-level replay hashes.
+  Resolution: all lift behavior is gated to loaded levels; no-level fallback
+  hashes remain asserted.
+- Concern: emulator proof would conflict with the Johnny long-run test.
+  Resolution: verification remains host/Docker/headless only; DuckStation is
+  not launched.
