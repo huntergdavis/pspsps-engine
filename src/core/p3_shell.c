@@ -162,3 +162,48 @@ const char *p3_shell_state_name(P3ShellState state)
     }
 }
 
+void p3_shell_build_render_list(const P3Shell *shell, P3RenderList *out)
+{
+    p3_render_list_init(out);
+    p3_render_push_clear(out, 0x0000u);
+    p3_render_push_text(out, 16, 16, "PSPSPS ENGINE", 0x7FFFu);
+
+    switch (shell->state) {
+    case P3_SHELL_BOOT:
+        p3_render_push_text(out, 16, 48, "BOOT", 0x4210u);
+        break;
+    case P3_SHELL_TITLE:
+        p3_render_push_text(out, 16, 96, "PRESS CROSS", 0x7FE0u);
+        break;
+    case P3_SHELL_MAIN_MENU:
+        p3_render_push_text(out, 16, 56, shell->menu_item == P3_MENU_START_GAME ? "> START" : "  START", 0x7FFFu);
+        p3_render_push_text(out, 16, 72, shell->menu_item == P3_MENU_LOAD_GAME ? "> LOAD" : "  LOAD", 0x7FFFu);
+        p3_render_push_text(out, 16, 88, shell->menu_item == P3_MENU_HIGH_SCORES ? "> SCORES" : "  SCORES", 0x7FFFu);
+        p3_render_push_text(out, 16, 104, shell->menu_item == P3_MENU_OPTIONS ? "> OPTIONS" : "  OPTIONS", 0x7FFFu);
+        break;
+    case P3_SHELL_SAVE_LOAD:
+        p3_render_push_text(out, 16, 64, "SAVE / LOAD", 0x7FFFu);
+        p3_render_push_text(out, 16, 88, "CIRCLE BACK", 0x4210u);
+        break;
+    case P3_SHELL_HIGH_SCORES:
+        p3_render_push_text(out, 16, 64, "HIGH SCORES", 0x7FFFu);
+        p3_render_push_text(out, 16, 88, "NO RECORDS", 0x4210u);
+        break;
+    case P3_SHELL_OPTIONS:
+        p3_render_push_text(out, 16, 64, "OPTIONS", 0x7FFFu);
+        p3_render_push_text(out, 16, 88, "TIER 4", 0x4210u);
+        break;
+    case P3_SHELL_ATTRACT:
+        p3_render_push_text(out, 16, 64, "ATTRACT MODE", 0x7FE0u);
+        p3_render_push_sprite(out, 128, 128, "munchii", 0u);
+        break;
+    case P3_SHELL_GAMEPLAY:
+        p3_render_push_text(out, 8, 0, "HUD", 0x7FFFu);
+        p3_render_push_tile(out, 0, 224, "ground", 0u);
+        p3_render_push_sprite(out, 64, 176, "munchii", 0u);
+        break;
+    case P3_SHELL_PAUSE:
+        p3_render_push_text(out, 96, 104, "PAUSED", 0x7FFFu);
+        break;
+    }
+}

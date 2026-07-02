@@ -133,6 +133,30 @@ static void test_shell_attract_timeout_and_exit(void)
     EXPECT_TRUE(shell.attract_frames == 0u);
 }
 
+static void test_shell_render_hashes(void)
+{
+    P3Shell shell;
+    P3RenderList title;
+    P3RenderList menu;
+    P3RenderList attract;
+
+    p3_shell_init(&shell);
+    shell.state = P3_SHELL_TITLE;
+    p3_shell_build_render_list(&shell, &title);
+    EXPECT_TRUE(title.count >= 2u);
+
+    shell.state = P3_SHELL_MAIN_MENU;
+    shell.menu_item = P3_MENU_START_GAME;
+    p3_shell_build_render_list(&shell, &menu);
+    EXPECT_TRUE(menu.count >= 5u);
+    EXPECT_TRUE(p3_render_list_hash(&title) != p3_render_list_hash(&menu));
+
+    shell.state = P3_SHELL_ATTRACT;
+    p3_shell_build_render_list(&shell, &attract);
+    EXPECT_TRUE(p3_render_list_hash(&attract) != p3_render_list_hash(&menu));
+    EXPECT_TRUE(attract.commands[attract.count - 1u].type == P3_RENDER_SPRITE);
+}
+
 static void test_scores_higher_better_stable_ties(void)
 {
     P3ScoreTable table;
@@ -283,6 +307,7 @@ int main(void)
     test_shell_title_menu_gameplay_pause();
     test_shell_menu_routes();
     test_shell_attract_timeout_and_exit();
+    test_shell_render_hashes();
     test_scores_higher_better_stable_ties();
     test_scores_capacity_and_lower_better();
     test_save_roundtrip_and_crc();

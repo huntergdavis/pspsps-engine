@@ -2,6 +2,7 @@
 #define P3_SHELL_H
 
 #include "p3_input.h"
+#include "p3_render.h"
 
 #include <stdint.h>
 
@@ -37,7 +38,7 @@ typedef struct P3Shell {
 
 void p3_shell_init(P3Shell *shell);
 void p3_shell_step(P3Shell *shell, const P3Input *input);
+void p3_shell_build_render_list(const P3Shell *shell, P3RenderList *out);
 const char *p3_shell_state_name(P3ShellState state);
 
 #endif
-
