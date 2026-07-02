@@ -57,6 +57,16 @@ static P3Input *input_frame(P3Input *input, uint32_t held)
     return input;
 }
 
+static int render_contains_text(const P3RenderList *render, const char *id)
+{
+    for (uint32_t i = 0u; i < render->count; i++) {
+        if (render->commands[i].type == P3_RENDER_TEXT && strcmp(render->commands[i].id, id) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 static void test_shell_title_menu_gameplay_pause(void)
 {
     P3Shell shell;
@@ -184,6 +194,66 @@ static void test_shell_menu_routes(void)
     p3_shell_step(&shell, input_frame(&input, 0u));
     p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CROSS));
     EXPECT_TRUE(shell.state == P3_SHELL_HIGH_SCORES);
+}
+
+static void test_shell_save_load_menu_roundtrip(void)
+{
+    P3StorageFake fake;
+    P3Storage storage;
+    P3Shell shell;
+    P3Input input = {0u, 0u, 0u};
+
+    p3_storage_fake_init(&fake);
+    storage = p3_storage_fake_as_storage(&fake);
+    p3_shell_init_with_storage(&shell, &storage);
+    p3_shell_step(&shell, input_frame(&input, 0u));
+
+    shell.state = P3_SHELL_SAVE_LOAD;
+    shell.save.settings.default_tier = (uint8_t)P3_FIDELITY_GLYPH;
+    EXPECT_TRUE(p3_scores_insert(&shell.save.scores, 2500, "WIN"));
+
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CROSS));
+    EXPECT_TRUE(p3_shell_last_storage_status(&shell) == P3_STORAGE_OK);
+    EXPECT_TRUE(fake.has_save);
+
+    shell.save.settings.default_tier = (uint8_t)P3_FIDELITY_INDEXED;
+    shell.save.scores.count = 0u;
+    p3_game_set_fidelity_tier(&shell.game, P3_FIDELITY_INDEXED);
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_DOWN));
+    EXPECT_TRUE(shell.save_menu_item == P3_SAVE_MENU_LOAD);
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CROSS));
+
+    EXPECT_TRUE(p3_shell_last_storage_status(&shell) == P3_STORAGE_OK);
+    EXPECT_TRUE(shell.save.settings.default_tier == (uint8_t)P3_FIDELITY_GLYPH);
+    EXPECT_TRUE(shell.save.scores.count == 1u);
+    EXPECT_TRUE(shell.game.fidelity_tier == P3_FIDELITY_GLYPH);
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_DOWN));
+    EXPECT_TRUE(shell.save_menu_item == P3_SAVE_MENU_CONTINUE);
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CROSS));
+    EXPECT_TRUE(shell.state == P3_SHELL_MAIN_MENU);
+}
+
+static void test_shell_save_load_menu_failure_status(void)
+{
+    P3Shell shell;
+    P3Input input = {0u, 0u, 0u};
+    P3RenderList render;
+
+    p3_shell_init(&shell);
+    shell.state = P3_SHELL_SAVE_LOAD;
+
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CROSS));
+    EXPECT_TRUE(p3_shell_last_storage_status(&shell) == P3_STORAGE_FAILED);
+
+    p3_shell_build_render_list(&shell, &render);
+    EXPECT_TRUE(render_contains_text(&render, "> SAVE"));
+    EXPECT_TRUE(render_contains_text(&render, "failed"));
 }
 
 static void test_shell_attract_timeout_and_exit(void)
@@ -505,6 +575,8 @@ int main(void)
     test_shell_boot_loads_save_data();
     test_shell_boot_load_statuses_keep_defaults();
     test_shell_menu_routes();
+    test_shell_save_load_menu_roundtrip();
+    test_shell_save_load_menu_failure_status();
     test_shell_attract_timeout_and_exit();
     test_shell_render_hashes();
     test_shell_vertical_slice_flow();

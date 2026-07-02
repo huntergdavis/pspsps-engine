@@ -32,9 +32,17 @@ typedef enum P3MenuItem {
     P3_MENU_COUNT
 } P3MenuItem;
 
+typedef enum P3SaveMenuItem {
+    P3_SAVE_MENU_SAVE = 0,
+    P3_SAVE_MENU_LOAD,
+    P3_SAVE_MENU_CONTINUE,
+    P3_SAVE_MENU_COUNT
+} P3SaveMenuItem;
+
 typedef struct P3Shell {
     P3ShellState state;
     P3MenuItem menu_item;
+    P3SaveMenuItem save_menu_item;
     uint32_t idle_frames;
     uint32_t attract_frames;
     P3Game game;

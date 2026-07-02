@@ -48,7 +48,21 @@ static void go_title(P3Shell *shell)
 {
     shell->state = P3_SHELL_TITLE;
     shell->menu_item = P3_MENU_START_GAME;
+    shell->save_menu_item = P3_SAVE_MENU_SAVE;
     shell->attract_frames = 0u;
+    reset_idle(shell);
+}
+
+static void go_main_menu(P3Shell *shell)
+{
+    shell->state = P3_SHELL_MAIN_MENU;
+    reset_idle(shell);
+}
+
+static void go_save_load(P3Shell *shell)
+{
+    shell->state = P3_SHELL_SAVE_LOAD;
+    shell->save_menu_item = P3_SAVE_MENU_SAVE;
     reset_idle(shell);
 }
 
@@ -88,12 +102,59 @@ void p3_shell_init_with_storage(P3Shell *shell, P3Storage *storage)
 {
     shell->state = P3_SHELL_BOOT;
     shell->menu_item = P3_MENU_START_GAME;
+    shell->save_menu_item = P3_SAVE_MENU_SAVE;
     shell->idle_frames = 0u;
     shell->attract_frames = 0u;
     p3_game_init(&shell->game);
     p3_save_defaults(&shell->save);
     shell->storage = storage;
     shell->storage_status = P3_STORAGE_NO_SAVE;
+}
+
+static void load_save_from_storage(P3Shell *shell)
+{
+    P3SaveData loaded;
+
+    shell->storage_status = p3_storage_load(shell->storage, &loaded);
+    if (shell->storage_status == P3_STORAGE_OK) {
+        shell->save = loaded;
+        apply_save_settings(shell);
+    }
+}
+
+static void step_save_load(P3Shell *shell, const P3Input *input)
+{
+    if ((input->pressed & P3_BUTTON_DOWN) != 0u) {
+        shell->save_menu_item = (P3SaveMenuItem)((shell->save_menu_item + 1) % P3_SAVE_MENU_COUNT);
+        reset_idle(shell);
+        return;
+    }
+    if ((input->pressed & P3_BUTTON_UP) != 0u) {
+        shell->save_menu_item = (P3SaveMenuItem)((shell->save_menu_item + P3_SAVE_MENU_COUNT - 1) % P3_SAVE_MENU_COUNT);
+        reset_idle(shell);
+        return;
+    }
+    if ((input->pressed & P3_BUTTON_CIRCLE) != 0u) {
+        go_main_menu(shell);
+        return;
+    }
+    if ((input->pressed & P3_BUTTON_CROSS) != 0u) {
+        switch (shell->save_menu_item) {
+        case P3_SAVE_MENU_SAVE:
+            shell->storage_status = p3_storage_save(shell->storage, &shell->save);
+            break;
+        case P3_SAVE_MENU_LOAD:
+            load_save_from_storage(shell);
+            break;
+        case P3_SAVE_MENU_CONTINUE:
+            go_main_menu(shell);
+            return;
+        default:
+            break;
+        }
+        reset_idle(shell);
+        return;
+    }
 }
 
 void p3_shell_step(P3Shell *shell, const P3Input *input)
@@ -136,8 +197,8 @@ void p3_shell_step(P3Shell *shell, const P3Input *input)
                 shell->state = P3_SHELL_GAMEPLAY;
                 break;
             case P3_MENU_LOAD_GAME:
-                shell->state = P3_SHELL_SAVE_LOAD;
-                break;
+                go_save_load(shell);
+                return;
             case P3_MENU_HIGH_SCORES:
                 shell->state = P3_SHELL_HIGH_SCORES;
                 break;
@@ -154,11 +215,13 @@ void p3_shell_step(P3Shell *shell, const P3Input *input)
         break;
 
     case P3_SHELL_SAVE_LOAD:
+        step_save_load(shell, input);
+        return;
+
     case P3_SHELL_HIGH_SCORES:
     case P3_SHELL_OPTIONS:
         if ((input->pressed & P3_BUTTON_CIRCLE) != 0u) {
-            shell->state = P3_SHELL_MAIN_MENU;
-            reset_idle(shell);
+            go_main_menu(shell);
             return;
         }
         break;
@@ -236,7 +299,10 @@ void p3_shell_build_render_list(const P3Shell *shell, P3RenderList *out)
         break;
     case P3_SHELL_SAVE_LOAD:
         p3_render_push_text(out, 16, 64, "SAVE / LOAD", 0x7FFFu);
-        p3_render_push_text(out, 16, 88, "CIRCLE BACK", 0x4210u);
+        p3_render_push_text(out, 16, 88, shell->save_menu_item == P3_SAVE_MENU_SAVE ? "> SAVE" : "  SAVE", 0x7FFFu);
+        p3_render_push_text(out, 16, 104, shell->save_menu_item == P3_SAVE_MENU_LOAD ? "> LOAD" : "  LOAD", 0x7FFFu);
+        p3_render_push_text(out, 16, 120, shell->save_menu_item == P3_SAVE_MENU_CONTINUE ? "> CONTINUE" : "  CONTINUE", 0x7FFFu);
+        p3_render_push_text(out, 16, 152, p3_storage_status_name(shell->storage_status), 0x4210u);
         break;
     case P3_SHELL_HIGH_SCORES:
         p3_render_push_text(out, 16, 64, "HIGH SCORES", 0x7FFFu);
