@@ -1,15 +1,16 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-30 implemented and headless-verified.
+Status: Milestones 0-30 implemented and headless-verified; Milestone 31 in progress.
 
 Current pass scope:
 
-- Loaded-level lift entities add deterministic vertical moving platforms.
+- Loaded-level moving hazard positions add deterministic enemy motion for
+  imported hazard ids.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: completed.
+Result: in progress.
 
 Latest headless verification:
 
@@ -1327,3 +1328,43 @@ Implemented runtime behavior:
   coordinates, and no-level replay stability.
 - Full headless validation passed with host tests, Docker PS1 build, CD image
   generation, and artifact validation; DuckStation was not launched.
+
+## Milestone 31: Moving Hazard Positions
+
+Goal: make imported loaded-level enemy hazard ids occupy deterministic moving
+positions for contact and render, without adding a broad mutable actor system.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 31.1 | Milestone plan and red-team notes | Reviewable doc commit | `docs: plan moving hazard positions` |
+| 31.2 | Hazard contact resolves frame-derived positions for ground patrols, springer hops, and swooper weave | Host tests cover moved contact, static prickle baseline, star suppression, and no-level stability | `core: collide with moving hazards` |
+| 31.3 | Loaded-level renderer draws those hazard ids at the same frame-derived positions as contact | Host tests cover ground, springer, swooper, and camera-scrolled render coordinates | `core: render moving hazards` |
+| 31.4 | Full headless validation evidence recorded | `./scripts/build-all.sh` | `docs: record moving hazard positions` |
+
+Red-team notes and resolutions:
+
+- Concern: this could become a half-built live actor system. Resolution: this
+  slice has no per-entity velocity, facing, health, alert, death, projectile,
+  shell, or combat state; positions are pure functions of `P3Game.frame`,
+  entity index, entity kind, and authored tile coordinates.
+- Concern: source Scamper enemies react to walls, ledges, stomps, and player
+  proximity. Resolution: this slice only ports the first visual/runtime motion
+  layer: ground hazards patrol, springers hop, and swoopers weave. Chaser alert
+  AI, ledge-aware walking, stomp/pounce rules, rollo shell curling, projectile
+  attacks, and enemy death rewards remain later milestones.
+- Concern: moving hazard contact could disagree with what the player sees.
+  Resolution: contact after a gameplay step uses the next-frame hazard
+  position, matching the render list after `game->frame` increments.
+- Concern: moving an enemy could interfere with collectibles, question blocks,
+  lifts, or checkpoints. Resolution: only explicit hazard ids use moving
+  contact coordinates; pickups and non-hazard interactions keep their existing
+  static or lift-specific paths.
+- Concern: star immunity could regress. Resolution: moving hazard overlap still
+  flows through the existing star-timer suppression before respawn.
+- Concern: no-level replay hashes could move. Resolution: all moving hazard
+  resolution is loaded-level-only; no-level fallback hashes remain asserted.
+- Concern: emulator proof would conflict with the Johnny long-run test.
+  Resolution: verification remains host/Docker/headless only; DuckStation is
+  not launched.
