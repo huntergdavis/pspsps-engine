@@ -1,16 +1,16 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-21 implemented and headless-verified.
+Status: Milestones 0-21 implemented and headless-verified; Milestone 22 in progress.
 
 Current pass scope:
 
-- Loaded level direct pickup entities now update the HUD score/treat counters
-  once and disappear from the render list after collection.
+- Loaded level goal coordinates will render as a goal marker and latch a
+  deterministic completion frame when the player reaches them.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: completed.
+Result: in progress.
 
 Latest headless verification:
 
@@ -815,3 +815,39 @@ Implemented runtime behavior:
   sprite suppression, non-pickup render preservation, and HUD text after pickup.
 - Full headless validation passed with host tests, Docker PS1 build, CD image
   generation, and artifact validation; DuckStation was not launched.
+
+## Milestone 22: Loaded-Level Goal Trigger
+
+Goal: render loaded-level goal coordinates as an in-world marker and latch a
+deterministic completion frame when the player overlaps the marker.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 22.1 | Milestone plan and red-team notes | Reviewable doc commit | `docs: plan loaded goal trigger` |
+| 22.2 | Core `P3Game` completion state latched from loaded-level goal overlap | Host tests cover first-frame latch and one-shot completion frame | `core: latch loaded level goal` |
+| 22.3 | Loaded-level renderer emits a goal marker through camera culling | Host tests cover goal sprite visibility and camera coordinates | `core: render loaded level goal` |
+| 22.4 | Full headless validation evidence recorded | `./scripts/build-all.sh` | `docs: record loaded goal trigger` |
+
+Red-team notes and resolutions:
+
+- Concern: this could overclaim a full campaign/session loop. Resolution: this
+  slice only exposes core goal completion state; shell high-score insertion,
+  victory menus, save prompts, level restart, and next-level routing remain
+  later milestones.
+- Concern: repeated overlap could update completion timing every frame.
+  Resolution: completion state latches once with the current core frame and is
+  not changed by later steps.
+- Concern: rendering a goal marker could depend on a missing sprite asset.
+  Resolution: the render command uses a stable `flag` sprite id and the PS1
+  renderer already has a primitive fallback for unknown sprites.
+- Concern: camera scrolling could render the marker at the wrong coordinate.
+  Resolution: the goal marker uses the same world-to-screen camera transform and
+  viewport culling as entities.
+- Concern: no-level fallback replay hashes could move. Resolution: goal state
+  and marker rendering are loaded-level-only; the no-level replay hash remains
+  asserted.
+- Concern: emulator proof would conflict with the Johnny long-run test.
+  Resolution: verification remains host/Docker/headless only; DuckStation is not
+  launched.
