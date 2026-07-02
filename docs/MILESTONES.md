@@ -1,16 +1,15 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-49 implemented and headless-verified; Milestone 50 in
-progress.
+Status: Milestones 0-50 implemented and headless-verified.
 
 Current pass scope:
 
-- Add a persisted reduced-camera-motion accessibility option.
+- Reduced-camera-motion accessibility is now configurable and persisted.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: in progress.
+Result: completed.
 
 Latest headless verification:
 
@@ -29,7 +28,7 @@ Passed:
   storage/SPI symbols, tile collision helper symbols, shell/audio symbols, PS1
   resident audio symbols/budget, sprite VRAM budget, and text/data/bss budget,
   plus `P2D` bundle headers/chunks/CRCs/budgets and PS1 CD probe symbols.
-- Latest PS1 ELF size: text 67640, data 34, bss 68788, total 136462 bytes.
+- Latest PS1 ELF size: text 68164, data 34, bss 68788, total 136986 bytes.
 - Latest resident audio budget: SPU start `0x1010`, 8 voices, 64-byte samples,
   512-byte resident bank.
 - Latest resident SFX manifest: 8 slots, 512-byte bank, 64-byte samples,
@@ -2534,3 +2533,28 @@ Red-team notes and resolutions:
 - Concern: emulator proof would conflict with the Johnny long-run test.
   Resolution: verification remains host/Docker/headless only; DuckStation is
   not launched.
+
+Implemented runtime behavior:
+
+- Save settings now include `reduced_camera_motion`, encoded in the second
+  reserved byte of the existing version-1 fixed payload.
+- The save payload length and save version are unchanged; reserved-zero saves
+  decode as normal camera follow.
+- Options now has a `P3_OPTIONS_MENU_CAMERA` row between Controls and
+  Difficulty.
+- The Camera row renders `CAM FOLLOW` or `CAM LOCK` and cycles with Cross,
+  Left, or Right.
+- The camera setting persists through the existing save/load flow and renders
+  correctly after boot loading.
+- `P3Game` now owns `reduced_camera_motion`; when enabled, loaded-level camera
+  updates clamp to `(0, 0)` while player physics, score, hazards, pickups, and
+  completion logic stay unchanged.
+- Toggling the camera row from Options immediately applies to the current shell
+  game, including pause-opened Options.
+- No-level fallback camera behavior remains zero and unchanged.
+- Attract replay applies saved visual accessibility settings through the
+  existing `apply_save_settings` path and remains storage-free.
+- Artifact validation now guards the save field, Options camera row, render
+  label, game camera API/map symbol, and shell/game behavior tests.
+- Full headless validation passed with host tests, Docker PS1 build, CD image
+  generation, and artifact validation; DuckStation was not launched.
