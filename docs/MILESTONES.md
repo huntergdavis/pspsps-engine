@@ -1,6 +1,6 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-34 implemented and headless-verified; Milestone 35 in progress.
+Status: Milestones 0-35 implemented and headless-verified.
 
 Current pass scope:
 
@@ -9,7 +9,7 @@ Current pass scope:
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: in progress.
+Result: completed.
 
 Latest headless verification:
 
@@ -20,15 +20,15 @@ Latest headless verification:
 Passed:
 
 - Host CTest suite: `p3_unit_tests` and `assetc_initial_sprites`.
-- Docker PS1 build: `build-ps1/pspsps.exe` at 60 KB.
-- Docker CD image generation: `pspsps.bin` at 187 KB and `pspsps.cue`.
+- Docker PS1 build: `build-ps1/pspsps.exe` at 62 KB.
+- Docker CD image generation: `pspsps.bin` at 189 KB and `pspsps.cue`.
 - Artifact validator: executable/image layout, PS1 runtime symbols, generated
   sprite asset artifacts, runtime P2D sprite loading symbols, rejection of
   embedded atlas/CLUT symbols, runtime P2D level loading symbols, PS1
   storage/SPI symbols, tile collision helper symbols, sprite VRAM budget, and
   text/data/bss budget, plus `P2D` bundle headers/chunks/CRCs/budgets and PS1
   CD probe symbols.
-- Latest PS1 ELF size: text 59328, data 30, bss 68784, total 128142 bytes.
+- Latest PS1 ELF size: text 59640, data 30, bss 68784, total 128454 bytes.
 - Latest sprite asset budget: 15 sprites, 74 frames, 26112-byte atlas,
   480-byte CLUTs, 26592 bytes total VRAM.
 - Latest P2D bundle budget: `COMMON.P2D` 34816 bytes / 4 chunks,
@@ -1634,3 +1634,25 @@ Red-team notes and resolutions:
 - Concern: emulator proof would conflict with the Johnny long-run test.
   Resolution: verification remains host/Docker/headless only; DuckStation is
   not launched.
+
+Implemented runtime behavior:
+
+- Ground-patrol hazards now resolve their frame-derived x position through the
+  authored support span directly below their entity tile.
+- `boneling` and `rollo` clamp to that support span before the final level
+  bounds clamp, so they do not patrol off the left edge of their platform.
+- Support matching requires a solid span at `entity.y + 1` containing the
+  authored entity x tile; unrelated nearby floors are ignored.
+- If no authored support span is found, the previous patrol candidate is kept,
+  preserving unsupported test fixtures and future airborne/spawned entities.
+- Render, hazard contact, stomp checks, defeated hiding, and star immunity all
+  use the same clamped position through the shared loaded-entity helper.
+- `chaser` stays on its proximity-lunge path and is not support-clamped.
+- `springer`, `swooper`, lifts, pickups, question blocks, checkpoints, and
+  goals keep their existing position rules.
+- No-level gameplay keeps the existing replay hash assertions.
+- Host tests cover ledge-edge render clamping, clamped hazard contact, rollo
+  clamping, no-support fallback, chaser isolation, clamped-hazard stomp,
+  star-immunity suppression, and no-level replay stability.
+- Full headless validation passed with host tests, Docker PS1 build, CD image
+  generation, and artifact validation; DuckStation was not launched.
