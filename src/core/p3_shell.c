@@ -123,6 +123,8 @@ static void start_gameplay(P3Shell *shell)
     apply_save_settings(shell);
     apply_level(shell);
     shell->boot_status_visible = 0u;
+    shell->completed_ranked = 0u;
+    shell->completed_rank = 0u;
     shell->completion_save_attempted = 0u;
     shell->state = P3_SHELL_GAMEPLAY;
     reset_idle(shell);
@@ -174,6 +176,8 @@ void p3_shell_init_with_storage(P3Shell *shell, P3Storage *storage)
     shell->boot_status_visible = 0u;
     shell->completed_score = 0;
     shell->completed_frame = 0u;
+    shell->completed_ranked = 0u;
+    shell->completed_rank = 0u;
     shell->completion_save_attempted = 0u;
     p3_game_init(&shell->game);
     p3_audio_list_init(&shell->audio);
@@ -375,7 +379,8 @@ static void complete_gameplay_run(P3Shell *shell)
         score = (int32_t)shell->game.score;
     }
 
-    (void)p3_scores_insert(&shell->save.scores, score, "RUN");
+    shell->completed_rank = 0u;
+    shell->completed_ranked = p3_scores_insert_rank(&shell->save.scores, score, "RUN", &shell->completed_rank) ? 1u : 0u;
     shell->completed_score = score;
     shell->completed_frame = shell->game.completion_frame;
     shell->completion_save_attempted = 0u;
@@ -612,14 +617,20 @@ static void push_run_complete(const P3Shell *shell, P3RenderList *out)
     p3_render_push_text(out, 16, 88, row, 0x7FE0u);
     snprintf(row, sizeof(row), "FRAME %06lu", (unsigned long)shell->completed_frame);
     p3_render_push_text(out, 16, 104, row, 0x4210u);
+    if (shell->completed_ranked != 0u) {
+        snprintf(row, sizeof(row), "RANK %02lu", (unsigned long)shell->completed_rank);
+    } else {
+        snprintf(row, sizeof(row), "RANK --");
+    }
+    p3_render_push_text(out, 16, 120, row, 0x4210u);
     if (shell->completion_save_attempted != 0u) {
         snprintf(row, sizeof(row), "SAVE %s", p3_storage_status_name(shell->storage_status));
-        p3_render_push_text(out, 16, 120, row, 0x4210u);
+        p3_render_push_text(out, 16, 136, row, 0x4210u);
     }
-    p3_render_push_text(out, 16, 136, "SQUARE SAVE", 0x7FFFu);
-    p3_render_push_text(out, 16, 152, "CROSS SCORES", 0x7FFFu);
-    p3_render_push_text(out, 16, 168, "START RETRY", 0x7FFFu);
-    p3_render_push_text(out, 16, 184, "CIRCLE TITLE", 0x7FFFu);
+    p3_render_push_text(out, 16, 152, "SQUARE SAVE", 0x7FFFu);
+    p3_render_push_text(out, 16, 168, "CROSS SCORES", 0x7FFFu);
+    p3_render_push_text(out, 16, 184, "START RETRY", 0x7FFFu);
+    p3_render_push_text(out, 16, 200, "CIRCLE TITLE", 0x7FFFu);
 }
 
 const char *p3_shell_state_name(P3ShellState state)

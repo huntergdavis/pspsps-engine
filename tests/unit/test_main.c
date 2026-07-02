@@ -1149,6 +1149,8 @@ static void test_shell_goal_completion_routes_to_run_complete(void)
     EXPECT_TRUE(strcmp(p3_shell_state_name(shell.state), "run_complete") == 0);
     EXPECT_TRUE(shell.completed_score == 1234);
     EXPECT_TRUE(shell.completed_frame == shell.game.completion_frame);
+    EXPECT_TRUE(shell.completed_ranked == 1u);
+    EXPECT_TRUE(shell.completed_rank == 1u);
     EXPECT_TRUE(shell.save.scores.count == 1u);
     entry = p3_scores_entry(&shell.save.scores, 0u);
     EXPECT_TRUE(entry != 0);
@@ -1167,6 +1169,7 @@ static void test_shell_goal_completion_routes_to_run_complete(void)
     EXPECT_TRUE(render_contains_text(&render, "RUN COMPLETE"));
     EXPECT_TRUE(render_contains_text(&render, "SCORE 001234"));
     EXPECT_TRUE(render_contains_text(&render, "FRAME 000000"));
+    EXPECT_TRUE(render_contains_text(&render, "RANK 01"));
     EXPECT_TRUE(render_contains_text(&render, "SQUARE SAVE"));
     EXPECT_TRUE(render_contains_text(&render, "CROSS SCORES"));
     EXPECT_TRUE(render_contains_text(&render, "START RETRY"));
@@ -1281,6 +1284,7 @@ static void test_shell_completion_save_prompt_rendering(void)
 
     p3_shell_build_render_list(&shell, &render);
     EXPECT_TRUE(render_contains_text(&render, "RUN COMPLETE"));
+    EXPECT_TRUE(render_contains_text(&render, "RANK --"));
     EXPECT_TRUE(render_contains_text(&render, "SQUARE SAVE"));
     EXPECT_TRUE(!render_contains_text(&render, "SAVE ok"));
 
@@ -1412,6 +1416,7 @@ static void test_shell_completion_determinism_and_idle(void)
     EXPECT_TRUE(first_hash == p3_render_list_hash(&second_render));
     EXPECT_TRUE(render_contains_text(&first_render, "SCORE 000777"));
     EXPECT_TRUE(render_contains_text(&first_render, "FRAME 000042"));
+    EXPECT_TRUE(render_contains_text(&first_render, "RANK --"));
 
     shell.idle_frames = P3_SHELL_ATTRACT_IDLE_FRAMES - 1u;
     p3_shell_step(&shell, input_frame(&input, 0u));
@@ -1455,6 +1460,68 @@ static void test_shell_completion_save_prompt_clears_between_runs(void)
     p3_shell_build_render_list(&shell, &render);
     EXPECT_TRUE(!render_contains_text(&render, "SAVE failed"));
     EXPECT_TRUE(!render_contains_text(&render, "SAVE ok"));
+}
+
+static void test_shell_completion_rank_feedback(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Shell shell;
+    P3Input input = {0u, 0u, 0u};
+    P3RenderList render;
+    const P3ScoreEntry *entry;
+
+    make_goal_at_spawn_level(&payloads, &level);
+
+    p3_shell_init(&shell);
+    p3_shell_set_level(&shell, &level);
+    EXPECT_TRUE(p3_scores_insert(&shell.save.scores, 3000, "AAA"));
+    EXPECT_TRUE(p3_scores_insert(&shell.save.scores, 1000, "BBB"));
+    shell.state = P3_SHELL_GAMEPLAY;
+    shell.game.score = 2000u;
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+
+    EXPECT_TRUE(shell.state == P3_SHELL_RUN_COMPLETE);
+    EXPECT_TRUE(shell.completed_ranked == 1u);
+    EXPECT_TRUE(shell.completed_rank == 2u);
+    entry = p3_scores_entry(&shell.save.scores, 1u);
+    EXPECT_TRUE(entry != 0);
+    if (entry != 0) {
+        EXPECT_TRUE(entry->value == 2000);
+        EXPECT_TRUE(strcmp(entry->name, "RUN") == 0);
+    }
+    p3_shell_build_render_list(&shell, &render);
+    EXPECT_TRUE(render_contains_text(&render, "RANK 02"));
+    EXPECT_TRUE(render_contains_text(&render, "CIRCLE TITLE"));
+}
+
+static void test_shell_completion_unranked_full_table(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Shell shell;
+    P3Input input = {0u, 0u, 0u};
+    P3RenderList render;
+
+    make_goal_at_spawn_level(&payloads, &level);
+
+    p3_shell_init(&shell);
+    p3_shell_set_level(&shell, &level);
+    for (uint32_t i = 0u; i < P3_SCORE_CAPACITY; i++) {
+        EXPECT_TRUE(p3_scores_insert(&shell.save.scores, 1000 + (int32_t)i, "TOP"));
+    }
+    shell.state = P3_SHELL_GAMEPLAY;
+    shell.game.score = 1u;
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+
+    EXPECT_TRUE(shell.state == P3_SHELL_RUN_COMPLETE);
+    EXPECT_TRUE(shell.completed_ranked == 0u);
+    EXPECT_TRUE(shell.completed_rank == 0u);
+    EXPECT_TRUE(shell.save.scores.count == P3_SCORE_CAPACITY);
+    p3_shell_build_render_list(&shell, &render);
+    EXPECT_TRUE(render_contains_text(&render, "RANK --"));
 }
 
 static void test_shell_attract_goal_does_not_insert_score(void)
@@ -4771,6 +4838,8 @@ int main(void)
     test_shell_completion_save_action_failure_paths();
     test_shell_completion_determinism_and_idle();
     test_shell_completion_save_prompt_clears_between_runs();
+    test_shell_completion_rank_feedback();
+    test_shell_completion_unranked_full_table();
     test_shell_attract_goal_does_not_insert_score();
     test_shell_audio_forwards_gameplay_jump();
     test_shell_audio_forwards_goal_before_completion();

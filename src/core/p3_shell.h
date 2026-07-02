@@ -64,6 +64,8 @@ typedef struct P3Shell {
     uint8_t boot_status_visible;
     int32_t completed_score;
     uint32_t completed_frame;
+    uint8_t completed_ranked;
+    uint32_t completed_rank;
     uint8_t completion_save_attempted;
     P3Game game;
     P3AudioList audio;
