@@ -1,16 +1,16 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-19 implemented and headless-verified.
+Status: Milestones 0-19 implemented and headless-verified; Milestone 20 in progress.
 
 Current pass scope:
 
-- Loaded level tile kind names now drive initial player floor collision instead
-  of the hardcoded one-screen ground line.
-- The no-level tiny scene keeps the legacy flat-ground fallback until the static
-  scene is retired.
+- Loaded level solid tile spans will block horizontal player movement and
+  upward head movement, extending the existing floor-only collision.
+- The no-level tiny scene keeps its legacy screen-bounds and flat-ground
+  fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: completed.
+Result: in progress.
 
 Latest headless verification:
 
@@ -704,3 +704,41 @@ Implemented runtime behavior:
   loaded platform, falling off a loaded platform edge, and the no-level ground
   fallback.
 - Artifact validation now requires `p3_level_tile_is_solid` in the PS1 map.
+
+## Milestone 20: Loaded-Level Wall And Ceiling Collision
+
+Goal: make loaded-level solid tile spans block player horizontal movement and
+upward head movement, while preserving the no-level tiny-scene fallback hashes.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 20.1 | Milestone plan and red-team notes | Reviewable doc commit | `docs: plan wall ceiling collision slice` |
+| 20.2 | Core loaded-level AABB span queries for horizontal collision | Host tests cover left/right wall blocking and pass-through gaps | `core: collide player with level walls` |
+| 20.3 | Core loaded-level ceiling collision while jumping | Host tests cover head bonk and falling after impact | `core: collide player with level ceilings` |
+| 20.4 | Full headless validation evidence recorded | `./scripts/build-all.sh` | `docs: record wall ceiling collision slice` |
+
+Red-team notes and resolutions:
+
+- Concern: this could overclaim a full platformer collision system. Resolution:
+  this slice remains axis-aligned tile-span collision for solid tiles only;
+  slopes, one-way platforms, moving platforms, crush checks, entity collision,
+  and destructible crumble behavior remain later slices.
+- Concern: horizontal collision could change legacy tiny-scene replay hashes.
+  Resolution: loaded-level collision paths are gated behind an installed
+  `P3Level`; the no-level fallback keeps its existing screen-bound clamp and
+  flat-ground rules.
+- Concern: resolving X before Y can create corner sticking. Resolution: this
+  slice uses deterministic axis-separated movement, with X resolved before
+  vertical motion and floor/ceiling tests using the resolved X footprint.
+- Concern: span-based collision could miss long spans or gaps. Resolution:
+  collision queries test expanded span AABBs and host tests cover blocking,
+  pass-through when a gap exists, and non-solid names via existing solidity
+  metadata.
+- Concern: upward collision could leave the player embedded in a ceiling.
+  Resolution: ceiling checks compare the previous and current head Y, clamp the
+  player below the crossed solid bottom, and clear upward velocity.
+- Concern: emulator proof would conflict with the Johnny long-run test.
+  Resolution: verification remains host/Docker/headless only; DuckStation is not
+  launched.
