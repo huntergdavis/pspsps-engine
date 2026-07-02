@@ -1,16 +1,15 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-44 implemented and headless-verified; Milestone 45 in
-progress.
+Status: Milestones 0-45 implemented and headless-verified.
 
 Current pass scope:
 
-- Add explicit pause-screen action text and a deterministic in-run restart.
+- Pause now renders explicit actions and supports deterministic in-run restart.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: in progress.
+Result: completed.
 
 Latest headless verification:
 
@@ -29,7 +28,7 @@ Passed:
   storage/SPI symbols, tile collision helper symbols, shell/audio symbols, PS1
   resident audio symbols/budget, sprite VRAM budget, and text/data/bss budget,
   plus `P2D` bundle headers/chunks/CRCs/budgets and PS1 CD probe symbols.
-- Latest PS1 ELF size: text 66428, data 34, bss 68788, total 135250 bytes.
+- Latest PS1 ELF size: text 66552, data 34, bss 68788, total 135374 bytes.
 - Latest resident audio budget: SPU start `0x1010`, 8 voices, 64-byte samples,
   512-byte resident bank.
 - Latest resident SFX manifest: 8 slots, 512-byte bank, 64-byte samples,
@@ -2264,3 +2263,20 @@ Red-team notes and resolutions:
 - Concern: emulator proof would conflict with the Johnny long-run test.
   Resolution: verification remains host/Docker/headless only; DuckStation is
   not launched.
+
+Implemented runtime behavior:
+
+- Pause now renders `PAUSED`, `START RESUME`, `CROSS RESTART`, and
+  `CIRCLE TITLE` inside an enlarged pause overlay.
+- Start from pause still resumes gameplay with confirm audio.
+- Cross from pause restarts the current run through `start_gameplay`, preserving
+  the installed level pointer and reapplying save settings.
+- Pause restart resets gameplay frame, score, goal state, spawn position, and
+  transient completion rank/save-prompt state.
+- Circle from pause still returns to title with back audio.
+- Pause restart does not call storage; memory-card writes remain limited to the
+  save/load menu and explicit completion save action.
+- Host tests cover pause render text, resume audio, restart reset behavior,
+  level retention, storage isolation, completion-state cleanup, and title exit.
+- Full headless validation passed with host tests, Docker PS1 build, CD image
+  generation, and artifact validation; DuckStation was not launched.
