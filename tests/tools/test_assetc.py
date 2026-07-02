@@ -17,8 +17,8 @@ def main(argv: list[str]) -> int:
         return 77
 
     assetc = repo / "tools/assetc/assetc.py"
-    golden_path = repo / "tests/goldens/scamper_initial_sprites.json"
-    out = subprocess.check_output(
+    sprite_golden_path = repo / "tests/goldens/scamper_initial_sprites.json"
+    sprite_out = subprocess.check_output(
         [
             sys.executable,
             str(assetc),
@@ -28,8 +28,8 @@ def main(argv: list[str]) -> int:
         ],
         text=True,
     )
-    actual = json.loads(out)
-    golden = json.loads(golden_path.read_text(encoding="utf-8"))
+    actual = json.loads(sprite_out)
+    golden = json.loads(sprite_golden_path.read_text(encoding="utf-8"))
 
     assert actual == golden
     assert actual["format"] == "pspsps-sprite-pack-v1"
@@ -44,7 +44,37 @@ def main(argv: list[str]) -> int:
         assert sprite["width"] * sprite["height"] <= actual["budgets"]["max_frame_pixels"]
         assert len(sprite["palette"]) == sprite["stats"]["palette_entries"]
 
-    print("assetc_initial_sprites: ok")
+    level_golden_path = repo / "tests/goldens/scamper_yard_romp_1_level.json"
+    level_out = subprocess.check_output(
+        [
+            sys.executable,
+            str(assetc),
+            "scamper-level",
+            "--scamper-root",
+            str(scamper_root),
+        ],
+        text=True,
+    )
+    actual_level = json.loads(level_out)
+    golden_level = json.loads(level_golden_path.read_text(encoding="utf-8"))
+
+    assert actual_level == golden_level
+    assert actual_level["format"] == "pspsps-level-v1"
+    assert actual_level["level"]["id"] == "yard-romp-1"
+    assert actual_level["level"]["width"] == 64
+    assert actual_level["level"]["height"] == 15
+    assert actual_level["level"]["spawn"] == {"x": 2, "y": 12}
+    assert actual_level["level"]["goal"] == {"kind": "flag", "x": 62, "y": 3}
+    assert actual_level["stats"] == {
+        "tile_spans": 21,
+        "tile_cells": 150,
+        "entities": 17,
+        "checkpoints": 2,
+    }
+    assert actual_level["stats"]["entities"] <= actual_level["budgets"]["max_entities"]
+    assert actual_level["stats"]["tile_spans"] <= actual_level["budgets"]["max_tile_spans"]
+
+    print("assetc_scamper_imports: ok")
     return 0
 
 

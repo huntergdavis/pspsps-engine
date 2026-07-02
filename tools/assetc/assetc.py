@@ -54,6 +54,26 @@ def build_parser() -> argparse.ArgumentParser:
         default="-",
         help="output JSON path, or '-' for stdout",
     )
+
+    scamper_level = subparsers.add_parser(
+        "scamper-level",
+        help="convert a scamper .lvl file to pspsps level JSON",
+    )
+    scamper_level.add_argument(
+        "--scamper-root",
+        default="../scamper-engine",
+        help="path to scamper-engine checkout",
+    )
+    scamper_level.add_argument(
+        "--level",
+        default="games/supermunchii/levels/yard-romp-1.lvl",
+        help="level path, absolute or relative to scamper root",
+    )
+    scamper_level.add_argument(
+        "--out",
+        default="-",
+        help="output JSON path, or '-' for stdout",
+    )
     return parser
 
 
@@ -372,6 +392,144 @@ def export_scamper_sprite_pack(scamper_root: Path, sprite_ids: list[str]) -> dic
     }
 
 
+def _parse_int(value: str, context: str) -> int:
+    try:
+        return int(value)
+    except ValueError as exc:
+        raise ValueError(f"{context} must be an integer: {value}") from exc
+
+
+def _resolve_level_path(scamper_root: Path, level_path: str) -> Path:
+    path = Path(level_path)
+    if path.is_absolute():
+        return path
+    return scamper_root / path
+
+
+def export_scamper_level(scamper_root: Path, level_path: str) -> dict[str, object]:
+    path = _resolve_level_path(scamper_root, level_path)
+    lines = path.read_text(encoding="utf-8").splitlines()
+    first = next((line.strip() for line in lines if line.strip()), "")
+    if first != "scamper-level v1":
+        raise ValueError(f"not a scamper-level v1 file: {path}")
+
+    level: dict[str, object] = {
+        "id": "",
+        "theme": "overworld",
+        "width": 0,
+        "height": 0,
+        "spawn": {"x": 0, "y": 0},
+        "goal": None,
+        "medals": None,
+        "tiles": [],
+        "entities": [],
+        "checkpoints": [],
+    }
+
+    for line_number, raw in enumerate(lines, start=1):
+        line = raw.strip()
+        if not line or line.startswith("#") or line == "scamper-level v1":
+            continue
+        parts = line.split()
+        tag = parts[0]
+        try:
+            if tag == "id":
+                level["id"] = " ".join(parts[1:])
+            elif tag == "theme":
+                level["theme"] = parts[1]
+            elif tag == "size":
+                level["width"] = _parse_int(parts[1], "size width")
+                level["height"] = _parse_int(parts[2], "size height")
+            elif tag == "spawn":
+                level["spawn"] = {
+                    "x": _parse_int(parts[1], "spawn x"),
+                    "y": _parse_int(parts[2], "spawn y"),
+                }
+            elif tag == "goal":
+                level["goal"] = {
+                    "kind": parts[1],
+                    "x": _parse_int(parts[2], "goal x"),
+                    "y": _parse_int(parts[3], "goal y"),
+                }
+            elif tag == "medals":
+                level["medals"] = {
+                    "gold_seconds": _parse_int(parts[1], "medals gold"),
+                    "silver_seconds": _parse_int(parts[2], "medals silver"),
+                }
+            elif tag == "T":
+                level["tiles"].append(  # type: ignore[union-attr]
+                    {
+                        "x": _parse_int(parts[1], "tile x"),
+                        "y": _parse_int(parts[2], "tile y"),
+                        "len": 1,
+                        "kind": parts[3],
+                    }
+                )
+            elif tag == "R":
+                level["tiles"].append(  # type: ignore[union-attr]
+                    {
+                        "x": _parse_int(parts[1], "run x"),
+                        "y": _parse_int(parts[2], "run y"),
+                        "len": _parse_int(parts[3], "run len"),
+                        "kind": parts[4],
+                    }
+                )
+            elif tag == "E":
+                props = {}
+                for item in parts[4:]:
+                    if "=" not in item:
+                        raise ValueError(f"bad entity prop: {item}")
+                    key, value = item.split("=", 1)
+                    props[key] = value
+                level["entities"].append(  # type: ignore[union-attr]
+                    {
+                        "kind": parts[1],
+                        "x": _parse_int(parts[2], "entity x"),
+                        "y": _parse_int(parts[3], "entity y"),
+                        "props": props,
+                    }
+                )
+            elif tag == "C":
+                level["checkpoints"].append(  # type: ignore[union-attr]
+                    {
+                        "x": _parse_int(parts[1], "checkpoint x"),
+                        "y": _parse_int(parts[2], "checkpoint y"),
+                    }
+                )
+            else:
+                raise ValueError(f"unknown level tag: {tag}")
+        except IndexError as exc:
+            raise ValueError(f"{path}:{line_number}: malformed {tag} line") from exc
+
+    tiles = level["tiles"]  # type: ignore[assignment]
+    entities = level["entities"]  # type: ignore[assignment]
+    checkpoints = level["checkpoints"]  # type: ignore[assignment]
+    tile_cells = sum(int(tile["len"]) for tile in tiles)
+
+    if int(level["width"]) > 128 or int(level["height"]) > 32:
+        raise ValueError(f"{path} exceeds initial PS1 level bounds")
+    if len(tiles) > 128 or len(entities) > 64:
+        raise ValueError(f"{path} exceeds initial PS1 object budgets")
+
+    return {
+        "format": "pspsps-level-v1",
+        "source": str(path),
+        "budgets": {
+            "max_width_tiles": 128,
+            "max_height_tiles": 32,
+            "max_tile_spans": 128,
+            "max_entities": 64,
+        },
+        "stats": {
+            "tile_spans": len(tiles),
+            "tile_cells": tile_cells,
+            "entities": len(entities),
+            "checkpoints": len(checkpoints),
+        },
+        "level": level,
+    }
+
+
 def write_json(data: object, out_path: str) -> None:
     text = json.dumps(data, indent=2, sort_keys=True) + "\n"
     if out_path == "-":
@@ -400,6 +558,11 @@ def main(argv: list[str]) -> int:
     if args.command == "scamper-sprite-pack":
         sprite_ids = [item.strip() for item in args.sprites.split(",") if item.strip()]
         data = export_scamper_sprite_pack(Path(args.scamper_root), sprite_ids)
+        write_json(data, args.out)
+        return 0
+
+    if args.command == "scamper-level":
+        data = export_scamper_level(Path(args.scamper_root), args.level)
         write_json(data, args.out)
         return 0
 

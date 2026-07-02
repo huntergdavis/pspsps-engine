@@ -1,0 +1,281 @@
+{
+  "budgets": {
+    "max_entities": 64,
+    "max_height_tiles": 32,
+    "max_tile_spans": 128,
+    "max_width_tiles": 128
+  },
+  "format": "pspsps-level-v1",
+  "level": {
+    "checkpoints": [
+      {
+        "x": 33,
+        "y": 12
+      },
+      {
+        "x": 33,
+        "y": 12
+      }
+    ],
+    "entities": [
+      {
+        "kind": "question",
+        "props": {
+          "contains": "kibble"
+        },
+        "x": 6,
+        "y": 9
+      },
+      {
+        "kind": "question",
+        "props": {
+          "contains": "big_kibble"
+        },
+        "x": 12,
+        "y": 9
+      },
+      {
+        "kind": "trampoline",
+        "props": {},
+        "x": 31,
+        "y": 12
+      },
+      {
+        "kind": "prickle",
+        "props": {},
+        "x": 34,
+        "y": 12
+      },
+      {
+        "kind": "rollo",
+        "props": {},
+        "x": 42,
+        "y": 8
+      },
+      {
+        "kind": "swooper",
+        "props": {},
+        "x": 38,
+        "y": 6
+      },
+      {
+        "kind": "lift",
+        "props": {},
+        "x": 48,
+        "y": 9
+      },
+      {
+        "kind": "star_bone",
+        "props": {},
+        "x": 52,
+        "y": 11
+      },
+      {
+        "kind": "zoomies_treat",
+        "props": {},
+        "x": 45,
+        "y": 8
+      },
+      {
+        "kind": "flutter_collar",
+        "props": {},
+        "x": 26,
+        "y": 7
+      },
+      {
+        "kind": "boneling",
+        "props": {},
+        "x": 16,
+        "y": 12
+      },
+      {
+        "kind": "chaser",
+        "props": {},
+        "x": 20,
+        "y": 12
+      },
+      {
+        "kind": "springer",
+        "props": {},
+        "x": 22,
+        "y": 12
+      },
+      {
+        "kind": "boneling",
+        "props": {},
+        "x": 24,
+        "y": 12
+      },
+      {
+        "kind": "kibble",
+        "props": {},
+        "x": 10,
+        "y": 8
+      },
+      {
+        "kind": "kibble",
+        "props": {},
+        "x": 14,
+        "y": 8
+      },
+      {
+        "kind": "kibble",
+        "props": {},
+        "x": 41,
+        "y": 8
+      }
+    ],
+    "goal": {
+      "kind": "flag",
+      "x": 62,
+      "y": 3
+    },
+    "height": 15,
+    "id": "yard-romp-1",
+    "medals": {
+      "gold_seconds": 18,
+      "silver_seconds": 32
+    },
+    "spawn": {
+      "x": 2,
+      "y": 12
+    },
+    "theme": "overworld",
+    "tiles": [
+      {
+        "kind": "ground",
+        "len": 30,
+        "x": 0,
+        "y": 13
+      },
+      {
+        "kind": "ground",
+        "len": 30,
+        "x": 0,
+        "y": 14
+      },
+      {
+        "kind": "ground",
+        "len": 32,
+        "x": 32,
+        "y": 13
+      },
+      {
+        "kind": "ground",
+        "len": 32,
+        "x": 32,
+        "y": 14
+      },
+      {
+        "kind": "crumble",
+        "len": 1,
+        "x": 16,
+        "y": 10
+      },
+      {
+        "kind": "crumble",
+        "len": 1,
+        "x": 17,
+        "y": 10
+      },
+      {
+        "kind": "crumble",
+        "len": 1,
+        "x": 18,
+        "y": 10
+      },
+      {
+        "kind": "brick",
+        "len": 3,
+        "x": 9,
+        "y": 9
+      },
+      {
+        "kind": "pipe",
+        "len": 2,
+        "x": 20,
+        "y": 11
+      },
+      {
+        "kind": "pipe",
+        "len": 2,
+        "x": 20,
+        "y": 12
+      },
+      {
+        "kind": "ground",
+        "len": 6,
+        "x": 40,
+        "y": 9
+      },
+      {
+        "kind": "ground",
+        "len": 1,
+        "x": 56,
+        "y": 12
+      },
+      {
+        "kind": "ground",
+        "len": 1,
+        "x": 57,
+        "y": 11
+      },
+      {
+        "kind": "ground",
+        "len": 1,
+        "x": 57,
+        "y": 12
+      },
+      {
+        "kind": "ground",
+        "len": 1,
+        "x": 58,
+        "y": 10
+      },
+      {
+        "kind": "ground",
+        "len": 1,
+        "x": 58,
+        "y": 11
+      },
+      {
+        "kind": "ground",
+        "len": 1,
+        "x": 58,
+        "y": 12
+      },
+      {
+        "kind": "ground",
+        "len": 1,
+        "x": 59,
+        "y": 9
+      },
+      {
+        "kind": "ground",
+        "len": 1,
+        "x": 59,
+        "y": 10
+      },
+      {
+        "kind": "ground",
+        "len": 1,
+        "x": 59,
+        "y": 11
+      },
+      {
+        "kind": "ground",
+        "len": 1,
+        "x": 59,
+        "y": 12
+      }
+    ],
+    "width": 64
+  },
+  "source": "/home/hunter/workspace/scamper-engine/games/supermunchii/levels/yard-romp-1.lvl",
+  "stats": {
+    "checkpoints": 2,
+    "entities": 17,
+    "tile_cells": 150,
+    "tile_spans": 21
+  }
+}
