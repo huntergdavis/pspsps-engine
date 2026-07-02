@@ -710,11 +710,12 @@ void p3_shell_build_render_list(const P3Shell *shell, P3RenderList *out)
         break;
     case P3_SHELL_PAUSE:
         p3_game_build_render_list(&shell->game, out);
-        p3_render_push_rect(out, 76, 84, 168, 72, 0x0000u);
-        p3_render_push_text(out, 112, 92, "PAUSED", 0x7FFFu);
-        p3_render_push_text(out, 96, 108, "START RESUME", 0x7FFFu);
-        p3_render_push_text(out, 96, 124, "CROSS RESTART", 0x7FFFu);
-        p3_render_push_text(out, 96, 140, "CIRCLE TITLE", 0x7FFFu);
+        p3_render_push_rect(out, 72, 76, 176, 96, 0x0000u);
+        p3_render_push_text(out, 112, 84, "PAUSED", 0x7FFFu);
+        p3_render_push_text(out, 88, 100, "START RESUME", 0x7FFFu);
+        p3_render_push_text(out, 88, 116, "CROSS RESTART", 0x7FFFu);
+        p3_render_push_text(out, 88, 132, "TRIANGLE OPTIONS", 0x7FFFu);
+        p3_render_push_text(out, 88, 148, "CIRCLE TITLE", 0x7FFFu);
         break;
     }
 

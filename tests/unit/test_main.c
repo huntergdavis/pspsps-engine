@@ -1858,12 +1858,13 @@ static void test_shell_vertical_slice_flow(void)
     EXPECT_TRUE(shell.state == P3_SHELL_PAUSE);
     EXPECT_TRUE(shell.game.frame == 3u);
     p3_shell_build_render_list(&shell, &render);
-    EXPECT_TRUE(render.count == 37u);
+    EXPECT_TRUE(render.count == 38u);
     EXPECT_TRUE(render.commands[render.count - 1u].type == P3_RENDER_TEXT);
     EXPECT_TRUE(strcmp(render.commands[render.count - 1u].id, "CIRCLE TITLE") == 0);
     EXPECT_TRUE(render_contains_text(&render, "PAUSED"));
     EXPECT_TRUE(render_contains_text(&render, "START RESUME"));
     EXPECT_TRUE(render_contains_text(&render, "CROSS RESTART"));
+    EXPECT_TRUE(render_contains_text(&render, "TRIANGLE OPTIONS"));
     EXPECT_TRUE(render_contains_text(&render, "CIRCLE TITLE"));
 
     p3_shell_step(&shell, input_frame(&input, 0u));
