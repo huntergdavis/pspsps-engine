@@ -1,16 +1,16 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-23 implemented and headless-verified; Milestone 24 in progress.
+Status: Milestones 0-24 implemented and headless-verified.
 
 Current pass scope:
 
-- Loaded level checkpoints will activate deterministic respawn points, and
+- Loaded level checkpoints now activate deterministic respawn points, and
   falling below the level will return the player to the active respawn point.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: in progress.
+Result: completed.
 
 Latest headless verification:
 
@@ -29,7 +29,7 @@ Passed:
   storage/SPI symbols, tile collision helper symbols, sprite VRAM budget, and
   text/data/bss budget, plus `P2D` bundle headers/chunks/CRCs/budgets and PS1
   CD probe symbols.
-- Latest PS1 ELF size: text 53940, data 30, bss 66736, total 120706 bytes.
+- Latest PS1 ELF size: text 54324, data 30, bss 66736, total 121090 bytes.
 - Latest sprite asset budget: 4 sprites, 46 frames, 23808-byte atlas, 128-byte
   CLUTs, 23936 bytes total VRAM.
 - Latest P2D bundle budget: `COMMON.P2D` 32768 bytes / 4 chunks,
@@ -957,3 +957,24 @@ Red-team notes and resolutions:
 - Concern: emulator proof would conflict with the Johnny long-run test.
   Resolution: verification remains host/Docker/headless only; DuckStation is not
   launched.
+
+Implemented runtime behavior:
+
+- `P3Game` now tracks loaded-level respawn coordinates, active checkpoint index,
+  and respawn count, with spawn coordinates as the initial fallback.
+- Checkpoint activation uses the same 16x16 AABB convention as pickups and
+  goals, and updates respawn coordinates without mutating parsed `P3Level`
+  data.
+- Loaded-level fall-out treats player top Y below the level pixel height as a
+  respawn condition.
+- Respawn resets player position, velocity, floor state, and camera, then snaps
+  to a solid floor if one exists under the respawn footprint.
+- Respawn preserves score, treats, collected pickup bits, active checkpoint, and
+  goal state.
+- Loaded-level hashes include respawn/checkpoint state; no-level gameplay skips
+  those fields so the existing fallback replay hash remains asserted.
+- Host tests cover spawn fallback initialization, checkpoint activation, spawn
+  fall-out respawn, checkpoint fall-out respawn, preservation of score/treats
+  and collected pickups, and camera reset.
+- Full headless validation passed with host tests, Docker PS1 build, CD image
+  generation, and artifact validation; DuckStation was not launched.
