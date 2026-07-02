@@ -1028,7 +1028,7 @@ static void make_goal_at_spawn_level(TestLevelPayloads *payloads, P3Level *level
     level->tile_spans[0].kind = 0u;
 }
 
-static void test_shell_goal_completion_routes_to_high_scores(void)
+static void test_shell_goal_completion_routes_to_run_complete(void)
 {
     TestLevelPayloads payloads;
     P3Level level;
@@ -1048,7 +1048,10 @@ static void test_shell_goal_completion_routes_to_high_scores(void)
 
     p3_shell_step(&shell, input_frame(&input, 0u));
 
-    EXPECT_TRUE(shell.state == P3_SHELL_HIGH_SCORES);
+    EXPECT_TRUE(shell.state == P3_SHELL_RUN_COMPLETE);
+    EXPECT_TRUE(strcmp(p3_shell_state_name(shell.state), "run_complete") == 0);
+    EXPECT_TRUE(shell.completed_score == 1234);
+    EXPECT_TRUE(shell.completed_frame == shell.game.completion_frame);
     EXPECT_TRUE(shell.save.scores.count == 1u);
     entry = p3_scores_entry(&shell.save.scores, 0u);
     EXPECT_TRUE(entry != 0);
@@ -1060,11 +1063,17 @@ static void test_shell_goal_completion_routes_to_high_scores(void)
     EXPECT_TRUE(counting.saves == 0u);
 
     p3_shell_step(&shell, input_frame(&input, 0u));
+    EXPECT_TRUE(shell.state == P3_SHELL_RUN_COMPLETE);
     EXPECT_TRUE(shell.save.scores.count == 1u);
 
     p3_shell_build_render_list(&shell, &render);
-    EXPECT_TRUE(render_contains_text(&render, "HIGH SCORES"));
-    EXPECT_TRUE(render_contains_text(&render, "1 RUN 001234"));
+    EXPECT_TRUE(render_contains_text(&render, "RUN COMPLETE"));
+    EXPECT_TRUE(render_contains_text(&render, "SCORE 001234"));
+    EXPECT_TRUE(render_contains_text(&render, "FRAME 000000"));
+    EXPECT_TRUE(render_contains_text(&render, "CROSS SCORES"));
+    EXPECT_TRUE(render_contains_text(&render, "START RETRY"));
+    EXPECT_TRUE(render_contains_text(&render, "CIRCLE TITLE"));
+    EXPECT_TRUE(!render_contains_text(&render, "HIGH SCORES"));
 }
 
 static void test_shell_goal_completion_clamps_score(void)
@@ -1084,7 +1093,8 @@ static void test_shell_goal_completion_clamps_score(void)
 
     p3_shell_step(&shell, input_frame(&input, 0u));
 
-    EXPECT_TRUE(shell.state == P3_SHELL_HIGH_SCORES);
+    EXPECT_TRUE(shell.state == P3_SHELL_RUN_COMPLETE);
+    EXPECT_TRUE(shell.completed_score == 2147483647);
     entry = p3_scores_entry(&shell.save.scores, 0u);
     EXPECT_TRUE(entry != 0);
     if (entry != 0) {
@@ -1147,7 +1157,7 @@ static void test_shell_audio_forwards_goal_before_completion(void)
     p3_shell_step(&shell, input_frame(&input, 0u));
     p3_shell_build_audio_list(&shell, &audio);
 
-    EXPECT_TRUE(shell.state == P3_SHELL_HIGH_SCORES);
+    EXPECT_TRUE(shell.state == P3_SHELL_RUN_COMPLETE);
     EXPECT_TRUE(audio.count == 1u);
     EXPECT_TRUE(audio_contains_event(&audio, P3_AUDIO_SFX_GOAL));
 }
@@ -4388,7 +4398,7 @@ int main(void)
     test_shell_debug_overlay_toggle_does_not_stop_gameplay();
     test_shell_debug_overlay_render_hash_path();
     test_shell_start_game_uses_installed_level();
-    test_shell_goal_completion_routes_to_high_scores();
+    test_shell_goal_completion_routes_to_run_complete();
     test_shell_goal_completion_clamps_score();
     test_shell_attract_goal_does_not_insert_score();
     test_shell_audio_forwards_gameplay_jump();

@@ -158,6 +158,8 @@ void p3_shell_init_with_storage(P3Shell *shell, P3Storage *storage)
     shell->debug_overlay_enabled = 0u;
     shell->idle_frames = 0u;
     shell->attract_frames = 0u;
+    shell->completed_score = 0;
+    shell->completed_frame = 0u;
     p3_game_init(&shell->game);
     p3_audio_list_init(&shell->audio);
     shell->level = 0;
@@ -359,7 +361,9 @@ static void complete_gameplay_run(P3Shell *shell)
     }
 
     (void)p3_scores_insert(&shell->save.scores, score, "RUN");
-    shell->state = P3_SHELL_HIGH_SCORES;
+    shell->completed_score = score;
+    shell->completed_frame = shell->game.completion_frame;
+    shell->state = P3_SHELL_RUN_COMPLETE;
     reset_idle(shell);
 }
 
@@ -450,6 +454,10 @@ void p3_shell_step(P3Shell *shell, const P3Input *input)
 
     case P3_SHELL_ATTRACT:
         step_attract(shell, input);
+        return;
+
+    case P3_SHELL_RUN_COMPLETE:
+        reset_idle(shell);
         return;
 
     case P3_SHELL_GAMEPLAY:
@@ -555,6 +563,20 @@ static void push_debug_overlay(const P3Shell *shell, P3RenderList *out, uint32_t
     p3_render_push_text(out, 168, 40, row, 0x7FE0u);
 }
 
+static void push_run_complete(const P3Shell *shell, P3RenderList *out)
+{
+    char row[32];
+
+    p3_render_push_text(out, 16, 64, "RUN COMPLETE", 0x7FFFu);
+    snprintf(row, sizeof(row), "SCORE %06ld", (long)shell->completed_score);
+    p3_render_push_text(out, 16, 88, row, 0x7FE0u);
+    snprintf(row, sizeof(row), "FRAME %06lu", (unsigned long)shell->completed_frame);
+    p3_render_push_text(out, 16, 104, row, 0x4210u);
+    p3_render_push_text(out, 16, 136, "CROSS SCORES", 0x7FFFu);
+    p3_render_push_text(out, 16, 152, "START RETRY", 0x7FFFu);
+    p3_render_push_text(out, 16, 168, "CIRCLE TITLE", 0x7FFFu);
+}
+
 const char *p3_shell_state_name(P3ShellState state)
 {
     switch (state) {
@@ -565,6 +587,7 @@ const char *p3_shell_state_name(P3ShellState state)
     case P3_SHELL_HIGH_SCORES: return "high_scores";
     case P3_SHELL_OPTIONS: return "options";
     case P3_SHELL_ATTRACT: return "attract";
+    case P3_SHELL_RUN_COMPLETE: return "run_complete";
     case P3_SHELL_GAMEPLAY: return "gameplay";
     case P3_SHELL_PAUSE: return "pause";
     default: return "unknown";
@@ -613,6 +636,9 @@ void p3_shell_build_render_list(const P3Shell *shell, P3RenderList *out)
     case P3_SHELL_ATTRACT:
         p3_game_build_render_list(&shell->game, out);
         p3_render_push_text(out, 16, 24, "ATTRACT MODE", 0x7FE0u);
+        break;
+    case P3_SHELL_RUN_COMPLETE:
+        push_run_complete(shell, out);
         break;
     case P3_SHELL_GAMEPLAY:
         p3_game_build_render_list(&shell->game, out);
