@@ -1,11 +1,10 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-55 implemented and headless-verified; Milestone 56 in
-progress.
+Status: Milestones 0-56 implemented and headless-verified.
 
 Current pass scope:
 
-- Committed host replay scripts and golden hashes are being added.
+- Committed host replay scripts and golden hashes now run in the host gate.
 - Save data now includes compact level progress metadata.
 - Difficulty now acts as runtime tuning instead of only a saved preference.
 - High-score initials entry now runs between completion and the run-complete
@@ -16,7 +15,7 @@ Current pass scope:
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: Milestone 56 plan committed; implementation pending.
+Result: Milestone 56 implemented and headless-verified.
 
 Latest headless verification:
 
@@ -26,7 +25,8 @@ Latest headless verification:
 
 Passed:
 
-- Host CTest suite: `p3_unit_tests` and `assetc_initial_sprites`.
+- Host CTest suite: `p3_unit_tests`, `p3_replay_tests`, and
+  `assetc_initial_sprites`.
 - Docker PS1 build: `build-ps1/pspsps.exe` at 72 KB.
 - Docker CD image generation: `pspsps.bin` at 200 KB and `pspsps.cue`.
 - Artifact validator: executable/image layout, PS1 runtime symbols, generated
@@ -2894,3 +2894,21 @@ Red-team notes and resolutions:
 - Concern: emulator proof would conflict with the Johnny long-run test.
   Resolution: verification remains host/Docker/headless only; DuckStation is
   not launched.
+
+Implemented runtime behavior:
+
+- `tests/replays/no_level_jump.replay` is a committed, sequential 62-frame
+  `frame pad_mask` script that documents the pad-mask format.
+- `tests/goldens/no_level_jump.golden` is committed with frame count, final
+  state/render hashes, and aggregate per-frame state/render hashes.
+- `p3_replay_tests` parses replay and golden files from disk instead of
+  hard-coding input in C.
+- CTest now runs `p3_replay_tests` as part of `./scripts/run-host-tests.sh`.
+- The replay harness aggregates per-frame state and render hashes so
+  mid-replay behavior changes fail even when the final frame matches.
+- The first replay uses the no-level tiny scene to avoid generated asset build
+  ordering dependencies.
+- Artifact validation guards the replay script, golden file, harness target,
+  replay parser hashes, and CTest registration.
+- Full headless validation passed with host tests, Docker PS1 build, CD image
+  generation, and artifact validation; DuckStation was not launched.
