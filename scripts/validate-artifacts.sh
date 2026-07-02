@@ -115,6 +115,12 @@ require_text "completed_level_mask" src/core/p3_save.c
 require_text "test_save_legacy_payload_defaults_progress" tests/unit/test_main.c
 require_text "test_shell_progress_updates_on_start_and_completion" tests/unit/test_main.c
 require_text "test_shell_progress_persists_through_explicit_save_load" tests/unit/test_main.c
+require_file tests/replays/no_level_jump.replay
+require_file tests/goldens/no_level_jump.golden
+require_text "p3_replay_tests" CMakeLists.txt
+require_text "tests/replay/test_replay_main.c" CMakeLists.txt
+require_text "replay_state_hash" tests/replay/test_replay_main.c
+require_text "final_render_hash" tests/goldens/no_level_jump.golden
 require_text "P3_OPTIONS_MENU_CAMERA" src/core/p3_shell.h
 require_text "CAM LOCK" src/core/p3_shell.c
 require_text "p3_game_set_reduced_camera_motion" src/core/p3_game.h
