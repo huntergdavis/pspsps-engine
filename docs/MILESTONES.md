@@ -1,15 +1,16 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-12 implemented and headless-verified.
+Status: Milestones 0-12 implemented and headless-verified; Milestone 13 in
+progress.
 
 Current pass scope:
 
-- Deterministic attract-mode replay is implemented and headless-tested.
-- Attract mode now shows a real gameplay demo and is proven not to call storage
-  or mutate encoded save/high-score data.
+- Build and ship initial `P2D` asset bundles in the PS1 CD image.
+- Keep runtime loading as the next slice after the bundle format and CD layout
+  are stable and validated.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: completed.
+Result: in progress.
 
 Latest headless verification:
 
@@ -352,3 +353,35 @@ Implemented runtime behavior:
   the saved fidelity setting.
 - Host tests prove attract advances the game frame/player state, preserves the
   encoded save payload, and does not call storage after boot.
+
+## Milestone 13: Initial P2D Bundle Artifacts
+
+Goal: make `assetc` emit the first binary `COMMON.P2D` and `LEVEL001.P2D`
+bundles, include them in the CD image, and fail headless validation if the
+bundle files or budgets are missing.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 13.1 | Milestone plan and red-team notes | Reviewable doc commit | `docs: plan p2d bundle artifact slice` |
+| 13.2 | `assetc p2d-bundles` emits binary chunked bundles and manifest | Tool test parses headers/chunk table and compares manifest | `tools: emit p2d bundles` |
+| 13.3 | `scripts/build-assets.sh` generates `build-assets/COMMON.P2D` and `build-assets/LEVEL001.P2D` | Script runs standalone | `scripts: build p2d assets` |
+| 13.4 | CD layout packs both bundle files | `mkpsxiso` image includes bundle files | `ps1: pack p2d bundles on cd` |
+| 13.5 | Artifact validator enforces bundle files, manifest, sizes, and sector alignment | `./scripts/build-all.sh` | `scripts: validate p2d bundles` |
+| 13.6 | Full headless validation evidence recorded | `./scripts/build-all.sh` | `docs: record p2d bundle artifact milestone` |
+
+Red-team notes and resolutions:
+
+- Concern: a placeholder file could satisfy the CD layout without usable data.
+  Resolution: validator parses `P2D` headers, chunk tables, CRCs, and 2048-byte
+  aligned chunk offsets.
+- Concern: runtime could become coupled to JSON or scamper source files.
+  Resolution: bundles contain binary little-endian chunks; JSON is only an
+  external manifest for tests and budget validation.
+- Concern: moving runtime loading and bundle format at once makes failures hard
+  to isolate. Resolution: this slice only generates and ships bundles; runtime
+  CD loading follows after the artifact format is stable.
+- Concern: asset sizes could silently grow beyond early RAM/VRAM budgets.
+  Resolution: manifest budgets are validated by both asset tests and
+  `scripts/validate-artifacts.sh`.
