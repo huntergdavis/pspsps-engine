@@ -901,6 +901,7 @@ static void test_shell_options_rows_render_and_navigate(void)
     EXPECT_TRUE(render_contains_text(&render, "TIER INDEXED"));
     EXPECT_TRUE(render_contains_text(&render, "SOUND ON"));
     EXPECT_TRUE(render_contains_text(&render, "JUMP CROSS"));
+    EXPECT_TRUE(render_contains_text(&render, "CAM FOLLOW"));
     EXPECT_TRUE(render_contains_text(&render, "DIFF EASY"));
     EXPECT_TRUE(shell.options_menu_item == P3_OPTIONS_MENU_FIDELITY);
 
@@ -913,15 +914,25 @@ static void test_shell_options_rows_render_and_navigate(void)
 
     p3_shell_step(&shell, input_frame(&input, 0u));
     p3_shell_step(&shell, input_frame(&input, P3_BUTTON_DOWN));
+    EXPECT_TRUE(shell.options_menu_item == P3_OPTIONS_MENU_CAMERA);
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_DOWN));
     EXPECT_TRUE(shell.options_menu_item == P3_OPTIONS_MENU_DIFFICULTY);
 
     shell.save.settings.sound_muted = 1u;
     shell.save.settings.control_scheme = (uint8_t)P3_CONTROL_SCHEME_SQUARE_JUMP;
+    shell.save.settings.reduced_camera_motion = 1u;
     shell.save.settings.difficulty = 2u;
     p3_shell_build_render_list(&shell, &render);
     EXPECT_TRUE(render_contains_text(&render, "SOUND OFF"));
     EXPECT_TRUE(render_contains_text(&render, "JUMP SQUARE"));
+    EXPECT_TRUE(render_contains_text(&render, "CAM LOCK"));
     EXPECT_TRUE(render_contains_text(&render, "DIFF HARD"));
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_UP));
+    EXPECT_TRUE(shell.options_menu_item == P3_OPTIONS_MENU_CAMERA);
 
     p3_shell_step(&shell, input_frame(&input, 0u));
     p3_shell_step(&shell, input_frame(&input, P3_BUTTON_UP));
@@ -1023,6 +1034,41 @@ static void test_shell_options_control_scheme_cycles(void)
     p3_shell_step(&shell, input_frame(&input, 0u));
     p3_shell_step(&shell, input_frame(&input, P3_BUTTON_RIGHT));
     EXPECT_TRUE(shell.save.settings.control_scheme == (uint8_t)P3_CONTROL_SCHEME_SQUARE_JUMP);
+}
+
+static void test_shell_options_camera_motion_cycles(void)
+{
+    P3Shell shell;
+    P3Input input = {0u, 0u, 0u};
+    P3AudioList audio;
+    P3RenderList render;
+
+    p3_shell_init(&shell);
+    shell.state = P3_SHELL_OPTIONS;
+    shell.options_menu_item = P3_OPTIONS_MENU_CAMERA;
+
+    p3_shell_build_render_list(&shell, &render);
+    EXPECT_TRUE(render_contains_text(&render, "CAM FOLLOW"));
+
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CROSS));
+    p3_shell_build_audio_list(&shell, &audio);
+    p3_shell_build_render_list(&shell, &render);
+    EXPECT_TRUE(shell.save.settings.reduced_camera_motion == 1u);
+    EXPECT_TRUE(audio_contains_event(&audio, P3_AUDIO_SFX_UI_MOVE));
+    EXPECT_TRUE(render_contains_text(&render, "CAM LOCK"));
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_LEFT));
+    p3_shell_build_render_list(&shell, &render);
+    EXPECT_TRUE(shell.save.settings.reduced_camera_motion == 0u);
+    EXPECT_TRUE(render_contains_text(&render, "CAM FOLLOW"));
+
+    shell.save.settings.reduced_camera_motion = 9u;
+    p3_shell_build_render_list(&shell, &render);
+    EXPECT_TRUE(render_contains_text(&render, "CAM LOCK"));
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_RIGHT));
+    EXPECT_TRUE(shell.save.settings.reduced_camera_motion == 0u);
 }
 
 static void test_shell_options_difficulty_cycles(void)
@@ -1210,6 +1256,38 @@ static void test_shell_control_scheme_save_load_persistence(void)
     loaded.state = P3_SHELL_OPTIONS;
     p3_shell_build_render_list(&loaded, &render);
     EXPECT_TRUE(render_contains_text(&render, "JUMP SQUARE"));
+}
+
+static void test_shell_camera_motion_save_load_persistence(void)
+{
+    P3StorageFake fake;
+    P3Storage storage;
+    P3Shell shell;
+    P3Shell loaded;
+    P3Input input = {0u, 0u, 0u};
+    P3RenderList render;
+
+    p3_storage_fake_init(&fake);
+    storage = p3_storage_fake_as_storage(&fake);
+
+    p3_shell_init_with_storage(&shell, &storage);
+    shell.state = P3_SHELL_OPTIONS;
+    shell.options_menu_item = P3_OPTIONS_MENU_CAMERA;
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CROSS));
+    EXPECT_TRUE(shell.save.settings.reduced_camera_motion == 1u);
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    shell.state = P3_SHELL_SAVE_LOAD;
+    shell.save_menu_item = P3_SAVE_MENU_SAVE;
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CROSS));
+    EXPECT_TRUE(p3_shell_last_storage_status(&shell) == P3_STORAGE_OK);
+
+    p3_shell_init_with_storage(&loaded, &storage);
+    p3_shell_step(&loaded, input_frame(&input, 0u));
+    EXPECT_TRUE(loaded.save.settings.reduced_camera_motion == 1u);
+    loaded.state = P3_SHELL_OPTIONS;
+    p3_shell_build_render_list(&loaded, &render);
+    EXPECT_TRUE(render_contains_text(&render, "CAM LOCK"));
 }
 
 static void test_shell_control_scheme_maps_gameplay_jump(void)
@@ -5225,12 +5303,14 @@ int main(void)
     test_shell_options_returns_to_main_menu();
     test_shell_options_sound_mute_toggle_audio();
     test_shell_options_control_scheme_cycles();
+    test_shell_options_camera_motion_cycles();
     test_shell_options_difficulty_cycles();
     test_shell_muted_suppresses_gameplay_and_attract_audio();
     test_shell_boot_loaded_mute_suppresses_ui_audio();
     test_shell_sound_mute_save_load_persistence();
     test_shell_difficulty_save_load_persistence();
     test_shell_control_scheme_save_load_persistence();
+    test_shell_camera_motion_save_load_persistence();
     test_shell_control_scheme_maps_gameplay_jump();
     test_shell_sound_mute_does_not_affect_gameplay_or_render_hash();
     test_shell_difficulty_does_not_affect_gameplay_hash();

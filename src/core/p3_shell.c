@@ -329,6 +329,11 @@ static void cycle_control_scheme(P3Shell *shell)
     shell->save.settings.control_scheme = (uint8_t)P3_CONTROL_SCHEME_SQUARE_JUMP;
 }
 
+static void cycle_camera_motion(P3Shell *shell)
+{
+    shell->save.settings.reduced_camera_motion = shell->save.settings.reduced_camera_motion == 0u ? 1u : 0u;
+}
+
 static void step_options(P3Shell *shell, const P3Input *input)
 {
     if ((input->pressed & P3_BUTTON_CIRCLE) != 0u) {
@@ -367,6 +372,12 @@ static void step_options(P3Shell *shell, const P3Input *input)
             reset_idle(shell);
             return;
         }
+        if (shell->options_menu_item == P3_OPTIONS_MENU_CAMERA) {
+            cycle_camera_motion(shell);
+            shell_play_sfx(shell, P3_AUDIO_SFX_UI_MOVE);
+            reset_idle(shell);
+            return;
+        }
         cycle_fidelity(shell, 1);
         shell_play_sfx(shell, P3_AUDIO_SFX_UI_MOVE);
         reset_idle(shell);
@@ -387,6 +398,12 @@ static void step_options(P3Shell *shell, const P3Input *input)
         }
         if (shell->options_menu_item == P3_OPTIONS_MENU_CONTROLS) {
             cycle_control_scheme(shell);
+            shell_play_sfx(shell, P3_AUDIO_SFX_UI_MOVE);
+            reset_idle(shell);
+            return;
+        }
+        if (shell->options_menu_item == P3_OPTIONS_MENU_CAMERA) {
+            cycle_camera_motion(shell);
             shell_play_sfx(shell, P3_AUDIO_SFX_UI_MOVE);
             reset_idle(shell);
             return;
@@ -709,6 +726,11 @@ static const char *control_render_label(uint8_t control_scheme)
     }
 }
 
+static const char *camera_motion_render_label(uint8_t reduced_camera_motion)
+{
+    return reduced_camera_motion == 0u ? "CAM FOLLOW" : "CAM LOCK";
+}
+
 static void push_debug_overlay(const P3Shell *shell, P3RenderList *out, uint32_t base_command_count)
 {
     char row[32];
@@ -823,8 +845,10 @@ void p3_shell_build_render_list(const P3Shell *shell, P3RenderList *out)
         p3_render_push_text(out, 32, 104, shell->save.settings.sound_muted != 0u ? "SOUND OFF" : "SOUND ON", 0x4210u);
         p3_render_push_text(out, 16, 120, shell->options_menu_item == P3_OPTIONS_MENU_CONTROLS ? ">" : " ", 0x7FFFu);
         p3_render_push_text(out, 32, 120, control_render_label(shell->save.settings.control_scheme), 0x4210u);
-        p3_render_push_text(out, 16, 136, shell->options_menu_item == P3_OPTIONS_MENU_DIFFICULTY ? ">" : " ", 0x7FFFu);
-        p3_render_push_text(out, 32, 136, difficulty_render_label(shell->save.settings.difficulty), 0x4210u);
+        p3_render_push_text(out, 16, 136, shell->options_menu_item == P3_OPTIONS_MENU_CAMERA ? ">" : " ", 0x7FFFu);
+        p3_render_push_text(out, 32, 136, camera_motion_render_label(shell->save.settings.reduced_camera_motion), 0x4210u);
+        p3_render_push_text(out, 16, 152, shell->options_menu_item == P3_OPTIONS_MENU_DIFFICULTY ? ">" : " ", 0x7FFFu);
+        p3_render_push_text(out, 32, 152, difficulty_render_label(shell->save.settings.difficulty), 0x4210u);
         break;
     case P3_SHELL_ATTRACT:
         p3_game_build_render_list(&shell->game, out);
