@@ -1,15 +1,16 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-45 implemented and headless-verified.
+Status: Milestones 0-45 implemented and headless-verified; Milestone 46 in
+progress.
 
 Current pass scope:
 
-- Pause now renders explicit actions and supports deterministic in-run restart.
+- Add pause-to-options routing that returns to pause without advancing gameplay.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: completed.
+Result: in progress.
 
 Latest headless verification:
 
@@ -2280,3 +2281,38 @@ Implemented runtime behavior:
   level retention, storage isolation, completion-state cleanup, and title exit.
 - Full headless validation passed with host tests, Docker PS1 build, CD image
   generation, and artifact validation; DuckStation was not launched.
+
+## Milestone 46: Pause Options Return Path
+
+Goal: let the player open Options from Pause and return to Pause, without
+resuming, restarting, saving, or advancing gameplay while the options screen is
+open.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 46.1 | Milestone plan and red-team notes | Reviewable doc commit | `docs: plan pause options return path` |
+| 46.2 | Pause render shows Triangle Options inside the safe overlay | Host tests cover pause action text and command count | `core: render pause options action` |
+| 46.3 | Options records its caller and Circle returns to Pause or Main Menu appropriately | Host tests cover pause->options->pause, main->options->main, audio, no storage, and frozen gameplay | `core: route options back to caller` |
+| 46.4 | Artifact validation and full evidence recorded | `./scripts/build-all.sh` | `docs: record pause options return path` |
+
+Red-team notes and resolutions:
+
+- Concern: Options currently always returns to Main Menu.
+  Resolution: `P3Shell` records the options caller and routes Circle back to
+  Pause when Options was opened from Pause.
+- Concern: options from pause could accidentally resume or advance gameplay.
+  Resolution: `P3_SHELL_OPTIONS` still does not step `P3Game`; tests assert the
+  frame and player state remain frozen while changing options.
+- Concern: pause options could create another memory-card write path.
+  Resolution: this slice adds no storage calls; settings remain in memory until
+  the explicit save paths are used.
+- Concern: adding Triangle Options could crowd the pause overlay.
+  Resolution: grow the existing overlay vertically and keep the bottom text row
+  inside the 320x240-safe area.
+- Concern: main-menu Options behavior could regress.
+  Resolution: tests keep Main Menu -> Options -> Circle returning to Main Menu.
+- Concern: emulator proof would conflict with the Johnny long-run test.
+  Resolution: verification remains host/Docker/headless only; DuckStation is
+  not launched.
