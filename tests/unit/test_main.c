@@ -2315,6 +2315,131 @@ static void test_shell_pause_save_prompt_rendering(void)
     EXPECT_TRUE(render_contains_text(&render, "SAVE failed"));
 }
 
+static void test_shell_pause_save_action_persists_without_resuming(void)
+{
+    P3StorageFake fake;
+    P3Storage storage;
+    P3Shell shell;
+    P3Input input = {0u, 0u, 0u};
+    P3AudioList audio;
+    P3RenderList render;
+    P3SaveData loaded;
+
+    p3_storage_fake_init(&fake);
+    storage = p3_storage_fake_as_storage(&fake);
+
+    p3_shell_init_with_storage(&shell, &storage);
+    shell.state = P3_SHELL_PAUSE;
+    shell.save.settings.default_tier = (uint8_t)P3_FIDELITY_MONO;
+    shell.save.settings.difficulty = 2u;
+    EXPECT_TRUE(p3_scores_insert(&shell.save.scores, 4242, "DOG"));
+    shell.game.frame = 33u;
+    shell.game.score = 777u;
+    shell.game.player_x = 101;
+    shell.game.player_y = 144;
+
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_SQUARE));
+    p3_shell_build_audio_list(&shell, &audio);
+    p3_shell_build_render_list(&shell, &render);
+
+    EXPECT_TRUE(shell.state == P3_SHELL_PAUSE);
+    EXPECT_TRUE(shell.pause_save_attempted == 1u);
+    EXPECT_TRUE(p3_shell_last_storage_status(&shell) == P3_STORAGE_OK);
+    EXPECT_TRUE(fake.has_save);
+    EXPECT_TRUE(shell.game.frame == 33u);
+    EXPECT_TRUE(shell.game.score == 777u);
+    EXPECT_TRUE(shell.game.player_x == 101);
+    EXPECT_TRUE(shell.game.player_y == 144);
+    EXPECT_TRUE(audio_contains_event(&audio, P3_AUDIO_SFX_UI_CONFIRM));
+    EXPECT_TRUE(render_contains_text(&render, "SAVE ok"));
+    EXPECT_TRUE(p3_storage_load(&storage, &loaded) == P3_STORAGE_OK);
+    EXPECT_TRUE(loaded.settings.default_tier == (uint8_t)P3_FIDELITY_MONO);
+    EXPECT_TRUE(loaded.settings.difficulty == 2u);
+    EXPECT_TRUE(loaded.scores.count == 1u);
+    if (loaded.scores.count == 1u) {
+        const P3ScoreEntry *entry = p3_scores_entry(&loaded.scores, 0u);
+        EXPECT_TRUE(entry != 0);
+        if (entry != 0) {
+            EXPECT_TRUE(entry->value == 4242);
+            EXPECT_TRUE(strcmp(entry->name, "DOG") == 0);
+        }
+    }
+}
+
+static void test_shell_pause_save_action_failure_paths(void)
+{
+    P3StorageFake fake;
+    P3Storage storage;
+    P3Shell shell;
+    P3Shell no_storage_shell;
+    P3Shell muted_shell;
+    P3Input input = {0u, 0u, 0u};
+    P3AudioList audio;
+    P3RenderList render;
+
+    p3_storage_fake_init(&fake);
+    fake.fail_save = 1;
+    storage = p3_storage_fake_as_storage(&fake);
+
+    p3_shell_init_with_storage(&shell, &storage);
+    shell.state = P3_SHELL_PAUSE;
+    shell.game.frame = 55u;
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_SQUARE));
+    p3_shell_build_audio_list(&shell, &audio);
+    p3_shell_build_render_list(&shell, &render);
+    EXPECT_TRUE(shell.state == P3_SHELL_PAUSE);
+    EXPECT_TRUE(shell.pause_save_attempted == 1u);
+    EXPECT_TRUE(p3_shell_last_storage_status(&shell) == P3_STORAGE_FAILED);
+    EXPECT_TRUE(fake.has_save == 0);
+    EXPECT_TRUE(shell.game.frame == 55u);
+    EXPECT_TRUE(audio_contains_event(&audio, P3_AUDIO_SFX_UI_CONFIRM));
+    EXPECT_TRUE(render_contains_text(&render, "SAVE failed"));
+
+    input_frame(&input, 0u);
+    p3_shell_init(&no_storage_shell);
+    no_storage_shell.state = P3_SHELL_PAUSE;
+    p3_shell_step(&no_storage_shell, input_frame(&input, P3_BUTTON_SQUARE));
+    p3_shell_build_render_list(&no_storage_shell, &render);
+    EXPECT_TRUE(no_storage_shell.state == P3_SHELL_PAUSE);
+    EXPECT_TRUE(no_storage_shell.pause_save_attempted == 1u);
+    EXPECT_TRUE(p3_shell_last_storage_status(&no_storage_shell) == P3_STORAGE_FAILED);
+    EXPECT_TRUE(render_contains_text(&render, "SAVE failed"));
+
+    input_frame(&input, 0u);
+    p3_shell_init(&muted_shell);
+    muted_shell.state = P3_SHELL_PAUSE;
+    muted_shell.save.settings.sound_muted = 1u;
+    p3_shell_step(&muted_shell, input_frame(&input, P3_BUTTON_SQUARE));
+    p3_shell_build_audio_list(&muted_shell, &audio);
+    EXPECT_TRUE(muted_shell.state == P3_SHELL_PAUSE);
+    EXPECT_TRUE(muted_shell.pause_save_attempted == 1u);
+    EXPECT_TRUE(audio.count == 0u);
+}
+
+static void test_shell_pause_save_prompt_clears_on_reentry(void)
+{
+    P3Shell shell;
+    P3Input input = {0u, 0u, 0u};
+    P3RenderList render;
+
+    p3_shell_init(&shell);
+    shell.state = P3_SHELL_PAUSE;
+    shell.pause_save_attempted = 1u;
+    shell.storage_status = P3_STORAGE_FAILED;
+
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_START));
+    EXPECT_TRUE(shell.state == P3_SHELL_GAMEPLAY);
+    EXPECT_TRUE(shell.pause_save_attempted == 1u);
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_START));
+    EXPECT_TRUE(shell.state == P3_SHELL_PAUSE);
+    EXPECT_TRUE(shell.pause_save_attempted == 0u);
+    p3_shell_build_render_list(&shell, &render);
+    EXPECT_TRUE(!render_contains_text(&render, "SAVE failed"));
+    EXPECT_TRUE(!render_contains_text(&render, "SAVE ok"));
+}
+
 static void test_shell_audio_read_clear_and_held_edges(void)
 {
     P3Shell shell;
@@ -5557,6 +5682,9 @@ int main(void)
     test_shell_pause_restart_action();
     test_shell_pause_options_return_path();
     test_shell_pause_save_prompt_rendering();
+    test_shell_pause_save_action_persists_without_resuming();
+    test_shell_pause_save_action_failure_paths();
+    test_shell_pause_save_prompt_clears_on_reentry();
     test_shell_audio_read_clear_and_held_edges();
     test_shell_audio_does_not_affect_render_or_game_hash();
     test_shell_audio_debug_overlay_toggle_stays_silent();

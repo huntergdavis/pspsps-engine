@@ -680,6 +680,10 @@ void p3_shell_step(P3Shell *shell, const P3Input *input)
             shell_play_sfx(shell, P3_AUDIO_SFX_UI_CONFIRM);
             go_options(shell, P3_SHELL_PAUSE);
             return;
+        } else if ((input->pressed & P3_BUTTON_SQUARE) != 0u) {
+            shell->storage_status = p3_storage_save(shell->storage, &shell->save);
+            shell->pause_save_attempted = 1u;
+            shell_play_sfx(shell, P3_AUDIO_SFX_UI_CONFIRM);
         } else if ((input->pressed & P3_BUTTON_CIRCLE) != 0u) {
             shell_play_sfx(shell, P3_AUDIO_SFX_UI_BACK);
             go_title(shell);
