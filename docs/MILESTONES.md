@@ -1,16 +1,16 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-20 implemented and headless-verified; Milestone 21 in progress.
+Status: Milestones 0-21 implemented and headless-verified.
 
 Current pass scope:
 
-- Loaded level direct pickup entities will update the HUD score/treat counters
+- Loaded level direct pickup entities now update the HUD score/treat counters
   once and disappear from the render list after collection.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: in progress.
+Result: completed.
 
 Latest headless verification:
 
@@ -29,7 +29,7 @@ Passed:
   storage/SPI symbols, tile collision helper symbols, sprite VRAM budget, and
   text/data/bss budget, plus `P2D` bundle headers/chunks/CRCs/budgets and PS1
   CD probe symbols.
-- Latest PS1 ELF size: text 52280, data 30, bss 66736, total 119046 bytes.
+- Latest PS1 ELF size: text 53136, data 30, bss 66736, total 119902 bytes.
 - Latest sprite asset budget: 4 sprites, 46 frames, 23808-byte atlas, 128-byte
   CLUTs, 23936 bytes total VRAM.
 - Latest P2D bundle budget: `COMMON.P2D` 32768 bytes / 4 chunks,
@@ -797,3 +797,21 @@ Red-team notes and resolutions:
 - Concern: emulator proof would conflict with the Johnny long-run test.
   Resolution: verification remains host/Docker/headless only; DuckStation is not
   launched.
+
+Implemented runtime behavior:
+
+- `P3Game` now owns a 64-entry loaded-level entity collection bitset that resets
+  on game init or loaded-level install without mutating parsed `P3Level` data.
+- Direct static pickups classify by entity kind: `kibble` gives 100 points and
+  1 treat, `big_kibble` gives 500 points and 5 treats, and `zoomies_treat`
+  gives 1000 points and 1 treat.
+- Pickup overlap uses the same 16x16 player/entity AABB convention as the
+  loaded-level collision slices and applies rewards only once per entity.
+- Collected direct pickups are skipped by the loaded-level render path, while
+  non-pickup entities remain visible even if they overlap the player.
+- Loaded-level state hashes include the collection bitset; no-level gameplay
+  skips that hash field so the legacy fallback replay hash remains asserted.
+- Host tests cover multi-pickup one-shot rewards, non-pickup overlap, collected
+  sprite suppression, non-pickup render preservation, and HUD text after pickup.
+- Full headless validation passed with host tests, Docker PS1 build, CD image
+  generation, and artifact validation; DuckStation was not launched.
