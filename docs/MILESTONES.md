@@ -1,16 +1,16 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-47 implemented and headless-verified.
+Status: Milestones 0-47 implemented and headless-verified; Milestone 48 in
+progress.
 
 Current pass scope:
 
-- Options now exposes persisted Easy/Normal/Hard difficulty without changing
-  gameplay balance.
+- Make title/menu subscreens consistently idle into attract mode.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: completed.
+Result: in progress.
 
 Latest headless verification:
 
@@ -2384,3 +2384,36 @@ Implemented runtime behavior:
   helper in shared shell sources.
 - Full headless validation passed with host tests, Docker PS1 build, CD image
   generation, and artifact validation; DuckStation was not launched.
+
+## Milestone 48: Submenu Idle Attract Coverage
+
+Goal: make every title/menu subscreen that is part of the idle shell actually
+enter attract mode after 30 seconds, while preserving paused gameplay when
+Options was opened from Pause.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 48.1 | Milestone plan and red-team notes | Reviewable doc commit | `docs: plan submenu idle attract coverage` |
+| 48.2 | Save/Load and main-menu Options run the shared idle timer | Host tests cover 30-second idle to attract from both states | `core: route submenu idle timer` |
+| 48.3 | Pause-opened Options is excluded from idle-to-attract | Host tests cover frozen gameplay and no attract transition from pause options | `core: keep pause options out of attract` |
+| 48.4 | Artifact validation and full evidence recorded | `./scripts/build-all.sh` | `docs: record submenu idle attract coverage` |
+
+Red-team notes and resolutions:
+
+- Concern: `state_can_idle_to_attract` names Save/Load and Options, but those
+  switch cases return before the shared idle timer runs. Resolution: route
+  unhandled idle frames in both states through `step_idle_timer`.
+- Concern: Options opened from Pause must not abandon paused gameplay and start
+  attract. Resolution: make idle eligibility depend on the shell context, not
+  just the enum state, and exclude `options_return_state == P3_SHELL_PAUSE`.
+- Concern: storage save/load actions could run and then immediately enter
+  attract on the same frame. Resolution: any pressed input still resets idle
+  before the threshold can advance.
+- Concern: failed or missing memory-card status could be hidden by attract.
+  Resolution: the status remains visible while the player is active; only 30
+  seconds of no input enters attract, matching title/menu policy.
+- Concern: emulator proof would conflict with the Johnny long-run test.
+  Resolution: verification remains host/Docker/headless only; DuckStation is
+  not launched.
