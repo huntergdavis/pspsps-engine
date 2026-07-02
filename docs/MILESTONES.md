@@ -1,6 +1,6 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-29 implemented and headless-verified; Milestone 30 in progress.
+Status: Milestones 0-30 implemented and headless-verified.
 
 Current pass scope:
 
@@ -9,7 +9,7 @@ Current pass scope:
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: in progress.
+Result: completed.
 
 Latest headless verification:
 
@@ -20,15 +20,15 @@ Latest headless verification:
 Passed:
 
 - Host CTest suite: `p3_unit_tests` and `assetc_initial_sprites`.
-- Docker PS1 build: `build-ps1/pspsps.exe` at 58 KB.
-- Docker CD image generation: `pspsps.bin` at 182 KB and `pspsps.cue`.
+- Docker PS1 build: `build-ps1/pspsps.exe` at 60 KB.
+- Docker CD image generation: `pspsps.bin` at 184 KB and `pspsps.cue`.
 - Artifact validator: executable/image layout, PS1 runtime symbols, generated
   sprite asset artifacts, runtime P2D sprite loading symbols, rejection of
   embedded atlas/CLUT symbols, runtime P2D level loading symbols, PS1
   storage/SPI symbols, tile collision helper symbols, sprite VRAM budget, and
   text/data/bss budget, plus `P2D` bundle headers/chunks/CRCs/budgets and PS1
   CD probe symbols.
-- Latest PS1 ELF size: text 56920, data 30, bss 66736, total 123686 bytes.
+- Latest PS1 ELF size: text 57932, data 30, bss 66736, total 124698 bytes.
 - Latest sprite asset budget: 4 sprites, 46 frames, 23808-byte atlas, 128-byte
   CLUTs, 23936 bytes total VRAM.
 - Latest P2D bundle budget: `COMMON.P2D` 32768 bytes / 4 chunks,
@@ -1306,3 +1306,24 @@ Red-team notes and resolutions:
 - Concern: emulator proof would conflict with the Johnny long-run test.
   Resolution: verification remains host/Docker/headless only; DuckStation is
   not launched.
+
+Implemented runtime behavior:
+
+- Loaded-level `lift` entities now use a deterministic vertical bob derived
+  from `P3Game.frame` and entity index, with 32 pixels of travel over a
+  120-frame period.
+- Falling movement checks crossed lift tops after trampoline bounce checks and
+  before solid tile floors, then lands the player on the post-step lift top.
+- Grounded players ride a lift's vertical delta while their feet are exactly on
+  the current lift top and their horizontal bounds overlap the lift.
+- Walking off the lift clears grounded state through the existing loaded-level
+  edge-fall path; side misses do not attach or land on lifts.
+- Loaded-level rendering draws `lift` sprites at the same frame-derived moving
+  Y position used by collision, including when the camera is scrolled.
+- No-level gameplay skips lift behavior and keeps the existing no-level replay
+  hash assertions.
+- Host tests cover falling landing, upward/downward riding, side miss,
+  walk-off release, moving render coordinates, scrolled camera render
+  coordinates, and no-level replay stability.
+- Full headless validation passed with host tests, Docker PS1 build, CD image
+  generation, and artifact validation; DuckStation was not launched.
