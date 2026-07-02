@@ -2266,6 +2266,29 @@ static void configure_hazard_level(P3Level *level, const char *hazard_kind)
     level->prop_count = 0u;
 }
 
+static void configure_moving_hazard_level(P3Level *level, const char *hazard_kind)
+{
+    level->height_tiles = 8u;
+    level->spawn_x = 1u;
+    level->spawn_y = 2u;
+    level->goal_x = 7u;
+    level->goal_y = 6u;
+    level->checkpoint_count = 0u;
+    level->tile_span_count = 1u;
+    level->tile_cell_count = 8u;
+    level->tile_spans[0].x = 0u;
+    level->tile_spans[0].y = 3u;
+    level->tile_spans[0].len = 8u;
+    level->tile_spans[0].kind = 0u;
+    strcpy(level->entity_kinds[0], hazard_kind);
+    level->entity_count = 1u;
+    level->entities[0].x = 4u;
+    level->entities[0].y = 2u;
+    level->entities[0].kind = 0u;
+    level->entities[0].prop_count = 0u;
+    level->prop_count = 0u;
+}
+
 static void test_game_loaded_level_hazard_ids_respawn_on_contact(void)
 {
     const char *hazards[] = {"prickle", "boneling", "chaser", "springer", "rollo", "swooper"};
@@ -2291,6 +2314,137 @@ static void test_game_loaded_level_hazard_ids_respawn_on_contact(void)
         EXPECT_TRUE(game.player_on_ground == 1u);
         EXPECT_TRUE(game.respawn_count == 1u);
     }
+}
+
+static void test_game_loaded_level_ground_hazard_patrol_contact(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3Input input = {0u, 0u, 0u};
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    configure_moving_hazard_level(&level, "boneling");
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    game.frame = (P3_HAZARD_PATROL_PERIOD_FRAMES / 2u) - 1u;
+    game.player_x = 32;
+    game.player_y = 32;
+    game.player_vy = 0;
+    game.player_on_ground = 1u;
+
+    p3_game_step(&game, input_frame(&input, 0u));
+
+    EXPECT_TRUE(game.respawn_count == 1u);
+    EXPECT_TRUE(game.player_x == 16);
+    EXPECT_TRUE(game.player_y == 32);
+}
+
+static void test_game_loaded_level_static_prickle_does_not_patrol(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3Input input = {0u, 0u, 0u};
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    configure_moving_hazard_level(&level, "prickle");
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    game.frame = (P3_HAZARD_PATROL_PERIOD_FRAMES / 2u) - 1u;
+    game.player_x = 32;
+    game.player_y = 32;
+    game.player_vy = 0;
+    game.player_on_ground = 1u;
+
+    p3_game_step(&game, input_frame(&input, 0u));
+
+    EXPECT_TRUE(game.respawn_count == 0u);
+    EXPECT_TRUE(game.player_x == 32);
+}
+
+static void test_game_loaded_level_springer_hop_contact(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3Input input = {0u, 0u, 0u};
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    configure_moving_hazard_level(&level, "springer");
+    level.tile_span_count = 0u;
+    level.tile_cell_count = 0u;
+    level.entities[0].x = 1u;
+    level.entities[0].y = 4u;
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    game.frame = (P3_SPRINGER_HOP_PERIOD_FRAMES / 2u) - 1u;
+    game.player_x = 16;
+    game.player_y = 40;
+    game.player_vy = 0;
+    game.player_on_ground = 0u;
+
+    p3_game_step(&game, input_frame(&input, 0u));
+
+    EXPECT_TRUE(game.respawn_count == 1u);
+}
+
+static void test_game_loaded_level_swooper_weave_contact(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3Input input = {0u, 0u, 0u};
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    configure_moving_hazard_level(&level, "swooper");
+    level.tile_span_count = 0u;
+    level.tile_cell_count = 0u;
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    game.frame = (P3_SWOOPER_WEAVE_PERIOD_FRAMES / 2u) - 1u;
+    game.player_x = 32;
+    game.player_y = 48;
+    game.player_vy = 0;
+    game.player_on_ground = 0u;
+
+    p3_game_step(&game, input_frame(&input, 0u));
+
+    EXPECT_TRUE(game.respawn_count == 1u);
+}
+
+static void test_game_loaded_level_star_suppresses_moving_hazard(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3Input input = {0u, 0u, 0u};
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    configure_moving_hazard_level(&level, "boneling");
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    game.frame = (P3_HAZARD_PATROL_PERIOD_FRAMES / 2u) - 1u;
+    game.player_x = 32;
+    game.player_y = 32;
+    game.player_vy = 0;
+    game.player_on_ground = 1u;
+    game.star_frames = 2u;
+
+    p3_game_step(&game, input_frame(&input, 0u));
+
+    EXPECT_TRUE(game.respawn_count == 0u);
+    EXPECT_TRUE(game.star_frames == 1u);
 }
 
 static void test_game_loaded_level_hazard_respawns_at_checkpoint_preserving_state(void)
@@ -2831,6 +2985,11 @@ int main(void)
     test_game_loaded_level_lift_requires_top_overlap();
     test_game_render_loaded_lift_entity_moves();
     test_game_loaded_level_hazard_ids_respawn_on_contact();
+    test_game_loaded_level_ground_hazard_patrol_contact();
+    test_game_loaded_level_static_prickle_does_not_patrol();
+    test_game_loaded_level_springer_hop_contact();
+    test_game_loaded_level_swooper_weave_contact();
+    test_game_loaded_level_star_suppresses_moving_hazard();
     test_game_loaded_level_hazard_respawns_at_checkpoint_preserving_state();
     test_game_loaded_level_non_hazard_overlap_does_not_respawn();
     test_game_loaded_level_star_bone_suppresses_hazards_until_expiry();

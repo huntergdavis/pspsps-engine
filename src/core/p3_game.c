@@ -105,6 +105,7 @@ static int game_has_loaded_level(const P3Game *game)
     return game->level != 0 && game->level->loaded != 0u;
 }
 
+static int16_t lift_surface_y_at(const P3LevelEntity *entity, uint32_t frame, uint16_t index);
 static int player_has_loaded_floor(const P3Game *game, int16_t *out_top_y);
 static void update_camera(P3Game *game);
 
@@ -213,6 +214,96 @@ static int entity_kind_is_hazard(const char *kind)
            strcmp(kind, "swooper") == 0;
 }
 
+static int entity_kind_uses_ground_patrol(const char *kind)
+{
+    if (kind == 0) {
+        return 0;
+    }
+    return strcmp(kind, "boneling") == 0 ||
+           strcmp(kind, "chaser") == 0 ||
+           strcmp(kind, "rollo") == 0;
+}
+
+static int16_t triangle_offset_at(uint32_t frame, uint16_t index, uint32_t period, int16_t travel)
+{
+    uint32_t phase;
+    uint32_t half_period;
+    uint32_t travel_phase;
+
+    if (period == 0u || travel <= 0) {
+        return 0;
+    }
+
+    phase = (frame + (uint32_t)index * 11u) % period;
+    half_period = period / 2u;
+    if (half_period == 0u) {
+        return 0;
+    }
+    travel_phase = phase <= half_period ? phase : period - phase;
+    return (int16_t)((int32_t)travel_phase * travel / (int32_t)half_period);
+}
+
+static int16_t clamp_entity_x_to_level(const P3Game *game, int16_t x)
+{
+    int16_t max_x = (int16_t)(level_world_width(game) - P3_TILE_SIZE);
+
+    if (x < 0) {
+        return 0;
+    }
+    if (x > max_x) {
+        return max_x;
+    }
+    return x;
+}
+
+static void loaded_entity_position_at(
+    const P3Game *game,
+    const P3LevelEntity *entity,
+    const char *kind,
+    uint16_t index,
+    uint32_t frame,
+    int16_t *out_x,
+    int16_t *out_y
+)
+{
+    int16_t x = (int16_t)(entity->x * P3_TILE_SIZE);
+    int16_t y = (int16_t)(entity->y * P3_TILE_SIZE);
+
+    if (strcmp(kind, "lift") == 0) {
+        y = lift_surface_y_at(entity, frame, index);
+    } else if (entity_kind_uses_ground_patrol(kind)) {
+        x = (int16_t)(x - triangle_offset_at(
+                              frame,
+                              index,
+                              P3_HAZARD_PATROL_PERIOD_FRAMES,
+                              P3_HAZARD_PATROL_PIXELS
+                          ));
+    } else if (strcmp(kind, "springer") == 0) {
+        y = (int16_t)(y - triangle_offset_at(
+                              frame,
+                              index,
+                              P3_SPRINGER_HOP_PERIOD_FRAMES,
+                              P3_SPRINGER_HOP_PIXELS
+                          ));
+    } else if (strcmp(kind, "swooper") == 0) {
+        x = (int16_t)(x - triangle_offset_at(
+                              frame,
+                              index,
+                              P3_SWOOPER_WEAVE_PERIOD_FRAMES,
+                              P3_SWOOPER_WEAVE_X_PIXELS
+                          ));
+        y = (int16_t)(y + triangle_offset_at(
+                              frame,
+                              index,
+                              P3_SWOOPER_WEAVE_PERIOD_FRAMES,
+                              P3_SWOOPER_WEAVE_Y_PIXELS
+                          ));
+    }
+
+    *out_x = clamp_entity_x_to_level(game, x);
+    *out_y = y;
+}
+
 static const char *entity_prop_value(const P3Level *level, uint16_t entity_index, const char *key)
 {
     if (level == 0 || key == 0 || entity_index >= level->entity_count) {
@@ -244,6 +335,32 @@ static int entity_overlaps_player(const P3Game *game, const P3LevelEntity *entit
            game->player_x <= entity_right &&
            player_bottom_y(game) >= entity_top &&
            game->player_y <= entity_bottom;
+}
+
+static int positioned_entity_overlaps_player(const P3Game *game, int16_t entity_left, int16_t entity_top)
+{
+    int16_t entity_right = (int16_t)(entity_left + P3_TILE_SIZE - 1);
+    int16_t entity_bottom = (int16_t)(entity_top + P3_TILE_SIZE - 1);
+
+    return player_right_x(game) >= entity_left &&
+           game->player_x <= entity_right &&
+           player_bottom_y(game) >= entity_top &&
+           game->player_y <= entity_bottom;
+}
+
+static int loaded_entity_overlaps_player_at(
+    const P3Game *game,
+    const P3LevelEntity *entity,
+    const char *kind,
+    uint16_t index,
+    uint32_t frame
+)
+{
+    int16_t entity_x;
+    int16_t entity_y;
+
+    loaded_entity_position_at(game, entity, kind, index, frame, &entity_x, &entity_y);
+    return positioned_entity_overlaps_player(game, entity_x, entity_y);
 }
 
 static int goal_overlaps_player(const P3Game *game)
@@ -402,7 +519,8 @@ static int respawn_if_loaded_hazard_overlap(P3Game *game)
         const P3LevelEntity *entity = &game->level->entities[i];
         const char *kind = p3_level_entity_kind(game->level, entity->kind);
 
-        if (!entity_kind_is_hazard(kind) || !entity_overlaps_player(game, entity)) {
+        if (!entity_kind_is_hazard(kind) ||
+            !loaded_entity_overlaps_player_at(game, entity, kind, i, game->frame + 1u)) {
             continue;
         }
 
