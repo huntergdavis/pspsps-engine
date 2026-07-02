@@ -240,8 +240,12 @@ static int entity_kind_uses_ground_patrol(const char *kind)
         return 0;
     }
     return strcmp(kind, "boneling") == 0 ||
-           strcmp(kind, "chaser") == 0 ||
            strcmp(kind, "rollo") == 0;
+}
+
+static int16_t abs_i16(int16_t value)
+{
+    return value < 0 ? (int16_t)-value : value;
 }
 
 static int16_t triangle_offset_at(uint32_t frame, uint16_t index, uint32_t period, int16_t travel)
@@ -276,6 +280,34 @@ static int16_t clamp_entity_x_to_level(const P3Game *game, int16_t x)
     return x;
 }
 
+static int16_t chaser_x_at(const P3Game *game, int16_t x, int16_t y)
+{
+    int16_t player_center_x = (int16_t)(game->player_x + P3_PLAYER_COLLISION_W / 2);
+    int16_t player_center_y = (int16_t)(game->player_y + P3_PLAYER_COLLISION_H / 2);
+    int16_t chaser_center_x = (int16_t)(x + P3_TILE_SIZE / 2);
+    int16_t chaser_center_y = (int16_t)(y + P3_TILE_SIZE / 2);
+    int16_t dx = (int16_t)(player_center_x - chaser_center_x);
+    int16_t dy = (int16_t)(player_center_y - chaser_center_y);
+    int16_t travel;
+
+    if (abs_i16(dx) > P3_CHASER_ALERT_X_PIXELS ||
+        abs_i16(dy) > P3_CHASER_ALERT_Y_PIXELS) {
+        return x;
+    }
+
+    travel = abs_i16(dx);
+    if (travel > P3_CHASER_LUNGE_PIXELS) {
+        travel = P3_CHASER_LUNGE_PIXELS;
+    }
+    if (dx < 0) {
+        return (int16_t)(x - travel);
+    }
+    if (dx > 0) {
+        return (int16_t)(x + travel);
+    }
+    return x;
+}
+
 static void loaded_entity_position_at(
     const P3Game *game,
     const P3LevelEntity *entity,
@@ -291,6 +323,8 @@ static void loaded_entity_position_at(
 
     if (strcmp(kind, "lift") == 0) {
         y = lift_surface_y_at(entity, frame, index);
+    } else if (strcmp(kind, "chaser") == 0) {
+        x = chaser_x_at(game, x, y);
     } else if (entity_kind_uses_ground_patrol(kind)) {
         x = (int16_t)(x - triangle_offset_at(
                               frame,

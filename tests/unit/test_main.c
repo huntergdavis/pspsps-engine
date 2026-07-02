@@ -2520,6 +2520,92 @@ static void test_game_render_loaded_moving_hazard_entities(void)
     }
 }
 
+static void test_game_loaded_level_chaser_lunges_left_on_alert(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3Input input = {0u, 0u, 0u};
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    configure_moving_hazard_level(&level, "chaser");
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    game.player_x = 25;
+    game.player_y = 32;
+    game.player_vy = 0;
+    game.player_on_ground = 1u;
+
+    p3_game_step(&game, input_frame(&input, 0u));
+
+    EXPECT_TRUE(game.respawn_count == 1u);
+    EXPECT_TRUE(game.player_x == 16);
+    EXPECT_TRUE(game.player_y == 32);
+}
+
+static void test_game_loaded_level_chaser_lunges_right_on_alert(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3Input input = {0u, 0u, 0u};
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    configure_moving_hazard_level(&level, "chaser");
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    game.player_x = 96;
+    game.player_y = 32;
+    game.player_vy = 0;
+    game.player_on_ground = 1u;
+
+    p3_game_step(&game, input_frame(&input, 0u));
+
+    EXPECT_TRUE(game.respawn_count == 1u);
+    EXPECT_TRUE(game.player_x == 16);
+    EXPECT_TRUE(game.player_y == 32);
+}
+
+static void test_game_render_loaded_chaser_lunge_position(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3RenderList render;
+    const P3RenderCommand *chaser;
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    configure_moving_hazard_level(&level, "chaser");
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    game.player_x = 25;
+    game.player_y = 32;
+    p3_game_build_render_list(&game, &render);
+    chaser = render_find_command(&render, P3_RENDER_SPRITE, "chaser");
+
+    EXPECT_TRUE(chaser != 0);
+    if (chaser != 0) {
+        EXPECT_TRUE(chaser->x == 40);
+        EXPECT_TRUE(chaser->y == 32);
+    }
+
+    game.player_x = 96;
+    p3_game_build_render_list(&game, &render);
+    chaser = render_find_command(&render, P3_RENDER_SPRITE, "chaser");
+
+    EXPECT_TRUE(chaser != 0);
+    if (chaser != 0) {
+        EXPECT_TRUE(chaser->x == 88);
+        EXPECT_TRUE(chaser->y == 32);
+    }
+}
+
 static void test_game_loaded_level_stomps_ground_hazard(void)
 {
     TestLevelPayloads payloads;
@@ -3272,6 +3358,9 @@ int main(void)
     test_game_loaded_level_swooper_weave_contact();
     test_game_loaded_level_star_suppresses_moving_hazard();
     test_game_render_loaded_moving_hazard_entities();
+    test_game_loaded_level_chaser_lunges_left_on_alert();
+    test_game_loaded_level_chaser_lunges_right_on_alert();
+    test_game_render_loaded_chaser_lunge_position();
     test_game_loaded_level_stomps_ground_hazard();
     test_game_loaded_level_stomps_springer_hop();
     test_game_loaded_level_stomps_swooper_weave();
