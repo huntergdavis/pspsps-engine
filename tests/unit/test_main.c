@@ -714,6 +714,36 @@ static void test_shell_options_cycles_fidelity(void)
     EXPECT_TRUE(shell.state == P3_SHELL_MAIN_MENU);
 }
 
+static void test_shell_debug_overlay_toggle_does_not_stop_gameplay(void)
+{
+    P3Shell shell;
+    P3Input input = {0u, 0u, 0u};
+    P3DebugStats stats = {123456u, 7u, 0x42u};
+
+    p3_shell_init(&shell);
+    shell.state = P3_SHELL_GAMEPLAY;
+    EXPECT_TRUE(shell.debug_overlay_enabled == 0u);
+
+    p3_shell_set_debug_stats(&shell, &stats);
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_SELECT | P3_BUTTON_RIGHT));
+    EXPECT_TRUE(shell.debug_overlay_enabled == 1u);
+    EXPECT_TRUE(shell.game.frame == 1u);
+    EXPECT_TRUE(shell.game.player_x == 34);
+    EXPECT_TRUE(shell.debug_stats.memory_high_water_bytes == 123456u);
+    EXPECT_TRUE(shell.debug_stats.vram_pages_used == 7u);
+    EXPECT_TRUE(shell.debug_stats.last_fatal_code == 0x42u);
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_SELECT));
+    EXPECT_TRUE(shell.debug_overlay_enabled == 0u);
+    EXPECT_TRUE(shell.game.frame == 3u);
+
+    p3_shell_set_debug_stats(&shell, 0);
+    EXPECT_TRUE(shell.debug_stats.memory_high_water_bytes == 0u);
+    EXPECT_TRUE(shell.debug_stats.vram_pages_used == 0u);
+    EXPECT_TRUE(shell.debug_stats.last_fatal_code == 0u);
+}
+
 static void test_shell_start_game_uses_installed_level(void)
 {
     TestLevelPayloads payloads;
@@ -1135,6 +1165,7 @@ int main(void)
     test_shell_high_scores_render_records();
     test_shell_high_scores_render_empty();
     test_shell_options_cycles_fidelity();
+    test_shell_debug_overlay_toggle_does_not_stop_gameplay();
     test_shell_start_game_uses_installed_level();
     test_shell_vertical_slice_flow();
     test_scores_higher_better_stable_ties();

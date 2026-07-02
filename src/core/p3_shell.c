@@ -118,6 +118,7 @@ void p3_shell_init_with_storage(P3Shell *shell, P3Storage *storage)
     shell->state = P3_SHELL_BOOT;
     shell->menu_item = P3_MENU_START_GAME;
     shell->save_menu_item = P3_SAVE_MENU_SAVE;
+    shell->debug_overlay_enabled = 0u;
     shell->idle_frames = 0u;
     shell->attract_frames = 0u;
     p3_game_init(&shell->game);
@@ -125,6 +126,9 @@ void p3_shell_init_with_storage(P3Shell *shell, P3Storage *storage)
     p3_save_defaults(&shell->save);
     shell->storage = storage;
     shell->storage_status = P3_STORAGE_NO_SAVE;
+    shell->debug_stats.memory_high_water_bytes = 0u;
+    shell->debug_stats.vram_pages_used = 0u;
+    shell->debug_stats.last_fatal_code = 0u;
 }
 
 void p3_shell_set_level(P3Shell *shell, const P3Level *level)
@@ -134,6 +138,20 @@ void p3_shell_set_level(P3Shell *shell, const P3Level *level)
     }
     shell->level = (level != 0 && level->loaded != 0u) ? level : 0;
     apply_level(shell);
+}
+
+void p3_shell_set_debug_stats(P3Shell *shell, const P3DebugStats *stats)
+{
+    if (shell == 0) {
+        return;
+    }
+    if (stats == 0) {
+        shell->debug_stats.memory_high_water_bytes = 0u;
+        shell->debug_stats.vram_pages_used = 0u;
+        shell->debug_stats.last_fatal_code = 0u;
+        return;
+    }
+    shell->debug_stats = *stats;
 }
 
 static void load_save_from_storage(P3Shell *shell)
@@ -263,6 +281,10 @@ static void step_attract(P3Shell *shell, const P3Input *input)
 
 void p3_shell_step(P3Shell *shell, const P3Input *input)
 {
+    if ((input->pressed & P3_BUTTON_SELECT) != 0u) {
+        shell->debug_overlay_enabled = shell->debug_overlay_enabled == 0u ? 1u : 0u;
+    }
+
     switch (shell->state) {
     case P3_SHELL_BOOT:
         boot_load_save(shell);

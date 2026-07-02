@@ -40,10 +40,17 @@ typedef enum P3SaveMenuItem {
     P3_SAVE_MENU_COUNT
 } P3SaveMenuItem;
 
+typedef struct P3DebugStats {
+    uint32_t memory_high_water_bytes;
+    uint16_t vram_pages_used;
+    uint16_t last_fatal_code;
+} P3DebugStats;
+
 typedef struct P3Shell {
     P3ShellState state;
     P3MenuItem menu_item;
     P3SaveMenuItem save_menu_item;
+    uint8_t debug_overlay_enabled;
     uint32_t idle_frames;
     uint32_t attract_frames;
     P3Game game;
@@ -51,11 +58,13 @@ typedef struct P3Shell {
     P3SaveData save;
     P3Storage *storage;
     P3StorageStatus storage_status;
+    P3DebugStats debug_stats;
 } P3Shell;
 
 void p3_shell_init(P3Shell *shell);
 void p3_shell_init_with_storage(P3Shell *shell, P3Storage *storage);
 void p3_shell_set_level(P3Shell *shell, const P3Level *level);
+void p3_shell_set_debug_stats(P3Shell *shell, const P3DebugStats *stats);
 void p3_shell_step(P3Shell *shell, const P3Input *input);
 void p3_shell_build_render_list(const P3Shell *shell, P3RenderList *out);
 const char *p3_shell_state_name(P3ShellState state);
