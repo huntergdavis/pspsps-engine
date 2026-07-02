@@ -69,6 +69,9 @@ require_text "pspsps-ps1-resident-sfx-v1" tests/goldens/ps1_resident_sfx_manifes
 require_text "P3_SHELL_RUN_COMPLETE" src/core/p3_shell.h
 require_text "run_complete" src/core/p3_shell.c
 require_text "RUN COMPLETE" src/core/p3_shell.c
+require_text "SQUARE SAVE" src/core/p3_shell.c
+require_text "completion_save_attempted" src/core/p3_shell.h
+require_text "p3_storage_save(shell->storage, &shell->save)" src/core/p3_shell.c
 
 if [ -f build-ps1/pspsps.elf ]; then
     require_file build-ps1/pspsps.elf

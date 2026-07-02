@@ -1332,6 +1332,34 @@ static void test_shell_completion_determinism_and_idle(void)
     EXPECT_TRUE(first_audio.count == 0u);
 }
 
+static void test_shell_completion_save_prompt_clears_between_runs(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Shell shell;
+    P3Input input = {0u, 0u, 0u};
+    P3RenderList render;
+
+    make_goal_at_spawn_level(&payloads, &level);
+
+    p3_shell_init(&shell);
+    p3_shell_set_level(&shell, &level);
+    shell.state = P3_SHELL_RUN_COMPLETE;
+    shell.completion_save_attempted = 1u;
+    shell.storage_status = P3_STORAGE_FAILED;
+
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_START));
+    EXPECT_TRUE(shell.state == P3_SHELL_GAMEPLAY);
+    EXPECT_TRUE(shell.completion_save_attempted == 0u);
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    EXPECT_TRUE(shell.state == P3_SHELL_RUN_COMPLETE);
+    EXPECT_TRUE(shell.completion_save_attempted == 0u);
+    p3_shell_build_render_list(&shell, &render);
+    EXPECT_TRUE(!render_contains_text(&render, "SAVE failed"));
+    EXPECT_TRUE(!render_contains_text(&render, "SAVE ok"));
+}
+
 static void test_shell_attract_goal_does_not_insert_score(void)
 {
     TestLevelPayloads payloads;
@@ -4635,6 +4663,7 @@ int main(void)
     test_shell_completion_save_action_persists_score();
     test_shell_completion_save_action_failure_paths();
     test_shell_completion_determinism_and_idle();
+    test_shell_completion_save_prompt_clears_between_runs();
     test_shell_attract_goal_does_not_insert_score();
     test_shell_audio_forwards_gameplay_jump();
     test_shell_audio_forwards_goal_before_completion();
