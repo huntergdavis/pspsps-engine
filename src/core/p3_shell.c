@@ -55,6 +55,7 @@ void p3_shell_init(P3Shell *shell)
     shell->menu_item = P3_MENU_START_GAME;
     shell->idle_frames = 0u;
     shell->attract_frames = 0u;
+    p3_game_init(&shell->game);
 }
 
 void p3_shell_step(P3Shell *shell, const P3Input *input)
@@ -91,6 +92,7 @@ void p3_shell_step(P3Shell *shell, const P3Input *input)
         if ((input->pressed & P3_BUTTON_CROSS) != 0u) {
             switch (shell->menu_item) {
             case P3_MENU_START_GAME:
+                p3_game_init(&shell->game);
                 shell->state = P3_SHELL_GAMEPLAY;
                 break;
             case P3_MENU_LOAD_GAME:
@@ -131,13 +133,19 @@ void p3_shell_step(P3Shell *shell, const P3Input *input)
     case P3_SHELL_GAMEPLAY:
         if ((input->pressed & P3_BUTTON_START) != 0u) {
             shell->state = P3_SHELL_PAUSE;
+            reset_idle(shell);
+            return;
         }
+        p3_game_step(&shell->game, input);
         reset_idle(shell);
         return;
 
     case P3_SHELL_PAUSE:
-        if ((input->pressed & (P3_BUTTON_START | P3_BUTTON_CIRCLE)) != 0u) {
+        if ((input->pressed & P3_BUTTON_START) != 0u) {
             shell->state = P3_SHELL_GAMEPLAY;
+        } else if ((input->pressed & P3_BUTTON_CIRCLE) != 0u) {
+            go_title(shell);
+            return;
         }
         reset_idle(shell);
         return;
@@ -198,12 +206,12 @@ void p3_shell_build_render_list(const P3Shell *shell, P3RenderList *out)
         p3_render_push_sprite(out, 128, 128, "munchii", 0u);
         break;
     case P3_SHELL_GAMEPLAY:
-        p3_render_push_text(out, 8, 0, "HUD", 0x7FFFu);
-        p3_render_push_tile(out, 0, 224, "ground", 0u);
-        p3_render_push_sprite(out, 64, 176, "munchii", 0u);
+        p3_game_build_render_list(&shell->game, out);
         break;
     case P3_SHELL_PAUSE:
-        p3_render_push_text(out, 96, 104, "PAUSED", 0x7FFFu);
+        p3_game_build_render_list(&shell->game, out);
+        p3_render_push_rect(out, 92, 96, 136, 40, 0x0000u);
+        p3_render_push_text(out, 112, 112, "PAUSED", 0x7FFFu);
         break;
     }
 }

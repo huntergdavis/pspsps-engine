@@ -82,8 +82,16 @@ static void test_shell_title_menu_gameplay_pause(void)
     EXPECT_TRUE(shell.state == P3_SHELL_PAUSE);
 
     p3_shell_step(&shell, input_frame(&input, 0u));
-    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CIRCLE));
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_START));
     EXPECT_TRUE(shell.state == P3_SHELL_GAMEPLAY);
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_START));
+    EXPECT_TRUE(shell.state == P3_SHELL_PAUSE);
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CIRCLE));
+    EXPECT_TRUE(shell.state == P3_SHELL_TITLE);
 }
 
 static void test_shell_menu_routes(void)
@@ -156,6 +164,46 @@ static void test_shell_render_hashes(void)
     p3_shell_build_render_list(&shell, &attract);
     EXPECT_TRUE(p3_render_list_hash(&attract) != p3_render_list_hash(&menu));
     EXPECT_TRUE(attract.commands[attract.count - 1u].type == P3_RENDER_SPRITE);
+}
+
+static void test_shell_vertical_slice_flow(void)
+{
+    P3Shell shell;
+    P3Input input = {0u, 0u, 0u};
+    P3RenderList render;
+
+    p3_shell_init(&shell);
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CROSS));
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CROSS));
+    EXPECT_TRUE(shell.state == P3_SHELL_GAMEPLAY);
+    EXPECT_TRUE(shell.game.frame == 0u);
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_RIGHT));
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_RIGHT | P3_BUTTON_CROSS));
+    EXPECT_TRUE(shell.game.frame == 3u);
+    EXPECT_TRUE(shell.game.player_x == 36);
+    EXPECT_TRUE(shell.game.player_y == 182);
+
+    p3_shell_build_render_list(&shell, &render);
+    EXPECT_TRUE(render.count == 32u);
+    EXPECT_TRUE(render.commands[render.count - 1u].type == P3_RENDER_SPRITE);
+    EXPECT_TRUE(render.commands[render.count - 1u].x == 36);
+    EXPECT_TRUE(render.commands[render.count - 1u].y == 182);
+
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_START));
+    EXPECT_TRUE(shell.state == P3_SHELL_PAUSE);
+    EXPECT_TRUE(shell.game.frame == 3u);
+    p3_shell_build_render_list(&shell, &render);
+    EXPECT_TRUE(render.count == 34u);
+    EXPECT_TRUE(render.commands[render.count - 1u].type == P3_RENDER_TEXT);
+    EXPECT_TRUE(strcmp(render.commands[render.count - 1u].id, "PAUSED") == 0);
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CIRCLE));
+    EXPECT_TRUE(shell.state == P3_SHELL_TITLE);
 }
 
 static void test_scores_higher_better_stable_ties(void)
@@ -393,6 +441,7 @@ int main(void)
     test_shell_menu_routes();
     test_shell_attract_timeout_and_exit();
     test_shell_render_hashes();
+    test_shell_vertical_slice_flow();
     test_scores_higher_better_stable_ties();
     test_scores_capacity_and_lower_better();
     test_save_roundtrip_and_crc();

@@ -1,6 +1,7 @@
 #ifndef P3_SHELL_H
 #define P3_SHELL_H
 
+#include "p3_game.h"
 #include "p3_input.h"
 #include "p3_render.h"
 
@@ -34,6 +35,7 @@ typedef struct P3Shell {
     P3MenuItem menu_item;
     uint32_t idle_frames;
     uint32_t attract_frames;
+    P3Game game;
 } P3Shell;
 
 void p3_shell_init(P3Shell *shell);
