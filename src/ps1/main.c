@@ -1,16 +1,28 @@
+#include "p3_input.h"
+#include "p3_ps1_renderer.h"
+#include "p3_render.h"
+#include "p3_shell.h"
 #include "p3_version.h"
 
-#include <psxapi.h>
-#include <psxgpu.h>
 #include <stdio.h>
 
 int main(void)
 {
-    ResetGraph(0);
+    P3Ps1Renderer renderer;
+    P3Shell shell;
+    P3Input input = {0u, 0u, 0u};
+    P3RenderList render_list;
+
     printf("PSPSPS boot %s\n", p3_version_string());
 
+    p3_shell_init(&shell);
+    p3_ps1_renderer_init(&renderer);
+
     for (;;) {
-        VSync(0);
+        p3_input_update(&input, 0u);
+        p3_shell_step(&shell, &input);
+        p3_shell_build_render_list(&shell, &render_list);
+        p3_ps1_renderer_render(&renderer, &render_list);
     }
 
     return 0;
