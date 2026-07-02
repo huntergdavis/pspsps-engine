@@ -277,6 +277,44 @@ static int player_has_loaded_floor(const P3Game *game, int16_t *out_top_y)
     return find_loaded_floor_top_y(game, foot_y, foot_y, out_top_y);
 }
 
+static int find_loaded_ceiling_bottom_y(
+    const P3Game *game,
+    int16_t min_head_y,
+    int16_t max_head_y,
+    int16_t *out_bottom_y
+)
+{
+    int16_t best_ceiling_y = -32768;
+    int found = 0;
+
+    if (!game_has_loaded_level(game) || out_bottom_y == 0) {
+        return 0;
+    }
+
+    for (uint16_t i = 0u; i < game->level->tile_span_count; i++) {
+        const P3LevelTileSpan *span = &game->level->tile_spans[i];
+        int16_t ceiling_y;
+
+        if (!p3_level_tile_is_solid(game->level, span->kind) ||
+            !span_overlaps_player_x(span, game->player_x, player_right_x(game))) {
+            continue;
+        }
+
+        ceiling_y = (int16_t)((span->y + 1u) * P3_TILE_SIZE - 1);
+        if (ceiling_y >= min_head_y && ceiling_y < max_head_y && ceiling_y > best_ceiling_y) {
+            best_ceiling_y = ceiling_y;
+            found = 1;
+        }
+    }
+
+    if (!found) {
+        return 0;
+    }
+
+    *out_bottom_y = best_ceiling_y;
+    return 1;
+}
+
 static void update_camera(P3Game *game)
 {
     int16_t world_w = level_world_width(game);
@@ -378,6 +416,12 @@ void p3_game_step(P3Game *game, const P3Input *input)
                 game->player_y = floor_top_y;
                 game->player_vy = 0;
                 game->player_on_ground = 1u;
+            }
+        } else if (game_has_loaded_level(game) && game->player_y < previous_y) {
+            int16_t ceiling_bottom_y;
+            if (find_loaded_ceiling_bottom_y(game, game->player_y, previous_y, &ceiling_bottom_y)) {
+                game->player_y = (int16_t)(ceiling_bottom_y + 1);
+                game->player_vy = 0;
             }
         } else if (!game_has_loaded_level(game) && game->player_y >= P3_PLAYER_GROUND_Y) {
             game->player_y = P3_PLAYER_GROUND_Y;
