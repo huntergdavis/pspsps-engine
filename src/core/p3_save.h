@@ -26,6 +26,7 @@ typedef struct P3Settings {
     uint8_t default_tier;
     uint8_t difficulty;
     uint8_t control_scheme;
+    uint8_t reduced_camera_motion;
 } P3Settings;
 
 typedef struct P3SaveData {

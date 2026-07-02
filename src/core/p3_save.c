@@ -85,7 +85,7 @@ size_t p3_save_encode(const P3SaveData *save, uint8_t *out, size_t capacity)
     *p++ = (uint8_t)save->scores.sort;
     *p++ = (uint8_t)save->scores.count;
     *p++ = save->settings.control_scheme;
-    *p++ = 0u;
+    *p++ = save->settings.reduced_camera_motion ? 1u : 0u;
     *p++ = 0u;
 
     for (uint32_t i = 0u; i < save->scores.count; i++) {
@@ -145,7 +145,8 @@ P3SaveStatus p3_save_decode(P3SaveData *save, const uint8_t *data, size_t size)
     sort = (P3ScoreSort)*p++;
     score_count = *p++;
     save->settings.control_scheme = *p++;
-    p += 2;
+    save->settings.reduced_camera_motion = *p++ ? 1u : 0u;
+    p++;
 
     if (sort != P3_SCORE_HIGHER_BETTER && sort != P3_SCORE_LOWER_BETTER) {
         return P3_SAVE_INVALID;
