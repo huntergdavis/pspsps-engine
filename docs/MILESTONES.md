@@ -1,17 +1,16 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-13 implemented and headless-verified; Milestone 14 in
-progress.
+Status: Milestones 0-14 implemented and headless-verified.
 
 Current pass scope:
 
-- Add PS1 runtime CD probing for the generated `P2D` bundle headers/chunk
-  tables.
-- Keep full chunk loading/render ownership as the next slice after boot can
-  prove the files are readable from CD.
+- PS1 runtime now probes generated `P2D` bundle headers/chunk tables from the
+  CD image at boot.
+- Full chunk loading/render ownership remains the next slice after this
+  boot-level CD proof.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: in progress.
+Result: completed.
 
 Latest headless verification:
 
@@ -22,12 +21,13 @@ Latest headless verification:
 Passed:
 
 - Host CTest suite: `p3_unit_tests` and `assetc_initial_sprites`.
-- Docker PS1 build: `build-ps1/pspsps.exe` at 58 KB.
-- Docker CD image generation: `pspsps.bin` at 182 KB and `pspsps.cue`.
+- Docker PS1 build: `build-ps1/pspsps.exe` at 70 KB.
+- Docker CD image generation: `pspsps.bin` at 196 KB and `pspsps.cue`.
 - Artifact validator: executable/image layout, PS1 runtime symbols, generated
   sprite asset symbols, PS1 storage/SPI symbols, sprite VRAM budget, and
-  text/data/bss budget, plus `P2D` bundle headers/chunks/CRCs/budgets.
-- Latest PS1 ELF size: text 56156, data 20, bss 13356, total 69532 bytes.
+  text/data/bss budget, plus `P2D` bundle headers/chunks/CRCs/budgets and PS1
+  CD probe symbols.
+- Latest PS1 ELF size: text 67736, data 30, bss 17544, total 85310 bytes.
 - Latest sprite asset budget: 4 sprites, 46 frames, 23808-byte atlas, 128-byte
   CLUTs, 23936 bytes total VRAM.
 - Latest P2D bundle budget: `COMMON.P2D` 32768 bytes / 4 chunks,
@@ -433,3 +433,15 @@ Red-team notes and resolutions:
   loading remains explicit follow-up work.
 - Concern: CD calls might need exact PSn00bSDK path formatting. Resolution: use
   uppercase ISO names with `\\NAME;1`, matching the CD layout entries.
+
+Implemented runtime behavior:
+
+- Core includes a host-tested `p3_p2d_parse_header` parser for `P2D` file
+  headers and chunk records.
+- PS1 boot calls `CdInit`, locates `\\COMMON.P2D;1` and `\\LEVEL001.P2D;1`,
+  reads one sector from each, validates bundle kind/layout with the shared
+  parser, and records file size/chunk count.
+- Rendering still uses embedded sprite data in this milestone; only CD
+  reachability and header/chunk-table validation moved into runtime.
+- Artifact validation now fails if the PS1 map lacks the P2D parser or CD probe
+  symbols.
