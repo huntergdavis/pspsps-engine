@@ -1,13 +1,13 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-14 implemented and headless-verified.
+Status: Milestones 0-14 implemented and headless-verified; Milestone 15 in progress.
 
 Current pass scope:
 
-- PS1 runtime now probes generated `P2D` bundle headers/chunk tables from the
-  CD image at boot.
-- Full chunk loading/render ownership remains the next slice after this
-  boot-level CD proof.
+- PS1 runtime will load the initial sprite atlas, CLUTs, frame table, and
+  sprite metadata from `COMMON.P2D` chunks on the CD image.
+- Embedded generated sprite arrays must no longer be linked into the PS1
+  executable; generated files remain test/golden artifacts only.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
 Result: completed.
@@ -445,3 +445,40 @@ Implemented runtime behavior:
   reachability and header/chunk-table validation moved into runtime.
 - Artifact validation now fails if the PS1 map lacks the P2D parser or CD probe
   symbols.
+
+## Milestone 15: Runtime P2D Sprite Chunks
+
+Goal: make the PS1 renderer use sprite payloads loaded from `COMMON.P2D` on the
+CD image, while preserving primitive fallback behavior if the CD chunk load
+fails.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 15.1 | Milestone plan and red-team notes | Reviewable doc commit | `docs: plan runtime p2d sprite chunks` |
+| 15.2 | `p3_ps1_cd_read_common_chunk` reads aligned chunk payloads from `COMMON.P2D` | Docker PS1 build links CD reader symbol | `ps1: read common p2d chunks` |
+| 15.3 | `p3_ps1_assets` loads sprite atlas, CLUT, frame table, and sprite table chunks | Docker PS1 build succeeds without embedded sprite data | `ps1: load sprite chunks from cd` |
+| 15.4 | PS1 target stops linking generated sprite arrays and validator rejects them in the map | `./scripts/validate-artifacts.sh` | `ps1: drop embedded sprite data` |
+| 15.5 | Full headless validation evidence recorded | `./scripts/build-all.sh` | `docs: record runtime p2d sprite chunks` |
+
+Red-team notes and resolutions:
+
+- Concern: a bad CD read could leave the renderer dereferencing partial asset
+  metadata. Resolution: the sprite loader stages every chunk into bounded
+  buffers, validates counts/strides/ranges, then flips one loaded flag; upload
+  and lookup return false until that flag is set.
+- Concern: PS1 CD reads must be sector-aligned even when the payload is smaller
+  than one sector. Resolution: chunk reads use the sector-aligned offsets from
+  the parsed P2D table and require destination capacity for the rounded-up
+  transfer size.
+- Concern: removing embedded arrays could silently fail if dead data still
+  links through the generated object. Resolution: the PS1 CMake target removes
+  the generated sprite `.c`, and artifact validation rejects atlas/CLUT symbols
+  in the map.
+- Concern: this could overclaim level streaming. Resolution: this milestone only
+  reads `COMMON.P2D` sprite chunks; level chunks remain packaged and probed but
+  are not consumed by gameplay yet.
+- Concern: emulator proof would conflict with the Johnny long-run test.
+  Resolution: verification remains host/Docker/headless only; DuckStation is not
+  launched.
