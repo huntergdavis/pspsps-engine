@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<iso_project image_name="pspsps.bin" cue_sheet="pspsps.cue">
+    <track type="data">
+        <identifiers
+            system="PLAYSTATION"
+            application="PSPSPS_ENGINE"
+            volume="PSPSPS_ENGINE"
+            publisher="PSPSPS"
+            preparer="PSN00BSDK"
+        />
+        <directory_tree>
+            <file name="SYSTEM.CNF" type="data" source="../../config/ps1/SYSTEM.CNF"/>
+            <file name="PSPSPS.EXE" type="data" source="../../build-ps1/pspsps.exe"/>
+        </directory_tree>
+    </track>
+</iso_project>
+
