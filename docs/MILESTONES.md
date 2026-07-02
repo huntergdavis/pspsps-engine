@@ -1,6 +1,6 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-36 implemented and headless-verified; Milestone 37 in progress.
+Status: Milestones 0-37 implemented and headless-verified.
 
 Current pass scope:
 
@@ -9,7 +9,7 @@ Current pass scope:
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: in progress.
+Result: completed.
 
 Latest headless verification:
 
@@ -28,7 +28,7 @@ Passed:
   storage/SPI symbols, tile collision helper symbols, sprite VRAM budget, and
   text/data/bss budget, plus `P2D` bundle headers/chunks/CRCs/budgets and PS1
   CD probe symbols.
-- Latest PS1 ELF size: text 60212, data 30, bss 68784, total 129026 bytes.
+- Latest PS1 ELF size: text 60748, data 30, bss 68784, total 129562 bytes.
 - Latest sprite asset budget: 15 sprites, 74 frames, 26112-byte atlas,
   480-byte CLUTs, 26592 bytes total VRAM.
 - Latest P2D bundle budget: `COMMON.P2D` 34816 bytes / 4 chunks,
@@ -1753,3 +1753,30 @@ Red-team notes and resolutions:
 - Concern: emulator proof would conflict with the Johnny long-run test.
   Resolution: verification remains host/Docker/headless only; DuckStation is
   not launched.
+
+Implemented runtime behavior:
+
+- `P3Shell` now owns a last-step `P3AudioList` and exposes it through
+  `p3_shell_build_audio_list`, matching the render-list copy-out boundary.
+- Shell audio clears at the start of each shell step; repeated reads are stable
+  and the next step clears prior events before emitting new events.
+- Gameplay shell steps copy `P3Game` audio after the fixed game update and
+  before goal-completion routing, preserving `goal` audio on the transition to
+  high scores.
+- Attract shell steps copy replay-driven gameplay audio while preserving the
+  existing save/storage isolation.
+- Title, main menu, save/load, high-score, options, gameplay pause, pause
+  resume, pause exit, and attract exit paths emit deterministic `ui_confirm`,
+  `ui_move`, or `ui_back` events from existing pressed-edge navigation paths.
+- Boot, idle frames, held-button repeats, and debug-overlay toggles stay
+  silent.
+- Shell audio events are cosmetic: they are not serialized, do not affect
+  render-list hashes, and do not affect `P3Game` state hashes.
+- Storage failure paths still emit confirm audio and surface their existing
+  storage status/render text without blocking shell state.
+- Host tests cover gameplay jump forwarding, gameplay goal forwarding across
+  completion, attract replay forwarding, UI move/confirm/back/save/options/
+  pause events, clear and repeated-read semantics, held-input silence,
+  render/state independence, debug-overlay silence, and storage failure audio.
+- Full headless validation passed with host tests, Docker PS1 build, CD image
+  generation, and artifact validation; DuckStation was not launched.
