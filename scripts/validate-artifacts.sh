@@ -37,13 +37,20 @@ require_max() {
 require_file build-ps1/pspsps.exe
 require_file pspsps.bin
 require_file pspsps.cue
+require_file build-assets/COMMON.P2D
+require_file build-assets/LEVEL001.P2D
+require_file build-assets/p2d_bundles_manifest.json
 require_file src/ps1/generated/p3_ps1_sprite_assets.c
 require_file src/ps1/generated/p3_ps1_sprite_assets.h
 require_file tests/goldens/ps1_sprite_assets_manifest.json
+require_file tests/goldens/p2d_bundles_manifest.json
 
 require_text "PSPSPS.EXE" config/ps1/SYSTEM.CNF
 require_text "PSPSPS.EXE" config/ps1/cd_layout.xml
+require_text "COMMON.P2D" config/ps1/cd_layout.xml
+require_text "LEVEL001.P2D" config/ps1/cd_layout.xml
 require_text "pspsps-ps1-sprite-assets-v1" tests/goldens/ps1_sprite_assets_manifest.json
+require_text "pspsps-p2d-bundles-v1" tests/goldens/p2d_bundles_manifest.json
 
 if [ -f build-ps1/pspsps.elf ]; then
     require_file build-ps1/pspsps.elf
@@ -82,6 +89,77 @@ print(
     f"sprites={stats['sprites']} frames={stats['frames']} "
     f"atlas={stats['atlas_bytes']}B clut={stats['clut_bytes']}B "
     f"vram={stats['vram_bytes']}B"
+)
+PY
+
+python3 - <<'PY'
+import binascii
+import json
+import struct
+from pathlib import Path
+
+alignment = 2048
+manifest = json.loads(Path("build-assets/p2d_bundles_manifest.json").read_text(encoding="utf-8"))
+golden = json.loads(Path("tests/goldens/p2d_bundles_manifest.json").read_text(encoding="utf-8"))
+if manifest != golden:
+    raise SystemExit("P2D bundle manifest differs from golden")
+
+def parse(path: Path):
+    data = path.read_bytes()
+    header = struct.unpack_from("<4sHHIIIIII", data, 0)
+    magic, version, kind, chunk_count, header_size, toc_size, file_size, file_alignment, _ = header
+    if magic != b"P2D\0" or version != 1 or header_size != 32:
+        raise SystemExit(f"{path.name}: invalid P2D header")
+    if file_alignment != alignment or file_size != len(data) or file_size % alignment != 0:
+        raise SystemExit(f"{path.name}: invalid size/alignment")
+    if toc_size != header_size + chunk_count * 32:
+        raise SystemExit(f"{path.name}: invalid chunk table size")
+
+    chunks = []
+    for index in range(chunk_count):
+        offset = header_size + index * 32
+        raw = struct.unpack_from("<4s4sIIIIHHI", data, offset)
+        ctype, memory, chunk_offset, compressed, uncompressed, crc32, flags, chunk_alignment, _ = raw
+        if chunk_offset % alignment != 0 or chunk_alignment != alignment:
+            raise SystemExit(f"{path.name}: unaligned chunk {ctype!r}")
+        if flags != 0 or compressed != uncompressed:
+            raise SystemExit(f"{path.name}: unsupported compressed chunk {ctype!r}")
+        payload = data[chunk_offset:chunk_offset + compressed]
+        if len(payload) != compressed or (binascii.crc32(payload) & 0xFFFFFFFF) != crc32:
+            raise SystemExit(f"{path.name}: bad chunk crc {ctype!r}")
+        chunks.append(
+            {
+                "type": ctype.decode("ascii"),
+                "memory": memory.decode("ascii").strip(),
+                "offset": chunk_offset,
+                "size": compressed,
+                "crc32": crc32,
+            }
+        )
+    return {"kind": kind, "chunk_count": chunk_count, "chunks": chunks, "size_bytes": file_size}
+
+common = parse(Path("build-assets/COMMON.P2D"))
+level = parse(Path("build-assets/LEVEL001.P2D"))
+if common["kind"] != 1 or level["kind"] != 2:
+    raise SystemExit("P2D bundle kind mismatch")
+if common["chunks"] != manifest["bundles"][0]["chunks"]:
+    raise SystemExit("COMMON.P2D chunk table differs from manifest")
+if level["chunks"] != manifest["bundles"][1]["chunks"]:
+    raise SystemExit("LEVEL001.P2D chunk table differs from manifest")
+if common["size_bytes"] > manifest["budgets"]["max_common_bytes"]:
+    raise SystemExit("COMMON.P2D exceeds byte budget")
+if level["size_bytes"] > manifest["budgets"]["max_level_bytes"]:
+    raise SystemExit("LEVEL001.P2D exceeds byte budget")
+if manifest["stats"]["sprite_vram_bytes"] > manifest["budgets"]["max_sprite_vram_bytes"]:
+    raise SystemExit("P2D sprite VRAM budget exceeded")
+if manifest["stats"]["level_tile_spans"] > manifest["budgets"]["max_level_tile_spans"]:
+    raise SystemExit("P2D level tile span budget exceeded")
+if manifest["stats"]["level_entities"] > manifest["budgets"]["max_level_entities"]:
+    raise SystemExit("P2D level entity budget exceeded")
+print(
+    "p2d bundles: "
+    f"common={common['size_bytes']}B/{common['chunk_count']} chunks "
+    f"level={level['size_bytes']}B/{level['chunk_count']} chunks"
 )
 PY
 
