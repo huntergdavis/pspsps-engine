@@ -1,15 +1,15 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-38 implemented and headless-verified.
+Status: Milestones 0-38 implemented and headless-verified; Milestone 39 in progress.
 
 Current pass scope:
 
-- PS1 runtime consumes shell audio events through a resident SPU SFX backend.
+- Persisted sound mute is exposed through the shell options flow.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: completed.
+Result: in progress.
 
 Latest headless verification:
 
@@ -1857,3 +1857,44 @@ Implemented runtime behavior:
   and unknown-id rejection.
 - Full headless validation passed with host tests, Docker PS1 build, CD image
   generation, and artifact validation; DuckStation was not launched.
+
+## Milestone 39: Persisted Sound Mute Option
+
+Goal: make the existing saved `sound_muted` setting visible and functional in
+the reusable shell, so UI/gameplay audio can be suppressed deterministically
+without changing gameplay state or requiring a platform-specific mute toggle.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 39.1 | Milestone plan and red-team notes | Reviewable doc commit | `docs: plan persisted sound mute option` |
+| 39.2 | Options state has a selected row for fidelity and sound mute, with render text for both | Host tests cover row navigation and option render output | `core: add options rows` |
+| 39.3 | Sound mute toggles from options and shell audio output is suppressed while muted | Host tests cover UI, gameplay, attract, and boot-loaded mute silence | `core: wire shell sound mute` |
+| 39.4 | Save/load and determinism behavior is hardened | Host tests cover save persistence, load applying mute, state/render hash independence, and unmute edge behavior | `core: harden persisted sound mute` |
+| 39.5 | Full headless validation evidence recorded | `./scripts/build-all.sh` | `docs: record persisted sound mute option` |
+
+Red-team notes and resolutions:
+
+- Concern: muting in the game core could change deterministic event generation
+  or hide event bugs. Resolution: `P3Game` continues to emit audio events;
+  `P3Shell` suppresses its platform-facing output list when the saved setting
+  is muted.
+- Concern: a muted options screen could trap the user without feedback.
+  Resolution: render text always shows `SOUND ON/OFF`; unmuting may emit a UI
+  confirm event after the setting flips back on.
+- Concern: changing options navigation could break existing fidelity tests.
+  Resolution: fidelity remains the default selected row; existing left/right/
+  cross behavior still cycles fidelity unless the sound row is selected.
+- Concern: loaded saves could apply fidelity but ignore mute. Resolution:
+  boot-loaded save data is already stored in `shell->save`; shell audio output
+  reads that setting every step.
+- Concern: mute could affect render or gameplay state hashes. Resolution:
+  mute only changes shell render text and shell audio output; host tests prove
+  `P3Game` hashes stay independent.
+- Concern: PS1 backend mute register state could diverge from host behavior.
+  Resolution: this slice keeps mute at the shared shell command boundary; the
+  backend simply receives no events while muted.
+- Concern: emulator proof would conflict with the Johnny long-run test.
+  Resolution: verification remains host/Docker/headless only; DuckStation is
+  not launched.
