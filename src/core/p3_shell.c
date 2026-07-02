@@ -14,6 +14,7 @@ static void apply_save_settings(P3Shell *shell)
 {
     p3_game_set_fidelity_tier(&shell->game, shell_saved_tier(&shell->save));
     p3_game_set_reduced_camera_motion(&shell->game, shell->save.settings.reduced_camera_motion);
+    p3_game_set_difficulty(&shell->game, shell->save.settings.difficulty);
 }
 
 static void apply_level(P3Shell *shell)
@@ -371,6 +372,7 @@ static void cycle_difficulty(P3Shell *shell, int direction)
     }
 
     shell->save.settings.difficulty = (uint8_t)difficulty;
+    p3_game_set_difficulty(&shell->game, shell->save.settings.difficulty);
 }
 
 static void cycle_control_scheme(P3Shell *shell)

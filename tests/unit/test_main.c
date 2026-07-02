@@ -450,6 +450,7 @@ static void test_shell_boot_loads_save_data(void)
     EXPECT_TRUE(shell.save.settings.difficulty == 7u);
     EXPECT_TRUE(shell.save.scores.count == 1u);
     EXPECT_TRUE(shell.game.fidelity_tier == P3_FIDELITY_MONO);
+    EXPECT_TRUE(shell.game.difficulty == P3_DIFFICULTY_NORMAL);
 }
 
 static void test_shell_boot_load_statuses_keep_defaults(void)
@@ -1178,6 +1179,7 @@ static void test_shell_options_difficulty_cycles(void)
     p3_shell_build_audio_list(&shell, &audio);
     p3_shell_build_render_list(&shell, &render);
     EXPECT_TRUE(shell.save.settings.difficulty == 1u);
+    EXPECT_TRUE(shell.game.difficulty == P3_DIFFICULTY_NORMAL);
     EXPECT_TRUE(audio_contains_event(&audio, P3_AUDIO_SFX_UI_MOVE));
     EXPECT_TRUE(render_contains_text(&render, "DIFF NORMAL"));
 
@@ -1185,15 +1187,18 @@ static void test_shell_options_difficulty_cycles(void)
     p3_shell_step(&shell, input_frame(&input, P3_BUTTON_RIGHT));
     p3_shell_build_render_list(&shell, &render);
     EXPECT_TRUE(shell.save.settings.difficulty == 2u);
+    EXPECT_TRUE(shell.game.difficulty == P3_DIFFICULTY_HARD);
     EXPECT_TRUE(render_contains_text(&render, "DIFF HARD"));
 
     p3_shell_step(&shell, input_frame(&input, 0u));
     p3_shell_step(&shell, input_frame(&input, P3_BUTTON_RIGHT));
     EXPECT_TRUE(shell.save.settings.difficulty == 0u);
+    EXPECT_TRUE(shell.game.difficulty == P3_DIFFICULTY_EASY);
 
     p3_shell_step(&shell, input_frame(&input, 0u));
     p3_shell_step(&shell, input_frame(&input, P3_BUTTON_LEFT));
     EXPECT_TRUE(shell.save.settings.difficulty == 2u);
+    EXPECT_TRUE(shell.game.difficulty == P3_DIFFICULTY_HARD);
 
     shell.save.settings.difficulty = 9u;
     p3_shell_build_render_list(&shell, &render);
@@ -1201,6 +1206,7 @@ static void test_shell_options_difficulty_cycles(void)
     p3_shell_step(&shell, input_frame(&input, 0u));
     p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CROSS));
     EXPECT_TRUE(shell.save.settings.difficulty == 2u);
+    EXPECT_TRUE(shell.game.difficulty == P3_DIFFICULTY_HARD);
 }
 
 static void test_shell_muted_suppresses_gameplay_and_attract_audio(void)
@@ -1491,7 +1497,7 @@ static void test_shell_sound_mute_does_not_affect_gameplay_or_render_hash(void)
     EXPECT_TRUE(p3_render_list_hash(&audible_render) == p3_render_list_hash(&muted_render));
 }
 
-static void test_shell_difficulty_does_not_affect_gameplay_hash(void)
+static void test_shell_difficulty_applies_to_gameplay_hash(void)
 {
     P3Shell easy;
     P3Shell hard;
@@ -1500,15 +1506,26 @@ static void test_shell_difficulty_does_not_affect_gameplay_hash(void)
 
     p3_shell_init(&easy);
     p3_shell_init(&hard);
-    easy.state = P3_SHELL_GAMEPLAY;
-    hard.state = P3_SHELL_GAMEPLAY;
     easy.save.settings.difficulty = 0u;
     hard.save.settings.difficulty = 2u;
+    easy.state = P3_SHELL_MAIN_MENU;
+    hard.state = P3_SHELL_MAIN_MENU;
+    easy.menu_item = P3_MENU_START_GAME;
+    hard.menu_item = P3_MENU_START_GAME;
 
+    p3_shell_step(&easy, input_frame(&easy_input, P3_BUTTON_CROSS));
+    p3_shell_step(&hard, input_frame(&hard_input, P3_BUTTON_CROSS));
+    EXPECT_TRUE(easy.state == P3_SHELL_GAMEPLAY);
+    EXPECT_TRUE(hard.state == P3_SHELL_GAMEPLAY);
+    EXPECT_TRUE(easy.game.difficulty == P3_DIFFICULTY_EASY);
+    EXPECT_TRUE(hard.game.difficulty == P3_DIFFICULTY_HARD);
+
+    p3_shell_step(&easy, input_frame(&easy_input, 0u));
+    p3_shell_step(&hard, input_frame(&hard_input, 0u));
     p3_shell_step(&easy, input_frame(&easy_input, P3_BUTTON_CROSS | P3_BUTTON_RIGHT));
     p3_shell_step(&hard, input_frame(&hard_input, P3_BUTTON_CROSS | P3_BUTTON_RIGHT));
 
-    EXPECT_TRUE(p3_game_state_hash(&easy.game) == p3_game_state_hash(&hard.game));
+    EXPECT_TRUE(p3_game_state_hash(&easy.game) != p3_game_state_hash(&hard.game));
 }
 
 static void test_shell_debug_overlay_toggle_does_not_stop_gameplay(void)
@@ -4246,6 +4263,77 @@ static void test_game_loaded_level_hazard_ids_respawn_on_contact(void)
     }
 }
 
+static void test_game_difficulty_respawn_score_penalty(void)
+{
+    struct DifficultyCase {
+        uint8_t difficulty;
+        uint32_t expected_score;
+    };
+    const struct DifficultyCase cases[] = {
+        {P3_DIFFICULTY_EASY, 1000u},
+        {P3_DIFFICULTY_NORMAL, 900u},
+        {P3_DIFFICULTY_HARD, 750u},
+    };
+
+    for (uint32_t i = 0u; i < (uint32_t)(sizeof(cases) / sizeof(cases[0])); i++) {
+        TestLevelPayloads payloads;
+        P3Level level;
+        P3Game game;
+        P3Input input = {0u, 0u, 0u};
+
+        build_test_level_payloads(&payloads);
+        EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+        configure_hazard_level(&level, "prickle");
+
+        p3_game_init(&game);
+        p3_game_set_difficulty(&game, cases[i].difficulty);
+        p3_game_set_level(&game, &level);
+        game.score = 1000u;
+        p3_game_step(&game, input_frame(&input, 0u));
+
+        EXPECT_TRUE(game.respawn_count == 1u);
+        EXPECT_TRUE(game.score == cases[i].expected_score);
+    }
+}
+
+static void test_game_difficulty_respawn_penalty_saturates_score(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3Input input = {0u, 0u, 0u};
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    configure_hazard_level(&level, "prickle");
+
+    p3_game_init(&game);
+    p3_game_set_difficulty(&game, P3_DIFFICULTY_HARD);
+    p3_game_set_level(&game, &level);
+    game.score = 50u;
+    p3_game_step(&game, input_frame(&input, 0u));
+
+    EXPECT_TRUE(game.respawn_count == 1u);
+    EXPECT_TRUE(game.score == 0u);
+}
+
+static void test_game_difficulty_does_not_change_jump_velocity(void)
+{
+    const uint8_t difficulties[] = {P3_DIFFICULTY_EASY, P3_DIFFICULTY_NORMAL, P3_DIFFICULTY_HARD};
+
+    for (uint32_t i = 0u; i < (uint32_t)(sizeof(difficulties) / sizeof(difficulties[0])); i++) {
+        P3Game game;
+        P3Input input = {0u, 0u, 0u};
+
+        p3_game_init(&game);
+        p3_game_set_difficulty(&game, difficulties[i]);
+        p3_game_step(&game, input_frame(&input, P3_BUTTON_CROSS));
+
+        EXPECT_TRUE(game.player_vy == -9);
+        EXPECT_TRUE(game.player_on_ground == 0u);
+    }
+}
+
 static void test_game_loaded_level_ground_hazard_patrol_contact(void)
 {
     TestLevelPayloads payloads;
@@ -5851,7 +5939,7 @@ int main(void)
     test_shell_camera_motion_applies_to_current_game();
     test_shell_control_scheme_maps_gameplay_jump();
     test_shell_sound_mute_does_not_affect_gameplay_or_render_hash();
-    test_shell_difficulty_does_not_affect_gameplay_hash();
+    test_shell_difficulty_applies_to_gameplay_hash();
     test_shell_debug_overlay_toggle_does_not_stop_gameplay();
     test_shell_debug_overlay_render_hash_path();
     test_shell_start_game_uses_installed_level();
@@ -5928,6 +6016,9 @@ int main(void)
     test_game_loaded_level_lift_requires_top_overlap();
     test_game_render_loaded_lift_entity_moves();
     test_game_loaded_level_hazard_ids_respawn_on_contact();
+    test_game_difficulty_respawn_score_penalty();
+    test_game_difficulty_respawn_penalty_saturates_score();
+    test_game_difficulty_does_not_change_jump_velocity();
     test_game_loaded_level_ground_hazard_patrol_contact();
     test_game_loaded_level_static_prickle_does_not_patrol();
     test_game_loaded_level_springer_hop_contact();

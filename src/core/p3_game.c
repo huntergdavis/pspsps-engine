@@ -601,12 +601,33 @@ static void snap_player_to_loaded_floor(P3Game *game)
     }
 }
 
+static uint32_t respawn_score_penalty(const P3Game *game)
+{
+    switch (game->difficulty) {
+    case P3_DIFFICULTY_HARD: return 250u;
+    case P3_DIFFICULTY_NORMAL: return 100u;
+    default: return 0u;
+    }
+}
+
+static void apply_respawn_score_penalty(P3Game *game)
+{
+    uint32_t penalty = respawn_score_penalty(game);
+
+    if (game->score < penalty) {
+        game->score = 0u;
+        return;
+    }
+    game->score -= penalty;
+}
+
 static void respawn_loaded_player(P3Game *game)
 {
     if (!game_has_loaded_level(game)) {
         return;
     }
 
+    apply_respawn_score_penalty(game);
     game->player_x = game->respawn_x;
     game->player_y = game->respawn_y;
     game->player_vx = 0;
