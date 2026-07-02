@@ -1,16 +1,17 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-13 implemented and headless-verified.
+Status: Milestones 0-13 implemented and headless-verified; Milestone 14 in
+progress.
 
 Current pass scope:
 
-- Initial `P2D` asset bundles are generated, validated, and packed into the PS1
-  CD image.
-- Runtime CD loading remains the next slice now that the bundle format and CD
-  layout are stable.
+- Add PS1 runtime CD probing for the generated `P2D` bundle headers/chunk
+  tables.
+- Keep full chunk loading/render ownership as the next slice after boot can
+  prove the files are readable from CD.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: completed.
+Result: in progress.
 
 Latest headless verification:
 
@@ -403,3 +404,32 @@ Implemented artifact behavior:
 - `scripts/validate-artifacts.sh` fails if bundle files are missing, headers are
   invalid, chunk offsets are not 2048-byte aligned, CRCs mismatch, manifests
   drift from goldens, or bundle budgets are exceeded.
+
+## Milestone 14: PS1 P2D CD Probe
+
+Goal: make the PS1 runtime initialize the CD subsystem, locate `COMMON.P2D` and
+`LEVEL001.P2D`, read their first sector, and validate the `P2D` header/chunk
+table before entering the normal shell loop.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 14.1 | Milestone plan and red-team notes | Reviewable doc commit | `docs: plan ps1 p2d cd probe` |
+| 14.2 | Shared `p3_p2d` header/chunk parser | Host unit tests cover valid/bad headers | `core: add p2d header parser` |
+| 14.3 | PS1 CD probe reads first sector of both bundles and validates parser output | Docker PS1 build links CD probe symbols | `ps1: probe p2d bundles from cd` |
+| 14.4 | Artifact validator checks CD probe symbols and full headless evidence | `./scripts/build-all.sh` | `docs: record ps1 p2d cd probe milestone` |
+
+Red-team notes and resolutions:
+
+- Concern: runtime CD loading could regress boot if the file lookup path is
+  wrong. Resolution: probe only reads one sector per bundle and degrades to a
+  status flag; rendering still uses embedded assets in this slice.
+- Concern: a host-only parser could diverge from the PS1 runtime. Resolution:
+  the parser is C core code with host unit tests and is linked into the PS1
+  target.
+- Concern: header-only validation might overclaim full asset streaming.
+  Resolution: this milestone records only header/chunk-table probing; chunk data
+  loading remains explicit follow-up work.
+- Concern: CD calls might need exact PSn00bSDK path formatting. Resolution: use
+  uppercase ISO names with `\\NAME;1`, matching the CD layout entries.
