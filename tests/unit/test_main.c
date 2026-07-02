@@ -528,6 +528,64 @@ static void test_shell_boot_status_banner_renders(void)
     EXPECT_TRUE(render_contains_text(&render, "BOOT LOAD corrupt"));
 }
 
+static void test_shell_boot_status_banner_clears(void)
+{
+    P3Shell shell;
+    P3Input input = {0u, 0u, 0u};
+    P3RenderList render;
+
+    p3_shell_init(&shell);
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    p3_shell_build_render_list(&shell, &render);
+    EXPECT_TRUE(shell.boot_status_visible == 1u);
+    EXPECT_TRUE(render_contains_text(&render, "BOOT LOAD no_save"));
+
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_SELECT));
+    p3_shell_build_render_list(&shell, &render);
+    EXPECT_TRUE(shell.state == P3_SHELL_TITLE);
+    EXPECT_TRUE(shell.boot_status_visible == 0u);
+    EXPECT_TRUE(!render_contains_text(&render, "BOOT LOAD no_save"));
+
+    input_frame(&input, 0u);
+    p3_shell_init(&shell);
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CROSS));
+    p3_shell_build_render_list(&shell, &render);
+    EXPECT_TRUE(shell.state == P3_SHELL_MAIN_MENU);
+    EXPECT_TRUE(shell.boot_status_visible == 0u);
+    EXPECT_TRUE(!render_contains_text(&render, "BOOT LOAD no_save"));
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CIRCLE));
+    p3_shell_build_render_list(&shell, &render);
+    EXPECT_TRUE(shell.state == P3_SHELL_TITLE);
+    EXPECT_TRUE(!render_contains_text(&render, "BOOT LOAD no_save"));
+}
+
+static void test_shell_boot_status_banner_clears_for_attract(void)
+{
+    P3Shell shell;
+    P3Input input = {0u, 0u, 0u};
+    P3RenderList render;
+
+    p3_shell_init(&shell);
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    EXPECT_TRUE(shell.boot_status_visible == 1u);
+
+    for (uint32_t i = 0u; i < P3_SHELL_ATTRACT_IDLE_FRAMES; i++) {
+        p3_shell_step(&shell, input_frame(&input, 0u));
+    }
+    EXPECT_TRUE(shell.state == P3_SHELL_ATTRACT);
+    EXPECT_TRUE(shell.boot_status_visible == 0u);
+    p3_shell_build_render_list(&shell, &render);
+    EXPECT_TRUE(!render_contains_text(&render, "BOOT LOAD no_save"));
+
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CROSS));
+    p3_shell_build_render_list(&shell, &render);
+    EXPECT_TRUE(shell.state == P3_SHELL_TITLE);
+    EXPECT_TRUE(!render_contains_text(&render, "BOOT LOAD no_save"));
+}
+
 static void test_shell_menu_routes(void)
 {
     P3Shell shell;
@@ -4677,6 +4735,8 @@ int main(void)
     test_shell_boot_loads_save_data();
     test_shell_boot_load_statuses_keep_defaults();
     test_shell_boot_status_banner_renders();
+    test_shell_boot_status_banner_clears();
+    test_shell_boot_status_banner_clears_for_attract();
     test_shell_menu_routes();
     test_shell_save_load_menu_roundtrip();
     test_shell_save_load_menu_failure_status();

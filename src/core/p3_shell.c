@@ -93,6 +93,7 @@ static void go_title(P3Shell *shell)
     shell->menu_item = P3_MENU_START_GAME;
     shell->save_menu_item = P3_SAVE_MENU_SAVE;
     shell->attract_frames = 0u;
+    shell->boot_status_visible = 0u;
     reset_idle(shell);
 }
 
@@ -121,6 +122,7 @@ static void start_gameplay(P3Shell *shell)
     p3_game_init(&shell->game);
     apply_save_settings(shell);
     apply_level(shell);
+    shell->boot_status_visible = 0u;
     shell->completion_save_attempted = 0u;
     shell->state = P3_SHELL_GAMEPLAY;
     reset_idle(shell);
@@ -130,6 +132,7 @@ static void enter_attract(P3Shell *shell)
 {
     shell->state = P3_SHELL_ATTRACT;
     shell->attract_frames = 0u;
+    shell->boot_status_visible = 0u;
     reset_attract_game(shell);
     reset_idle(shell);
 }
@@ -396,6 +399,9 @@ void p3_shell_step(P3Shell *shell, const P3Input *input)
         return;
 
     case P3_SHELL_TITLE:
+        if (p3_input_any_pressed(input)) {
+            shell->boot_status_visible = 0u;
+        }
         if ((input->pressed & (P3_BUTTON_CROSS | P3_BUTTON_START)) != 0u) {
             shell->state = P3_SHELL_MAIN_MENU;
             shell->menu_item = P3_MENU_START_GAME;
