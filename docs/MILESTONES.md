@@ -1,16 +1,17 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-25 implemented and headless-verified.
+Status: Milestones 0-25 implemented and headless-verified; Milestone 26 in
+progress.
 
 Current pass scope:
 
-- Loaded level checkpoints now render visible markers with active/inactive
-  state so respawn behavior is inspectable.
+- Loaded-level question blocks consume parsed `contains` entity props as a
+  one-shot head-hit interaction.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: completed.
+Result: in progress.
 
 Latest headless verification:
 
@@ -1029,3 +1030,39 @@ Implemented runtime behavior:
   coordinates.
 - Full headless validation passed with host tests, Docker PS1 build, CD image
   generation, and artifact validation; DuckStation was not launched.
+
+## Milestone 26: Question Block Contents
+
+Goal: make parsed loaded-level `question` entities use their `contains`
+property as a one-shot pickup reward when the player jumps into the block from
+below.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 26.1 | Milestone plan and red-team notes | Reviewable doc commit | `docs: plan question block contents` |
+| 26.2 | Upward head-hit logic reads parsed `contains` props and awards pickup rewards once | Host tests cover kibble/big-kibble rewards, one-shot activation, and non-upward overlap | `core: trigger question block contents` |
+| 26.3 | Activated question blocks render as a distinct empty id | Host tests cover `question` to `question_empty` render state | `core: render empty question blocks` |
+| 26.4 | Full headless validation evidence recorded | `./scripts/build-all.sh` | `docs: record question block contents` |
+
+Red-team notes and resolutions:
+
+- Concern: this could quietly become full entity collision. Resolution: this
+  slice only handles upward player-head crossing against `question` entities;
+  side hits, top standing, enemy contact, moving blocks, and spawned contents
+  remain out of scope.
+- Concern: entity properties could be bypassed with fixture-specific logic.
+  Resolution: reward lookup must walk parsed `P3Level.props` and use the
+  `contains` key/value tables.
+- Concern: repeated bumps could farm score. Resolution: question blocks get a
+  separate activated bitmask and reward only once.
+- Concern: direct pickup collection could regress. Resolution: existing
+  collected-pickup bits stay separate from question-block activation bits.
+- Concern: unknown contents could corrupt score/treat state. Resolution:
+  unrecognized or missing `contains` values do not award rewards.
+- Concern: no-level replay hashes could move. Resolution: question-block state
+  is loaded-level-only and the no-level state hash remains asserted.
+- Concern: emulator proof would conflict with the Johnny long-run test.
+  Resolution: verification remains host/Docker/headless only; DuckStation is
+  not launched.
