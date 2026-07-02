@@ -3,20 +3,18 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-docker_cmd="${DOCKER:-docker}"
+# shellcheck source=./docker-common.sh
+source scripts/docker-common.sh
+docker_init
+
 image="${PSPSPS_PS1_IMAGE:-pspsps-engine-ps1-dev:amd64}"
 build_dir="/project/build-ps1"
-
-if ! command -v "$docker_cmd" >/dev/null 2>&1; then
-    echo "Docker command not found: $docker_cmd" >&2
-    exit 127
-fi
 
 if [ "${1:-}" = "clean" ]; then
     rm -rf build-ps1
 fi
 
-"$docker_cmd" run --rm --platform linux/amd64 \
+"${DOCKER_CMD[@]}" run --rm --platform linux/amd64 \
     -v "$PWD":/project \
     "$image" \
     bash -lc "
@@ -32,4 +30,3 @@ fi
 
 test -f build-ps1/pspsps.exe
 ls -lh build-ps1/pspsps.exe
-
