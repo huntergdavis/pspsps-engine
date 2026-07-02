@@ -1,16 +1,15 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-48 implemented and headless-verified; Milestone 49 in
-progress.
+Status: Milestones 0-49 implemented and headless-verified.
 
 Current pass scope:
 
-- Add a persisted gameplay jump-button control option.
+- Gameplay jump-button controls are now configurable and persisted.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: in progress.
+Result: completed.
 
 Latest headless verification:
 
@@ -21,15 +20,15 @@ Latest headless verification:
 Passed:
 
 - Host CTest suite: `p3_unit_tests` and `assetc_initial_sprites`.
-- Docker PS1 build: `build-ps1/pspsps.exe` at 68 KB.
-- Docker CD image generation: `pspsps.bin` at 196 KB and `pspsps.cue`.
+- Docker PS1 build: `build-ps1/pspsps.exe` at 70 KB.
+- Docker CD image generation: `pspsps.bin` at 198 KB and `pspsps.cue`.
 - Artifact validator: executable/image layout, PS1 runtime symbols, generated
   sprite asset artifacts, runtime P2D sprite loading symbols, rejection of
   embedded atlas/CLUT symbols, runtime P2D level loading symbols, PS1
   storage/SPI symbols, tile collision helper symbols, shell/audio symbols, PS1
   resident audio symbols/budget, sprite VRAM budget, and text/data/bss budget,
   plus `P2D` bundle headers/chunks/CRCs/budgets and PS1 CD probe symbols.
-- Latest PS1 ELF size: text 67352, data 34, bss 68788, total 136174 bytes.
+- Latest PS1 ELF size: text 67640, data 34, bss 68788, total 136462 bytes.
 - Latest resident audio budget: SPU start `0x1010`, 8 voices, 64-byte samples,
   512-byte resident bank.
 - Latest resident SFX manifest: 8 slots, 512-byte bank, 64-byte samples,
@@ -2473,3 +2472,26 @@ Red-team notes and resolutions:
 - Concern: emulator proof would conflict with the Johnny long-run test.
   Resolution: verification remains host/Docker/headless only; DuckStation is
   not launched.
+
+Implemented runtime behavior:
+
+- Save settings now include `control_scheme`, encoded in the first reserved
+  byte of the existing version-1 fixed payload.
+- The save payload length and save version are unchanged; reserved-zero saves
+  decode as standard Cross jump.
+- Options now has a `P3_OPTIONS_MENU_CONTROLS` row between Sound and
+  Difficulty.
+- The Controls row renders `JUMP CROSS` or `JUMP SQUARE` and cycles with
+  Cross, Left, or Right.
+- The control scheme persists through the existing save/load flow and renders
+  correctly after boot loading.
+- During gameplay only, `P3_CONTROL_SCHEME_SQUARE_JUMP` maps physical Square to
+  the core Cross jump action and ignores physical Cross for jumping.
+- Menu confirm/cancel bindings stay raw; Cross still opens menus even when the
+  gameplay jump scheme is Square.
+- Attract replay remains committed game-action input and is not remapped by the
+  player's saved physical control scheme.
+- Artifact validation now guards the save enum, encoded field, Options controls
+  row, render label, gameplay input transform, and mapping unit test.
+- Full headless validation passed with host tests, Docker PS1 build, CD image
+  generation, and artifact validation; DuckStation was not launched.
