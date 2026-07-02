@@ -1,6 +1,6 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-32 implemented and headless-verified; Milestone 33 in progress.
+Status: Milestones 0-33 implemented and headless-verified.
 
 Current pass scope:
 
@@ -9,7 +9,7 @@ Current pass scope:
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: in progress.
+Result: completed.
 
 Latest headless verification:
 
@@ -28,7 +28,7 @@ Passed:
   storage/SPI symbols, tile collision helper symbols, sprite VRAM budget, and
   text/data/bss budget, plus `P2D` bundle headers/chunks/CRCs/budgets and PS1
   CD probe symbols.
-- Latest PS1 ELF size: text 58688, data 30, bss 68784, total 127502 bytes.
+- Latest PS1 ELF size: text 59164, data 30, bss 68784, total 127978 bytes.
 - Latest sprite asset budget: 15 sprites, 74 frames, 26112-byte atlas,
   480-byte CLUTs, 26592 bytes total VRAM.
 - Latest P2D bundle budget: `COMMON.P2D` 34816 bytes / 4 chunks,
@@ -1501,3 +1501,29 @@ Red-team notes and resolutions:
 - Concern: emulator proof would conflict with the Johnny long-run test.
   Resolution: verification remains host/Docker/headless only; DuckStation is
   not launched.
+
+Implemented runtime behavior:
+
+- `P3Game` now tracks a fixed loaded-level `defeated_entities_mask`, resets it
+  on level install/clear, and includes it only in loaded-level deterministic
+  state hashes.
+- `boneling`, `chaser`, `springer`, `rollo`, and `swooper` can now be defeated
+  when the player's feet cross the hazard top while moving downward.
+- Stomp checks use the same next-frame resolved entity positions as moving
+  hazard contact, so ground patrols, springer hops, and swooper weaves line up
+  with what the renderer shows after the step.
+- A successful stomp grants 200 score, snaps the player onto the enemy top,
+  applies an upward bounce, and keeps the player airborne.
+- Defeated hazards are skipped by future hazard-contact checks and are hidden
+  from loaded-level render lists.
+- `prickle` remains non-stompable and lethal.
+- Side, standing, or underside contact with stompable hazards still uses the
+  existing respawn path.
+- Active star immunity still suppresses hazard consequences before
+  stomp/respawn handling and does not mark enemies defeated.
+- No-level gameplay keeps the existing replay hash assertions.
+- Host tests cover ground-hazard stomp, springer stomp, swooper stomp, defeated
+  render hiding, repeat-contact suppression, prickle lethality, side-contact
+  lethality, star-immunity non-defeat, and no-level replay stability.
+- Full headless validation passed with host tests, Docker PS1 build, CD image
+  generation, and artifact validation; DuckStation was not launched.
