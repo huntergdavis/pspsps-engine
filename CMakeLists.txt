@@ -10,6 +10,7 @@ option(PSPSPS_BUILD_TESTS "Build pspsps host tests" ON)
 
 add_library(pspsps_core
     src/core/p3_input.c
+    src/core/p3_save.c
     src/core/p3_scores.c
     src/core/p3_shell.c
     src/core/p3_version.c

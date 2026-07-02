@@ -1,4 +1,5 @@
 #include "p3_input.h"
+#include "p3_save.h"
 #include "p3_scores.h"
 #include "p3_shell.h"
 #include "p3_version.h"
@@ -169,6 +170,50 @@ static void test_scores_capacity_and_lower_better(void)
     EXPECT_TRUE(entry != 0 && entry->value == 1008);
 }
 
+static void test_save_roundtrip_and_crc(void)
+{
+    P3SaveData save;
+    P3SaveData loaded;
+    uint8_t bytes[P3_SAVE_MAX_BYTES];
+    size_t size;
+
+    p3_save_defaults(&save);
+    save.settings.sound_muted = 1u;
+    save.settings.default_tier = 2u;
+    save.settings.difficulty = 3u;
+    EXPECT_TRUE(p3_scores_insert(&save.scores, 1200, "DOG"));
+    EXPECT_TRUE(p3_scores_insert(&save.scores, 900, "CAT"));
+
+    size = p3_save_encode(&save, bytes, sizeof(bytes));
+    EXPECT_TRUE(size > 0u);
+    EXPECT_TRUE(p3_save_decode(&loaded, bytes, size) == P3_SAVE_OK);
+    EXPECT_TRUE(loaded.settings.sound_muted == 1u);
+    EXPECT_TRUE(loaded.settings.default_tier == 2u);
+    EXPECT_TRUE(loaded.settings.difficulty == 3u);
+    EXPECT_TRUE(loaded.scores.count == 2u);
+    EXPECT_TRUE(loaded.scores.entries[0].value == 1200);
+    EXPECT_TRUE(strcmp(loaded.scores.entries[0].name, "DOG") == 0);
+    EXPECT_TRUE(loaded.scores.entries[1].value == 900);
+
+    bytes[10] ^= 0x80u;
+    EXPECT_TRUE(p3_save_decode(&loaded, bytes, size) == P3_SAVE_INVALID);
+}
+
+static void test_save_rejects_bad_inputs(void)
+{
+    P3SaveData save;
+    uint8_t bytes[P3_SAVE_MAX_BYTES];
+    size_t size;
+
+    p3_save_defaults(&save);
+    size = p3_save_encode(&save, bytes, sizeof(bytes));
+    EXPECT_TRUE(size > 0u);
+    EXPECT_TRUE(p3_save_decode(&save, bytes, 3u) == P3_SAVE_TOO_SMALL);
+
+    bytes[0] = 'X';
+    EXPECT_TRUE(p3_save_decode(&save, bytes, size) == P3_SAVE_INVALID);
+}
+
 int main(void)
 {
     test_version_string();
@@ -178,6 +223,8 @@ int main(void)
     test_shell_attract_timeout_and_exit();
     test_scores_higher_better_stable_ties();
     test_scores_capacity_and_lower_better();
+    test_save_roundtrip_and_crc();
+    test_save_rejects_bad_inputs();
 
     if (failures != 0) {
         fprintf(stderr, "%d test failure(s)\n", failures);
