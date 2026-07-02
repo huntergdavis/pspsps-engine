@@ -556,8 +556,11 @@ static void push_tiny_scene(P3RenderList *out, uint16_t tier_flags)
     }
 }
 
-static void push_loaded_level(const P3Level *level, P3RenderList *out, uint16_t tier_flags, int16_t camera_x)
+static void push_loaded_level(const P3Game *game, P3RenderList *out, uint16_t tier_flags)
 {
+    const P3Level *level = game->level;
+    int16_t camera_x = game->camera_x;
+
     for (uint16_t i = 0u; i < level->tile_span_count; i++) {
         const P3LevelTileSpan *span = &level->tile_spans[i];
         const char *kind = p3_level_tile_kind(level, span->kind);
@@ -577,14 +580,20 @@ static void push_loaded_level(const P3Level *level, P3RenderList *out, uint16_t 
 
     for (uint16_t i = 0u; i < level->entity_count; i++) {
         const P3LevelEntity *entity = &level->entities[i];
+        const char *kind = p3_level_entity_kind(level, entity->kind);
+        uint32_t score = 0u;
+        uint16_t treats = 0u;
         int16_t x = (int16_t)(entity->x * P3_TILE_SIZE - camera_x);
         int16_t y = (int16_t)(entity->y * P3_TILE_SIZE);
 
+        if (entity_is_collected(game, i) && pickup_reward(kind, &score, &treats)) {
+            continue;
+        }
         if (x >= P3_SCREEN_W || (int16_t)(x + P3_TILE_SIZE) <= 0 ||
             y >= P3_SCREEN_H || (int16_t)(y + P3_TILE_SIZE) <= 0) {
             continue;
         }
-        if (!p3_render_push_sprite(out, x, y, p3_level_entity_kind(level, entity->kind), tier_flags)) {
+        if (!p3_render_push_sprite(out, x, y, kind, tier_flags)) {
             return;
         }
     }
@@ -602,7 +611,7 @@ void p3_game_build_render_list(const P3Game *game, P3RenderList *out)
     p3_render_push_text(out, 8, 4, hud, 0x7FFFu);
 
     if (game->level != 0 && game->level->loaded != 0u) {
-        push_loaded_level(game->level, out, tier_flags, game->camera_x);
+        push_loaded_level(game, out, tier_flags);
     } else {
         push_tiny_scene(out, tier_flags);
     }

@@ -1455,6 +1455,51 @@ static void test_game_loaded_level_ignores_non_pickup_overlap(void)
     EXPECT_TRUE(game.collected_entities_mask == 0u);
 }
 
+static void test_game_loaded_level_hides_collected_pickups(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3Input input = {0u, 0u, 0u};
+    P3RenderList before;
+    P3RenderList after;
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    level.spawn_x = 1u;
+    level.spawn_y = 2u;
+    level.tile_span_count = 1u;
+    level.tile_cell_count = 6u;
+    level.tile_spans[0].x = 0u;
+    level.tile_spans[0].y = 3u;
+    level.tile_spans[0].len = 6u;
+    level.tile_spans[0].kind = 0u;
+    strcpy(level.entity_kinds[0], "kibble");
+    strcpy(level.entity_kinds[1], "prickle");
+    level.entity_count = 2u;
+    level.entities[0].x = 1u;
+    level.entities[0].y = 2u;
+    level.entities[0].kind = 0u;
+    level.entities[0].prop_count = 0u;
+    level.entities[1].x = 2u;
+    level.entities[1].y = 2u;
+    level.entities[1].kind = 1u;
+    level.entities[1].prop_count = 0u;
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    p3_game_build_render_list(&game, &before);
+    EXPECT_TRUE(render_contains_command(&before, P3_RENDER_SPRITE, "kibble"));
+    EXPECT_TRUE(render_contains_command(&before, P3_RENDER_SPRITE, "prickle"));
+
+    p3_game_step(&game, input_frame(&input, 0u));
+    p3_game_build_render_list(&game, &after);
+
+    EXPECT_TRUE(!render_contains_command(&after, P3_RENDER_SPRITE, "kibble"));
+    EXPECT_TRUE(render_contains_command(&after, P3_RENDER_SPRITE, "prickle"));
+    EXPECT_TRUE(render_contains_text(&after, "SC 000100 TR 01"));
+}
+
 static void test_game_player_controller_replay(void)
 {
     P3Game game;
@@ -1562,6 +1607,7 @@ int main(void)
     test_game_loaded_level_ceiling_gap_allows_jump();
     test_game_loaded_level_collects_pickups_once();
     test_game_loaded_level_ignores_non_pickup_overlap();
+    test_game_loaded_level_hides_collected_pickups();
     test_game_player_controller_replay();
     test_game_fidelity_switching_changes_render_only();
 
