@@ -1,11 +1,10 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-54 implemented and headless-verified; Milestone 55 in
-progress.
+Status: Milestones 0-55 implemented and headless-verified.
 
 Current pass scope:
 
-- Save data is being extended with compact level progress metadata.
+- Save data now includes compact level progress metadata.
 - Difficulty now acts as runtime tuning instead of only a saved preference.
 - High-score initials entry now runs between completion and the run-complete
   action screen.
@@ -15,7 +14,7 @@ Current pass scope:
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: Milestone 55 plan committed; implementation pending.
+Result: completed.
 
 Latest headless verification:
 
@@ -34,7 +33,7 @@ Passed:
   storage/SPI symbols, tile collision helper symbols, shell/audio symbols, PS1
   resident audio symbols/budget, sprite VRAM budget, and text/data/bss budget,
   plus `P2D` bundle headers/chunks/CRCs/budgets and PS1 CD probe symbols.
-- Latest PS1 ELF size: text 69968, data 34, bss 68788, total 138790 bytes.
+- Latest PS1 ELF size: text 70092, data 34, bss 68788, total 138914 bytes.
 - Latest resident audio budget: SPU start `0x1010`, 8 voices, 64-byte samples,
   512-byte resident bank.
 - Latest resident SFX manifest: 8 slots, 512-byte bank, 64-byte samples,
@@ -2837,3 +2836,23 @@ Red-team notes and resolutions:
 - Concern: emulator proof would conflict with the Johnny long-run test.
   Resolution: verification remains host/Docker/headless only; DuckStation is
   not launched.
+
+Implemented runtime behavior:
+
+- `P3SaveData` now includes `P3Progress` with `last_level_slot`,
+  `highest_unlocked_level`, and `completed_level_mask`.
+- New saves encode a 16-byte fixed payload; the decoder still accepts legacy
+  8-byte fixed payloads under save version 1 and defaults progress to zero.
+- Full score-table saves remain under `P3_SAVE_MAX_BYTES`.
+- Starting gameplay records the current primary level slot as
+  `last_level_slot`.
+- Completing gameplay marks the primary level bit in `completed_level_mask`
+  before name entry/run-complete actions, without performing memory-card IO.
+- Explicit Run Complete save/load paths persist and restore the progress
+  metadata through the existing storage backend.
+- Attract mode still cannot mutate saved progress, scores, or storage.
+- Artifact validation now guards the progress struct, legacy fixed-payload
+  decoder support, progress fields, save compatibility tests, and shell
+  progress persistence tests.
+- Full headless validation passed with host tests, Docker PS1 build, CD image
+  generation, and artifact validation; DuckStation was not launched.
