@@ -1,16 +1,16 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-19 implemented and headless-verified; Milestone 20 in progress.
+Status: Milestones 0-20 implemented and headless-verified.
 
 Current pass scope:
 
-- Loaded level solid tile spans will block horizontal player movement and
-  upward head movement, extending the existing floor-only collision.
+- Loaded level solid tile spans now block horizontal player movement and upward
+  head movement, extending the existing floor-only collision.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: in progress.
+Result: completed.
 
 Latest headless verification:
 
@@ -29,7 +29,7 @@ Passed:
   storage/SPI symbols, tile collision helper symbols, sprite VRAM budget, and
   text/data/bss budget, plus `P2D` bundle headers/chunks/CRCs/budgets and PS1
   CD probe symbols.
-- Latest PS1 ELF size: text 51216, data 30, bss 66736, total 117982 bytes.
+- Latest PS1 ELF size: text 52280, data 30, bss 66736, total 119046 bytes.
 - Latest sprite asset budget: 4 sprites, 46 frames, 23808-byte atlas, 128-byte
   CLUTs, 23936 bytes total VRAM.
 - Latest P2D bundle budget: `COMMON.P2D` 32768 bytes / 4 chunks,
@@ -742,3 +742,22 @@ Red-team notes and resolutions:
 - Concern: emulator proof would conflict with the Johnny long-run test.
   Resolution: verification remains host/Docker/headless only; DuckStation is not
   launched.
+
+Implemented runtime behavior:
+
+- Loaded-level `P3Game` now resolves horizontal movement against solid tile-span
+  AABBs, clamping rightward and leftward movement to the blocking tile edge and
+  clearing horizontal velocity on impact.
+- Upward loaded-level movement now checks crossed solid tile bottoms, clamps the
+  player below the ceiling, and clears upward velocity so gravity takes over on
+  following frames.
+- Collision remains deterministic and axis-separated: input sets velocity,
+  horizontal movement resolves first, then vertical floor/ceiling checks use the
+  resolved X footprint.
+- The no-level tiny scene still uses the legacy screen-bound clamp and
+  flat-ground fallback; the existing no-level replay hash remains asserted.
+- Host tests cover right-wall blocking, left-wall blocking, wall gap
+  pass-through, ceiling impact, ceiling gap pass-through, and the existing
+  floor/fall/no-level fallback cases.
+- Full headless validation passed with host tests, Docker PS1 build, CD image
+  generation, and artifact validation; DuckStation was not launched.
