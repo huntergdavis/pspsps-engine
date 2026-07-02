@@ -1,6 +1,7 @@
 #ifndef P3_GAME_H
 #define P3_GAME_H
 
+#include "p3_audio.h"
 #include "p3_input.h"
 #include "p3_level.h"
 #include "p3_render.h"
@@ -58,6 +59,7 @@ typedef struct P3Game {
     int16_t camera_y;
     int16_t respawn_x;
     int16_t respawn_y;
+    P3AudioList audio;
     uint64_t collected_entities_mask;
     uint64_t activated_entities_mask;
     uint64_t defeated_entities_mask;
@@ -77,6 +79,7 @@ void p3_game_step(P3Game *game, const P3Input *input);
 void p3_game_set_fidelity_tier(P3Game *game, P3FidelityTier tier);
 void p3_game_set_level(P3Game *game, const P3Level *level);
 void p3_game_build_render_list(const P3Game *game, P3RenderList *out);
+void p3_game_build_audio_list(const P3Game *game, P3AudioList *out);
 uint32_t p3_game_state_hash(const P3Game *game);
 const char *p3_game_fidelity_name(P3FidelityTier tier);
 

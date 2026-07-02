@@ -1,3 +1,4 @@
+#include "p3_audio.h"
 #include "p3_game.h"
 #include "p3_input.h"
 #include "p3_level.h"
@@ -1118,6 +1119,61 @@ static void test_render_list_hash_and_capacity(void)
     }
     EXPECT_TRUE(!p3_render_push_tile(&a, 0, 0, "overflow", 0u));
     EXPECT_TRUE(a.overflowed == 1u);
+}
+
+static void test_audio_list_hash_and_capacity(void)
+{
+    P3AudioList a;
+    P3AudioList b;
+
+    p3_audio_list_init(&a);
+    p3_audio_list_init(&b);
+    EXPECT_TRUE(a.count == 0u);
+    EXPECT_TRUE(a.overflowed == 0u);
+    EXPECT_TRUE(p3_audio_list_hash(&a) == p3_audio_list_hash(&b));
+
+    EXPECT_TRUE(p3_audio_push_sfx(&a, "jump", P3_AUDIO_VOLUME_MAX, -12));
+    EXPECT_TRUE(a.count == 1u);
+    EXPECT_TRUE(a.events[0].type == P3_AUDIO_SFX);
+    EXPECT_TRUE(a.events[0].volume == P3_AUDIO_VOLUME_MAX);
+    EXPECT_TRUE(a.events[0].pan == -12);
+    EXPECT_TRUE(strcmp(a.events[0].id, "jump") == 0);
+    EXPECT_TRUE(p3_audio_list_hash(&a) != p3_audio_list_hash(&b));
+
+    p3_audio_list_init(&a);
+    for (uint32_t i = 0u; i < P3_AUDIO_CAPACITY; i++) {
+        EXPECT_TRUE(p3_audio_push_sfx(&a, "tick", 120u, 0));
+    }
+    EXPECT_TRUE(!p3_audio_push_sfx(&a, "overflow", 120u, 0));
+    EXPECT_TRUE(a.count == P3_AUDIO_CAPACITY);
+    EXPECT_TRUE(a.overflowed == 1u);
+
+    p3_audio_list_init(&a);
+    EXPECT_TRUE(p3_audio_push_sfx(&a, "abcdefghijklmnopqrstuvwxyz0123456789", 1u, 0));
+    EXPECT_TRUE(strlen(a.events[0].id) == P3_AUDIO_ID_LEN);
+}
+
+static void test_game_audio_list_copy_and_step_clear(void)
+{
+    P3Game game;
+    P3AudioList audio;
+    P3Input input = {0u, 0u, 0u};
+
+    p3_game_init(&game);
+    p3_game_build_audio_list(&game, &audio);
+    EXPECT_TRUE(audio.count == 0u);
+
+    EXPECT_TRUE(p3_audio_push_sfx(&game.audio, "manual", 200u, 5));
+    p3_game_build_audio_list(&game, &audio);
+    EXPECT_TRUE(audio.count == 1u);
+    EXPECT_TRUE(strcmp(audio.events[0].id, "manual") == 0);
+
+    p3_game_step(&game, input_frame(&input, 0u));
+    p3_game_build_audio_list(&game, &audio);
+    EXPECT_TRUE(audio.count == 0u);
+
+    p3_game_build_audio_list(0, &audio);
+    EXPECT_TRUE(audio.count == 0u);
 }
 
 static void test_game_render_tiny_scene_commands(void)
@@ -3666,6 +3722,8 @@ int main(void)
     test_save_rejects_bad_inputs();
     test_storage_fake_statuses();
     test_render_list_hash_and_capacity();
+    test_audio_list_hash_and_capacity();
+    test_game_audio_list_copy_and_step_clear();
     test_game_render_tiny_scene_commands();
     test_game_level_camera_bounds();
     test_game_render_loaded_level_commands();

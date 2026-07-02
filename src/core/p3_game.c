@@ -1098,6 +1098,7 @@ static void update_camera(P3Game *game)
 void p3_game_init(P3Game *game)
 {
     memset(game, 0, sizeof(*game));
+    p3_audio_list_init(&game->audio);
     game->player_x = 32;
     game->player_y = P3_PLAYER_GROUND_Y;
     game->player_on_ground = 1u;
@@ -1111,6 +1112,7 @@ void p3_game_set_level(P3Game *game, const P3Level *level)
         return;
     }
     if (level == 0 || level->loaded == 0u) {
+        p3_audio_list_init(&game->audio);
         game->level = 0;
         game->collected_entities_mask = 0u;
         game->activated_entities_mask = 0u;
@@ -1128,6 +1130,7 @@ void p3_game_set_level(P3Game *game, const P3Level *level)
     }
 
     game->level = level;
+    p3_audio_list_init(&game->audio);
     game->collected_entities_mask = 0u;
     game->activated_entities_mask = 0u;
     game->defeated_entities_mask = 0u;
@@ -1149,6 +1152,8 @@ void p3_game_set_level(P3Game *game, const P3Level *level)
 void p3_game_step(P3Game *game, const P3Input *input)
 {
     int16_t previous_player_y = game->player_y;
+
+    p3_audio_list_init(&game->audio);
 
     if (game_has_loaded_level(game) && game->star_frames > 0u) {
         game->star_frames--;
@@ -1383,6 +1388,18 @@ void p3_game_build_render_list(const P3Game *game, P3RenderList *out)
         "munchii",
         tier_flags
     );
+}
+
+void p3_game_build_audio_list(const P3Game *game, P3AudioList *out)
+{
+    if (out == 0) {
+        return;
+    }
+    if (game == 0) {
+        p3_audio_list_init(out);
+        return;
+    }
+    *out = game->audio;
 }
 
 uint32_t p3_game_state_hash(const P3Game *game)
