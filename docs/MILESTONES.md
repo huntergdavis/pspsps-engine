@@ -1,16 +1,16 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-46 implemented and headless-verified; Milestone 47 in
-progress.
+Status: Milestones 0-47 implemented and headless-verified.
 
 Current pass scope:
 
-- Add a persisted difficulty row to Options without changing gameplay balance.
+- Options now exposes persisted Easy/Normal/Hard difficulty without changing
+  gameplay balance.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: in progress.
+Result: completed.
 
 Latest headless verification:
 
@@ -29,7 +29,7 @@ Passed:
   storage/SPI symbols, tile collision helper symbols, shell/audio symbols, PS1
   resident audio symbols/budget, sprite VRAM budget, and text/data/bss budget,
   plus `P2D` bundle headers/chunks/CRCs/budgets and PS1 CD probe symbols.
-- Latest PS1 ELF size: text 66744, data 34, bss 68788, total 135566 bytes.
+- Latest PS1 ELF size: text 67064, data 34, bss 68788, total 135886 bytes.
 - Latest resident audio budget: SPU start `0x1010`, 8 voices, 64-byte samples,
   512-byte resident bank.
 - Latest resident SFX manifest: 8 slots, 512-byte bank, 64-byte samples,
@@ -2367,3 +2367,20 @@ Red-team notes and resolutions:
 - Concern: emulator proof would conflict with the Johnny long-run test.
   Resolution: verification remains host/Docker/headless only; DuckStation is
   not launched.
+
+Implemented runtime behavior:
+
+- Options now has a third row, `P3_OPTIONS_MENU_DIFFICULTY`, after Fidelity and
+  Sound.
+- Difficulty renders as `DIFF EASY`, `DIFF NORMAL`, or `DIFF HARD`; invalid
+  runtime values render as Normal.
+- Cross/Right on the Difficulty row cycles Easy -> Normal -> Hard -> Easy.
+- Left on the Difficulty row cycles backward and wraps Easy -> Hard.
+- Difficulty is stored in the existing `save.settings.difficulty` byte and
+  persists through the existing save/load flow without changing the save format.
+- Difficulty remains a runtime preference only in this slice; gameplay state
+  hashes stay identical for Easy and Hard with the same input.
+- Artifact validation now guards the difficulty enum, render label, and cycling
+  helper in shared shell sources.
+- Full headless validation passed with host tests, Docker PS1 build, CD image
+  generation, and artifact validation; DuckStation was not launched.
