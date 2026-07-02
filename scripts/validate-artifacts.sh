@@ -56,6 +56,10 @@ if [ -f build-ps1/pspsps.map ]; then
     require_text "p3_shell_step" build-ps1/pspsps.map
     require_text "p3_game_step" build-ps1/pspsps.map
     require_text "p3_ps1_assets_upload" build-ps1/pspsps.map
+    require_text "p3_ps1_storage_as_storage" build-ps1/pspsps.map
+    require_text "p3_ps1_storage_init" build-ps1/pspsps.map
+    require_text "p3_ps1_spi_create_request" build-ps1/pspsps.map
+    require_text "p3_ps1_spi_set_poll_rate" build-ps1/pspsps.map
     require_text "p3_ps1_sprite_atlas_words" build-ps1/pspsps.map
     require_text "p3_ps1_sprite_clut_words" build-ps1/pspsps.map
 fi

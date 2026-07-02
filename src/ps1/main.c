@@ -2,8 +2,10 @@
 #include "p3_ps1_assets.h"
 #include "p3_ps1_input.h"
 #include "p3_ps1_renderer.h"
+#include "p3_ps1_storage.h"
 #include "p3_render.h"
 #include "p3_shell.h"
+#include "p3_storage.h"
 #include "p3_version.h"
 
 #include <stdio.h>
@@ -12,13 +14,17 @@ int main(void)
 {
     P3Ps1Renderer renderer;
     P3Ps1Assets assets;
+    P3Ps1Storage ps1_storage;
+    P3Storage storage;
     P3Shell shell;
     P3Input input = {0u, 0u, 0u};
     P3RenderList render_list;
 
     printf("PSPSPS boot %s\n", p3_version_string());
 
-    p3_shell_init(&shell);
+    p3_ps1_storage_init(&ps1_storage);
+    storage = p3_ps1_storage_as_storage(&ps1_storage);
+    p3_shell_init_with_storage(&shell, &storage);
     p3_ps1_assets_init(&assets);
     p3_ps1_renderer_init(&renderer, &assets);
     p3_ps1_assets_upload(&assets);
