@@ -1404,6 +1404,33 @@ static void test_audio_list_hash_and_capacity(void)
     EXPECT_TRUE(strlen(a.events[0].id) == P3_AUDIO_ID_LEN);
 }
 
+static void test_audio_sfx_slot_mapping(void)
+{
+    static const struct {
+        const char *id;
+        uint8_t slot;
+    } cases[] = {
+        {P3_AUDIO_SFX_UI_MOVE, P3_AUDIO_SFX_SLOT_UI_MOVE},
+        {P3_AUDIO_SFX_UI_CONFIRM, P3_AUDIO_SFX_SLOT_UI_CONFIRM},
+        {P3_AUDIO_SFX_UI_BACK, P3_AUDIO_SFX_SLOT_UI_BACK},
+        {P3_AUDIO_SFX_JUMP, P3_AUDIO_SFX_SLOT_JUMP},
+        {P3_AUDIO_SFX_PICKUP, P3_AUDIO_SFX_SLOT_PICKUP},
+        {P3_AUDIO_SFX_STOMP, P3_AUDIO_SFX_SLOT_STOMP},
+        {P3_AUDIO_SFX_RESPAWN, P3_AUDIO_SFX_SLOT_RESPAWN},
+        {P3_AUDIO_SFX_GOAL, P3_AUDIO_SFX_SLOT_GOAL},
+    };
+
+    EXPECT_TRUE(P3_AUDIO_SFX_SLOT_COUNT == 8u);
+    for (uint32_t i = 0u; i < (uint32_t)(sizeof(cases) / sizeof(cases[0])); i++) {
+        EXPECT_TRUE(p3_audio_sfx_slot_for_id(cases[i].id) == cases[i].slot);
+        EXPECT_TRUE(strcmp(p3_audio_sfx_id_for_slot(cases[i].slot), cases[i].id) == 0);
+    }
+    EXPECT_TRUE(p3_audio_sfx_slot_for_id("not_a_sound") == P3_AUDIO_SFX_SLOT_INVALID);
+    EXPECT_TRUE(p3_audio_sfx_slot_for_id(0) == P3_AUDIO_SFX_SLOT_INVALID);
+    EXPECT_TRUE(p3_audio_sfx_id_for_slot(P3_AUDIO_SFX_SLOT_INVALID) == 0);
+    EXPECT_TRUE(p3_audio_sfx_id_for_slot(P3_AUDIO_SFX_SLOT_COUNT) == 0);
+}
+
 static void test_game_audio_list_copy_and_step_clear(void)
 {
     P3Game game;
@@ -4208,6 +4235,7 @@ int main(void)
     test_storage_fake_statuses();
     test_render_list_hash_and_capacity();
     test_audio_list_hash_and_capacity();
+    test_audio_sfx_slot_mapping();
     test_game_audio_list_copy_and_step_clear();
     test_game_render_tiny_scene_commands();
     test_game_level_camera_bounds();

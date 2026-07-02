@@ -61,6 +61,46 @@ int p3_audio_push_sfx(P3AudioList *list, const char *id, uint8_t volume, int8_t 
     return 1;
 }
 
+typedef struct P3AudioSfxMap {
+    const char *id;
+    uint8_t slot;
+} P3AudioSfxMap;
+
+static const P3AudioSfxMap sfx_map[] = {
+    {P3_AUDIO_SFX_UI_MOVE, P3_AUDIO_SFX_SLOT_UI_MOVE},
+    {P3_AUDIO_SFX_UI_CONFIRM, P3_AUDIO_SFX_SLOT_UI_CONFIRM},
+    {P3_AUDIO_SFX_UI_BACK, P3_AUDIO_SFX_SLOT_UI_BACK},
+    {P3_AUDIO_SFX_JUMP, P3_AUDIO_SFX_SLOT_JUMP},
+    {P3_AUDIO_SFX_PICKUP, P3_AUDIO_SFX_SLOT_PICKUP},
+    {P3_AUDIO_SFX_STOMP, P3_AUDIO_SFX_SLOT_STOMP},
+    {P3_AUDIO_SFX_RESPAWN, P3_AUDIO_SFX_SLOT_RESPAWN},
+    {P3_AUDIO_SFX_GOAL, P3_AUDIO_SFX_SLOT_GOAL},
+};
+
+uint8_t p3_audio_sfx_slot_for_id(const char *id)
+{
+    if (id == 0) {
+        return P3_AUDIO_SFX_SLOT_INVALID;
+    }
+
+    for (uint32_t i = 0u; i < (uint32_t)(sizeof(sfx_map) / sizeof(sfx_map[0])); i++) {
+        if (strcmp(id, sfx_map[i].id) == 0) {
+            return sfx_map[i].slot;
+        }
+    }
+    return P3_AUDIO_SFX_SLOT_INVALID;
+}
+
+const char *p3_audio_sfx_id_for_slot(uint8_t slot)
+{
+    for (uint32_t i = 0u; i < (uint32_t)(sizeof(sfx_map) / sizeof(sfx_map[0])); i++) {
+        if (slot == sfx_map[i].slot) {
+            return sfx_map[i].id;
+        }
+    }
+    return 0;
+}
+
 uint32_t p3_audio_list_hash(const P3AudioList *list)
 {
     uint32_t hash = 2166136261u;

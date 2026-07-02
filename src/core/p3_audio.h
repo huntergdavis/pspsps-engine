@@ -14,6 +14,19 @@
 #define P3_AUDIO_SFX_UI_BACK "ui_back"
 #define P3_AUDIO_SFX_UI_CONFIRM "ui_confirm"
 #define P3_AUDIO_SFX_UI_MOVE "ui_move"
+#define P3_AUDIO_SFX_SLOT_INVALID 255u
+
+typedef enum P3AudioSfxSlot {
+    P3_AUDIO_SFX_SLOT_UI_MOVE = 0,
+    P3_AUDIO_SFX_SLOT_UI_CONFIRM,
+    P3_AUDIO_SFX_SLOT_UI_BACK,
+    P3_AUDIO_SFX_SLOT_JUMP,
+    P3_AUDIO_SFX_SLOT_PICKUP,
+    P3_AUDIO_SFX_SLOT_STOMP,
+    P3_AUDIO_SFX_SLOT_RESPAWN,
+    P3_AUDIO_SFX_SLOT_GOAL,
+    P3_AUDIO_SFX_SLOT_COUNT
+} P3AudioSfxSlot;
 
 typedef enum P3AudioEventType {
     P3_AUDIO_SFX = 0
@@ -34,6 +47,8 @@ typedef struct P3AudioList {
 
 void p3_audio_list_init(P3AudioList *list);
 int p3_audio_push_sfx(P3AudioList *list, const char *id, uint8_t volume, int8_t pan);
+uint8_t p3_audio_sfx_slot_for_id(const char *id);
+const char *p3_audio_sfx_id_for_slot(uint8_t slot);
 uint32_t p3_audio_list_hash(const P3AudioList *list);
 
 #endif
