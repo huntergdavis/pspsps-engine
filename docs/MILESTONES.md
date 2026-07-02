@@ -1,15 +1,15 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-35 implemented and headless-verified.
+Status: Milestones 0-35 implemented and headless-verified; Milestone 36 in progress.
 
 Current pass scope:
 
-- Loaded-level ground hazards clamp patrols to their authored support spans.
+- Shared core emits deterministic gameplay audio events.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: completed.
+Result: in progress.
 
 Latest headless verification:
 
@@ -1656,3 +1656,40 @@ Implemented runtime behavior:
   star-immunity suppression, and no-level replay stability.
 - Full headless validation passed with host tests, Docker PS1 build, CD image
   generation, and artifact validation; DuckStation was not launched.
+
+## Milestone 36: Core Gameplay Audio Events
+
+Goal: introduce the deterministic audio command stream required by the design,
+starting with gameplay events that the host harness can test and a later PS1 SPU
+backend can consume.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 36.1 | Milestone plan and red-team notes | Reviewable doc commit | `docs: plan core audio events` |
+| 36.2 | Shared `p3_audio` event-list API and `P3Game` last-step audio buffer | Host tests cover event push, capacity, and retrieval | `core: add audio event stream` |
+| 36.3 | Gameplay emits deterministic events for jump, pickup, stomp, respawn, and goal | Host tests cover event order and no event on suppressed/no-op paths | `core: emit gameplay audio events` |
+| 36.4 | Audio stream stays cosmetic and does not affect state/render determinism | Host tests cover hashes, no-level replay, loaded replay, and clear-after-read semantics | `core: harden audio event determinism` |
+| 36.5 | Full headless validation evidence recorded | `./scripts/build-all.sh` | `docs: record core audio events` |
+
+Red-team notes and resolutions:
+
+- Concern: audio could mutate gameplay timing or determinism. Resolution:
+  audio events are an output command stream derived from gameplay transitions;
+  they are not inputs, are not serialized, and are not included in state hashes.
+- Concern: event emission could require a platform audio backend too early.
+  Resolution: this slice adds only shared core events and host tests; PS1 SPU
+  upload/playback remains a later backend slice that consumes the same events.
+- Concern: event spam could overflow silently. Resolution: `P3AudioList` has a
+  fixed capacity and overflow flag matching render-list style; tests cover it.
+- Concern: events could be nondeterministic or frame-rate dependent. Resolution:
+  events are emitted synchronously during fixed-step state transitions and
+  returned as the last-step list.
+- Concern: no-level and loaded-level behavior could diverge accidentally.
+  Resolution: tests cover both fallback gameplay and loaded-level event paths.
+- Concern: audio command strings could exceed PS1-friendly bounds. Resolution:
+  event ids use short fixed identifiers copied into fixed-size buffers.
+- Concern: emulator proof would conflict with the Johnny long-run test.
+  Resolution: verification remains host/Docker/headless only; DuckStation is
+  not launched.
