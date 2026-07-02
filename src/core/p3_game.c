@@ -105,6 +105,9 @@ static int game_has_loaded_level(const P3Game *game)
     return game->level != 0 && game->level->loaded != 0u;
 }
 
+static int player_has_loaded_floor(const P3Game *game, int16_t *out_top_y);
+static void update_camera(P3Game *game);
+
 static int entity_is_collected(const P3Game *game, uint16_t index)
 {
     if (index >= 64u) {
@@ -275,6 +278,47 @@ static void update_loaded_checkpoint(P3Game *game)
         game->active_checkpoint = i;
         set_loaded_respawn(game, checkpoint->x, checkpoint->y);
         return;
+    }
+}
+
+static void snap_player_to_loaded_floor(P3Game *game)
+{
+    int16_t floor_top_y;
+
+    if (player_has_loaded_floor(game, &floor_top_y)) {
+        game->player_y = floor_top_y;
+        game->player_on_ground = 1u;
+    } else {
+        game->player_on_ground = 0u;
+    }
+}
+
+static void respawn_loaded_player(P3Game *game)
+{
+    if (!game_has_loaded_level(game)) {
+        return;
+    }
+
+    game->player_x = game->respawn_x;
+    game->player_y = game->respawn_y;
+    game->player_vx = 0;
+    game->player_vy = 0;
+    game->respawn_count++;
+    snap_player_to_loaded_floor(game);
+    update_camera(game);
+}
+
+static void respawn_if_below_loaded_level(P3Game *game)
+{
+    int16_t level_bottom_y;
+
+    if (!game_has_loaded_level(game)) {
+        return;
+    }
+
+    level_bottom_y = (int16_t)(game->level->height_tiles * P3_TILE_SIZE);
+    if (game->player_y > level_bottom_y) {
+        respawn_loaded_player(game);
     }
 }
 
@@ -610,6 +654,7 @@ void p3_game_step(P3Game *game, const P3Input *input)
     update_loaded_checkpoint(game);
     collect_loaded_pickups(game);
     update_loaded_goal(game);
+    respawn_if_below_loaded_level(game);
     game->frame++;
 }
 
