@@ -1,16 +1,16 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-24 implemented and headless-verified.
+Status: Milestones 0-24 implemented and headless-verified; Milestone 25 in progress.
 
 Current pass scope:
 
-- Loaded level checkpoints now activate deterministic respawn points, and
-  falling below the level will return the player to the active respawn point.
+- Loaded level checkpoints will render visible markers with active/inactive
+  state so respawn behavior is inspectable.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: completed.
+Result: in progress.
 
 Latest headless verification:
 
@@ -978,3 +978,38 @@ Implemented runtime behavior:
   and collected pickups, and camera reset.
 - Full headless validation passed with host tests, Docker PS1 build, CD image
   generation, and artifact validation; DuckStation was not launched.
+
+## Milestone 25: Loaded-Level Checkpoint Markers
+
+Goal: render parsed loaded-level checkpoints as visible in-world markers, with a
+distinct active marker after checkpoint activation.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 25.1 | Milestone plan and red-team notes | Reviewable doc commit | `docs: plan checkpoint markers` |
+| 25.2 | Loaded-level renderer emits checkpoint marker commands through camera culling | Host tests cover marker visibility and scrolled coordinates | `core: render checkpoint markers` |
+| 25.3 | Active checkpoint marker uses a distinct render id | Host tests cover marker id change after activation | `core: render active checkpoint marker` |
+| 25.4 | Full headless validation evidence recorded | `./scripts/build-all.sh` | `docs: record checkpoint markers` |
+
+Red-team notes and resolutions:
+
+- Concern: marker rendering could overclaim checkpoint UI polish. Resolution:
+  this slice only emits stable render commands; dedicated checkpoint art,
+  animation, audio, and HUD messaging remain later milestones.
+- Concern: unknown checkpoint sprite ids could disappear on PS1. Resolution:
+  marker ids are normal sprite commands and the PS1 renderer already draws an
+  unknown-sprite primitive fallback.
+- Concern: inactive markers could add too many commands on large levels.
+  Resolution: markers use the same viewport culling as entities and are bounded
+  by `P3_LEVEL_MAX_CHECKPOINTS`.
+- Concern: active marker state could perturb no-level hashes. Resolution:
+  checkpoint marker rendering and active state are loaded-level-only; no-level
+  replay hash remains asserted.
+- Concern: marker ordering could affect readability. Resolution: checkpoint
+  markers render after tiles and before goal/entities/player, keeping them
+  visible without occluding the player command.
+- Concern: emulator proof would conflict with the Johnny long-run test.
+  Resolution: verification remains host/Docker/headless only; DuckStation is not
+  launched.
