@@ -79,6 +79,24 @@ void p3_game_init(P3Game *game)
     game->fidelity_tier = P3_FIDELITY_INDEXED;
 }
 
+void p3_game_set_level(P3Game *game, const P3Level *level)
+{
+    if (game == 0) {
+        return;
+    }
+    if (level == 0 || level->loaded == 0u) {
+        game->level = 0;
+        return;
+    }
+
+    game->level = level;
+    game->player_x = (int16_t)(level->spawn_x * P3_TILE_SIZE);
+    game->player_y = (int16_t)(level->spawn_y * P3_TILE_SIZE);
+    game->player_vx = 0;
+    game->player_vy = 0;
+    game->player_on_ground = 1u;
+}
+
 void p3_game_step(P3Game *game, const P3Input *input)
 {
     if ((input->held & P3_BUTTON_LEFT) != 0u && (input->held & P3_BUTTON_RIGHT) == 0u) {
@@ -125,6 +143,55 @@ void p3_game_set_fidelity_tier(P3Game *game, P3FidelityTier tier)
     game->fidelity_tier = tier;
 }
 
+static void push_tiny_scene(P3RenderList *out, uint16_t tier_flags)
+{
+    for (uint32_t i = 0u; i < (uint32_t)(sizeof(TINY_SCENE_TILES) / sizeof(TINY_SCENE_TILES[0])); i++) {
+        if (!p3_render_push_tile(out, TINY_SCENE_TILES[i].x, TINY_SCENE_TILES[i].y, TINY_SCENE_TILES[i].id, tier_flags)) {
+            return;
+        }
+    }
+
+    for (uint32_t i = 0u; i < (uint32_t)(sizeof(TINY_SCENE_SPRITES) / sizeof(TINY_SCENE_SPRITES[0])); i++) {
+        if (!p3_render_push_sprite(out, TINY_SCENE_SPRITES[i].x, TINY_SCENE_SPRITES[i].y, TINY_SCENE_SPRITES[i].id, tier_flags)) {
+            return;
+        }
+    }
+}
+
+static void push_loaded_level(const P3Level *level, P3RenderList *out, uint16_t tier_flags)
+{
+    for (uint16_t i = 0u; i < level->tile_span_count; i++) {
+        const P3LevelTileSpan *span = &level->tile_spans[i];
+        const char *kind = p3_level_tile_kind(level, span->kind);
+        for (uint16_t cell = 0u; cell < span->len; cell++) {
+            int16_t x = (int16_t)((span->x + cell) * P3_TILE_SIZE);
+            int16_t y = (int16_t)(span->y * P3_TILE_SIZE);
+
+            if (x >= P3_SCREEN_W || (int16_t)(x + P3_TILE_SIZE) <= 0 ||
+                y >= P3_SCREEN_H || (int16_t)(y + P3_TILE_SIZE) <= 0) {
+                continue;
+            }
+            if (!p3_render_push_tile(out, x, y, kind, tier_flags)) {
+                return;
+            }
+        }
+    }
+
+    for (uint16_t i = 0u; i < level->entity_count; i++) {
+        const P3LevelEntity *entity = &level->entities[i];
+        int16_t x = (int16_t)(entity->x * P3_TILE_SIZE);
+        int16_t y = (int16_t)(entity->y * P3_TILE_SIZE);
+
+        if (x >= P3_SCREEN_W || (int16_t)(x + P3_TILE_SIZE) <= 0 ||
+            y >= P3_SCREEN_H || (int16_t)(y + P3_TILE_SIZE) <= 0) {
+            continue;
+        }
+        if (!p3_render_push_sprite(out, x, y, p3_level_entity_kind(level, entity->kind), tier_flags)) {
+            return;
+        }
+    }
+}
+
 void p3_game_build_render_list(const P3Game *game, P3RenderList *out)
 {
     char hud[32];
@@ -136,12 +203,10 @@ void p3_game_build_render_list(const P3Game *game, P3RenderList *out)
     snprintf(hud, sizeof(hud), "SC %06u TR %02u", (unsigned)game->score, (unsigned)game->treats);
     p3_render_push_text(out, 8, 4, hud, 0x7FFFu);
 
-    for (uint32_t i = 0u; i < (uint32_t)(sizeof(TINY_SCENE_TILES) / sizeof(TINY_SCENE_TILES[0])); i++) {
-        p3_render_push_tile(out, TINY_SCENE_TILES[i].x, TINY_SCENE_TILES[i].y, TINY_SCENE_TILES[i].id, tier_flags);
-    }
-
-    for (uint32_t i = 0u; i < (uint32_t)(sizeof(TINY_SCENE_SPRITES) / sizeof(TINY_SCENE_SPRITES[0])); i++) {
-        p3_render_push_sprite(out, TINY_SCENE_SPRITES[i].x, TINY_SCENE_SPRITES[i].y, TINY_SCENE_SPRITES[i].id, tier_flags);
+    if (game->level != 0 && game->level->loaded != 0u) {
+        push_loaded_level(game->level, out, tier_flags);
+    } else {
+        push_tiny_scene(out, tier_flags);
     }
 
     p3_render_push_sprite(out, game->player_x, game->player_y, "munchii", tier_flags);

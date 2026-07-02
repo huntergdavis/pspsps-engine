@@ -317,6 +317,16 @@ static int render_contains_text(const P3RenderList *render, const char *id)
     return 0;
 }
 
+static int render_contains_command(const P3RenderList *render, P3RenderCommandType type, const char *id)
+{
+    for (uint32_t i = 0u; i < render->count; i++) {
+        if (render->commands[i].type == type && strcmp(render->commands[i].id, id) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 typedef struct CountingStorage {
     uint32_t loads;
     uint32_t saves;
@@ -911,6 +921,36 @@ static void test_game_render_tiny_scene_commands(void)
     EXPECT_TRUE(p3_game_state_hash(&game) == 3478615236u);
 }
 
+static void test_game_render_loaded_level_commands(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3RenderList render;
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    EXPECT_TRUE(game.level == &level);
+    EXPECT_TRUE(game.player_x == 16);
+    EXPECT_TRUE(game.player_y == 32);
+
+    p3_game_build_render_list(&game, &render);
+    EXPECT_TRUE(render.overflowed == 0u);
+    EXPECT_TRUE(render.count == 11u);
+    EXPECT_TRUE(render_contains_command(&render, P3_RENDER_TILE, "brick"));
+    EXPECT_TRUE(render_contains_command(&render, P3_RENDER_SPRITE, "swooper"));
+    EXPECT_TRUE(render.commands[render.count - 1u].type == P3_RENDER_SPRITE);
+    EXPECT_TRUE(strcmp(render.commands[render.count - 1u].id, "munchii") == 0);
+    EXPECT_TRUE(render.commands[render.count - 1u].x == 16);
+    EXPECT_TRUE(render.commands[render.count - 1u].y == 32);
+
+    p3_game_set_level(&game, 0);
+    EXPECT_TRUE(game.level == 0);
+}
+
 static void test_game_player_controller_replay(void)
 {
     P3Game game;
@@ -1002,6 +1042,7 @@ int main(void)
     test_storage_fake_statuses();
     test_render_list_hash_and_capacity();
     test_game_render_tiny_scene_commands();
+    test_game_render_loaded_level_commands();
     test_game_player_controller_replay();
     test_game_fidelity_switching_changes_render_only();
 

@@ -2,6 +2,7 @@
 #define P3_GAME_H
 
 #include "p3_input.h"
+#include "p3_level.h"
 #include "p3_render.h"
 
 #include <stdint.h>
@@ -35,11 +36,13 @@ typedef struct P3Game {
     int16_t player_vy;
     uint8_t player_on_ground;
     P3FidelityTier fidelity_tier;
+    const P3Level *level;
 } P3Game;
 
 void p3_game_init(P3Game *game);
 void p3_game_step(P3Game *game, const P3Input *input);
 void p3_game_set_fidelity_tier(P3Game *game, P3FidelityTier tier);
+void p3_game_set_level(P3Game *game, const P3Level *level);
 void p3_game_build_render_list(const P3Game *game, P3RenderList *out);
 uint32_t p3_game_state_hash(const P3Game *game);
 const char *p3_game_fidelity_name(P3FidelityTier tier);
