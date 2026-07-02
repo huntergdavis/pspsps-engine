@@ -1,5 +1,6 @@
 #include "p3_game.h"
 #include "p3_input.h"
+#include "p3_p2d.h"
 #include "p3_render.h"
 #include "p3_save.h"
 #include "p3_scores.h"
@@ -49,6 +50,91 @@ static void test_input_edges(void)
     p3_input_update(&input, 0u);
     EXPECT_TRUE(!p3_input_any_pressed(&input));
     EXPECT_TRUE(!p3_input_any_active(&input));
+}
+
+static void write_test_u16(uint8_t *out, uint16_t value)
+{
+    out[0] = (uint8_t)(value & 0xFFu);
+    out[1] = (uint8_t)((value >> 8u) & 0xFFu);
+}
+
+static void write_test_u32(uint8_t *out, uint32_t value)
+{
+    out[0] = (uint8_t)(value & 0xFFu);
+    out[1] = (uint8_t)((value >> 8u) & 0xFFu);
+    out[2] = (uint8_t)((value >> 16u) & 0xFFu);
+    out[3] = (uint8_t)((value >> 24u) & 0xFFu);
+}
+
+static void write_test_p2d_header(uint8_t *sector, uint16_t kind)
+{
+    memset(sector, 0, P3_P2D_ALIGNMENT);
+    sector[0] = 'P';
+    sector[1] = '2';
+    sector[2] = 'D';
+    sector[3] = '\0';
+    write_test_u16(&sector[4], P3_P2D_VERSION);
+    write_test_u16(&sector[6], kind);
+    write_test_u32(&sector[8], 2u);
+    write_test_u32(&sector[12], P3_P2D_HEADER_SIZE);
+    write_test_u32(&sector[16], P3_P2D_HEADER_SIZE + 2u * P3_P2D_CHUNK_RECORD_SIZE);
+    write_test_u32(&sector[20], 8192u);
+    write_test_u32(&sector[24], P3_P2D_ALIGNMENT);
+
+    memcpy(&sector[32], "ABCDMAIN", 8u);
+    write_test_u32(&sector[40], 2048u);
+    write_test_u32(&sector[44], 16u);
+    write_test_u32(&sector[48], 16u);
+    write_test_u32(&sector[52], 0x12345678u);
+    write_test_u16(&sector[56], 0u);
+    write_test_u16(&sector[58], P3_P2D_ALIGNMENT);
+
+    memcpy(&sector[64], "EFGHVRAM", 8u);
+    write_test_u32(&sector[72], 4096u);
+    write_test_u32(&sector[76], 32u);
+    write_test_u32(&sector[80], 32u);
+    write_test_u32(&sector[84], 0x87654321u);
+    write_test_u16(&sector[88], 0u);
+    write_test_u16(&sector[90], P3_P2D_ALIGNMENT);
+}
+
+static void test_p2d_parse_header(void)
+{
+    uint8_t sector[P3_P2D_ALIGNMENT];
+    P3P2DBundleInfo info;
+
+    write_test_p2d_header(sector, P3_P2D_KIND_COMMON);
+    EXPECT_TRUE(p3_p2d_parse_header(sector, sizeof(sector), P3_P2D_KIND_COMMON, &info) == P3_P2D_OK);
+    EXPECT_TRUE(info.kind == P3_P2D_KIND_COMMON);
+    EXPECT_TRUE(info.chunk_count == 2u);
+    EXPECT_TRUE(info.file_size == 8192u);
+    EXPECT_TRUE(strcmp(info.chunks[0].type, "ABCD") == 0);
+    EXPECT_TRUE(strcmp(info.chunks[0].memory, "MAIN") == 0);
+    EXPECT_TRUE(info.chunks[1].offset == 4096u);
+    EXPECT_TRUE(info.chunks[1].crc32 == 0x87654321u);
+    EXPECT_TRUE(strcmp(p3_p2d_status_name(P3_P2D_BAD_MAGIC), "bad_magic") == 0);
+}
+
+static void test_p2d_rejects_bad_headers(void)
+{
+    uint8_t sector[P3_P2D_ALIGNMENT];
+    P3P2DBundleInfo info;
+
+    write_test_p2d_header(sector, P3_P2D_KIND_LEVEL);
+    EXPECT_TRUE(p3_p2d_parse_header(sector, 4u, P3_P2D_KIND_LEVEL, &info) == P3_P2D_TOO_SMALL);
+    EXPECT_TRUE(p3_p2d_parse_header(sector, sizeof(sector), P3_P2D_KIND_COMMON, &info) == P3_P2D_BAD_KIND);
+
+    sector[0] = 'X';
+    EXPECT_TRUE(p3_p2d_parse_header(sector, sizeof(sector), P3_P2D_KIND_LEVEL, &info) == P3_P2D_BAD_MAGIC);
+
+    write_test_p2d_header(sector, P3_P2D_KIND_LEVEL);
+    write_test_u32(&sector[72], 123u);
+    EXPECT_TRUE(p3_p2d_parse_header(sector, sizeof(sector), P3_P2D_KIND_LEVEL, &info) == P3_P2D_BAD_LAYOUT);
+
+    write_test_p2d_header(sector, P3_P2D_KIND_LEVEL);
+    write_test_u32(&sector[44], 16u);
+    write_test_u32(&sector[48], 24u);
+    EXPECT_TRUE(p3_p2d_parse_header(sector, sizeof(sector), P3_P2D_KIND_LEVEL, &info) == P3_P2D_UNSUPPORTED);
 }
 
 static P3Input *input_frame(P3Input *input, uint32_t held)
@@ -727,6 +813,8 @@ int main(void)
 {
     test_version_string();
     test_input_edges();
+    test_p2d_parse_header();
+    test_p2d_rejects_bad_headers();
     test_shell_title_menu_gameplay_pause();
     test_shell_boot_loads_save_data();
     test_shell_boot_load_statuses_keep_defaults();
