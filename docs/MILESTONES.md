@@ -1,15 +1,16 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-49 implemented and headless-verified.
+Status: Milestones 0-49 implemented and headless-verified; Milestone 50 in
+progress.
 
 Current pass scope:
 
-- Gameplay jump-button controls are now configurable and persisted.
+- Add a persisted reduced-camera-motion accessibility option.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: completed.
+Result: in progress.
 
 Latest headless verification:
 
@@ -2495,3 +2496,41 @@ Implemented runtime behavior:
   row, render label, gameplay input transform, and mapping unit test.
 - Full headless validation passed with host tests, Docker PS1 build, CD image
   generation, and artifact validation; DuckStation was not launched.
+
+## Milestone 50: Reduced Camera Motion Option
+
+Goal: expose a real accessibility setting by letting players disable loaded-
+level camera follow motion, persisted through the existing save payload without
+changing the save version or gameplay physics.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 50.1 | Milestone plan and red-team notes | Reviewable doc commit | `docs: plan reduced camera motion option` |
+| 50.2 | Save settings use another reserved payload byte for reduced camera motion | Host save tests prove default/off, roundtrip/on, and fixed payload compatibility | `core: persist reduced camera motion setting` |
+| 50.3 | Options renders and cycles a camera accessibility row | Host shell tests cover row order, labels, wrap, and save/load persistence | `core: add options camera motion row` |
+| 50.4 | Gameplay applies camera lock without changing player physics | Host game/shell tests cover loaded-level camera difference, state/render hashes, and no-level fallback preservation | `core: apply reduced camera motion` |
+| 50.5 | Artifact validation and full evidence recorded | `./scripts/build-all.sh` | `docs: record reduced camera motion option` |
+
+Red-team notes and resolutions:
+
+- Concern: adding an accessibility setting could force a save-format bump.
+  Resolution: use the next existing reserved byte in the version-1 fixed
+  payload, keeping payload length and version stable; old saves decode as
+  camera follow enabled.
+- Concern: camera locking could accidentally change collision or scoring.
+  Resolution: route it through `P3Game` camera update only; player position,
+  velocity, pickups, hazards, score, and completion logic do not consume camera
+  coordinates.
+- Concern: no-level fallback behavior is intentionally frozen until the static
+  scene is retired. Resolution: no-level fallback already has camera zero, and
+  tests continue to assert its replay behavior.
+- Concern: attract visuals should respect accessibility settings but not mutate
+  persistent data. Resolution: attract already applies save settings to its
+  local demo game and remains storage-free.
+- Concern: labels could overflow the 320x240-safe text area.
+  Resolution: use short fixed labels: `CAM FOLLOW` and `CAM LOCK`.
+- Concern: emulator proof would conflict with the Johnny long-run test.
+  Resolution: verification remains host/Docker/headless only; DuckStation is
+  not launched.
