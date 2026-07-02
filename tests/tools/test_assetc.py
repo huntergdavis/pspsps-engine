@@ -55,12 +55,57 @@ def parse_p2d(path: Path) -> dict[str, object]:
 
 def main(argv: list[str]) -> int:
     repo = Path(argv[0])
+    assetc = repo / "tools/assetc/assetc.py"
+    resident_sfx_source = repo / "assets/raw/audio/resident_sfx.json"
+    resident_sfx_golden_path = repo / "tests/goldens/ps1_resident_sfx_manifest.json"
+    expected_sfx_ids = [
+        "ui_move",
+        "ui_confirm",
+        "ui_back",
+        "jump",
+        "pickup",
+        "stomp",
+        "respawn",
+        "goal",
+    ]
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_path = Path(tmp)
+        c_out = tmp_path / "p3_ps1_audio_bank.c"
+        h_out = tmp_path / "p3_ps1_audio_bank.h"
+        manifest_out = tmp_path / "ps1_resident_sfx_manifest.json"
+        subprocess.check_call(
+            [
+                sys.executable,
+                str(assetc),
+                "resident-sfx-bank",
+                "--source",
+                str(resident_sfx_source),
+                "--c-out",
+                str(c_out),
+                "--h-out",
+                str(h_out),
+                "--manifest-out",
+                str(manifest_out),
+            ]
+        )
+        actual_manifest = json.loads(manifest_out.read_text(encoding="utf-8"))
+        golden_manifest = json.loads(resident_sfx_golden_path.read_text(encoding="utf-8"))
+        assert actual_manifest == golden_manifest
+        assert actual_manifest["format"] == "pspsps-ps1-resident-sfx-v1"
+        assert actual_manifest["sample_bytes"] == 64
+        assert actual_manifest["stats"] == {"bank_bytes": 512, "slots": 8}
+        assert [sample["id"] for sample in actual_manifest["samples"]] == expected_sfx_ids
+        assert all(sample["byte_count"] == 64 for sample in actual_manifest["samples"])
+        assert all(4000 <= sample["sample_rate"] <= 44100 for sample in actual_manifest["samples"])
+        assert actual_manifest["stats"]["bank_bytes"] <= actual_manifest["budgets"]["max_bank_bytes"]
+        assert "p3_ps1_audio_resident_bank" in c_out.read_text(encoding="utf-8")
+        assert "#define P3_PS1_AUDIO_BANK_BYTES 512u" in h_out.read_text(encoding="utf-8")
+
     scamper_root = repo.parent / "scamper-engine"
     if not scamper_root.exists():
         print(f"skip: {scamper_root} is not available")
         return 77
 
-    assetc = repo / "tools/assetc/assetc.py"
     sprite_golden_path = repo / "tests/goldens/scamper_initial_sprites.json"
     sprite_out = subprocess.check_output(
         [

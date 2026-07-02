@@ -41,6 +41,19 @@ P2D_HEADER_SIZE = 32
 P2D_CHUNK_RECORD_SIZE = 32
 P2D_KIND_COMMON = 1
 P2D_KIND_LEVEL = 2
+RESIDENT_SFX_IDS = (
+    "ui_move",
+    "ui_confirm",
+    "ui_back",
+    "jump",
+    "pickup",
+    "stomp",
+    "respawn",
+    "goal",
+)
+RESIDENT_SFX_SAMPLE_BYTES = 64
+RESIDENT_SFX_CONTENT_BLOCKS = 3
+RESIDENT_SFX_BUDGET_BYTES = 96 * 1024
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -155,6 +168,19 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p2d_bundles.add_argument("--out-dir", required=True, help="directory for COMMON.P2D and LEVEL001.P2D")
     p2d_bundles.add_argument("--manifest-out", required=True, help="generated JSON manifest path")
+
+    resident_sfx = subparsers.add_parser(
+        "resident-sfx-bank",
+        help="emit generated PS1 resident SFX bank C data and a manifest",
+    )
+    resident_sfx.add_argument(
+        "--source",
+        default="assets/raw/audio/resident_sfx.json",
+        help="resident SFX source spec JSON",
+    )
+    resident_sfx.add_argument("--c-out", required=True, help="generated C output path")
+    resident_sfx.add_argument("--h-out", required=True, help="generated header output path")
+    resident_sfx.add_argument("--manifest-out", required=True, help="generated JSON manifest path")
     return parser
 
 
@@ -1303,6 +1329,193 @@ def export_p2d_bundles(
     return manifest
 
 
+def _adpcm_word(b0: int, b1: int, b2: int, b3: int) -> int:
+    return (b0 & 0xFF) | ((b1 & 0xFF) << 8) | ((b2 & 0xFF) << 16) | ((b3 & 0xFF) << 24)
+
+
+def _resident_sfx_block_words(control: int, flags: int, byte_value: int) -> list[int]:
+    return [
+        _adpcm_word(control, flags, byte_value, byte_value),
+        _adpcm_word(byte_value, byte_value, byte_value, byte_value),
+        _adpcm_word(byte_value, byte_value, byte_value, byte_value),
+        _adpcm_word(byte_value, byte_value, byte_value, byte_value),
+    ]
+
+
+def _resident_sfx_end_block_words() -> list[int]:
+    return [
+        _adpcm_word(0x00, 0x07, 0x00, 0x00),
+        _adpcm_word(0x00, 0x00, 0x00, 0x00),
+        _adpcm_word(0x00, 0x00, 0x00, 0x00),
+        _adpcm_word(0x00, 0x00, 0x00, 0x00),
+    ]
+
+
+def _resident_sfx_words_to_bytes(words: list[int]) -> bytes:
+    return b"".join(struct.pack("<I", word & 0xFFFFFFFF) for word in words)
+
+
+def _sample_symbol(sample_id: str) -> str:
+    return "p3_ps1_audio_sample_" + re.sub(r"[^A-Za-z0-9_]", "_", sample_id)
+
+
+def _load_resident_sfx_samples(source: Path) -> list[dict[str, object]]:
+    doc = json.loads(source.read_text(encoding="utf-8"))
+    if doc.get("format") != "pspsps-resident-sfx-source-v1":
+        raise ValueError("resident SFX source format mismatch")
+    entries = doc.get("samples")
+    if not isinstance(entries, list):
+        raise ValueError("resident SFX source must contain a samples list")
+
+    by_id: dict[str, dict[str, object]] = {}
+    for raw in entries:
+        if not isinstance(raw, dict):
+            raise ValueError("resident SFX sample entries must be objects")
+        sample_id = str(raw.get("id", ""))
+        if sample_id in by_id:
+            raise ValueError(f"duplicate resident SFX id: {sample_id}")
+        by_id[sample_id] = raw
+
+    missing = [sample_id for sample_id in RESIDENT_SFX_IDS if sample_id not in by_id]
+    extra = [sample_id for sample_id in by_id if sample_id not in RESIDENT_SFX_IDS]
+    if missing or extra:
+        raise ValueError(f"resident SFX id mismatch: missing={missing} extra={extra}")
+
+    samples: list[dict[str, object]] = []
+    for slot, sample_id in enumerate(RESIDENT_SFX_IDS):
+        raw = by_id[sample_id]
+        sample_rate = int(raw.get("sample_rate", 0))
+        if sample_rate < 4000 or sample_rate > 44100:
+            raise ValueError(f"{sample_id}: invalid sample rate {sample_rate}")
+
+        blocks = raw.get("blocks")
+        if not isinstance(blocks, list) or len(blocks) != RESIDENT_SFX_CONTENT_BLOCKS:
+            raise ValueError(f"{sample_id}: expected {RESIDENT_SFX_CONTENT_BLOCKS} content blocks")
+
+        words: list[int] = []
+        for block in blocks:
+            if not isinstance(block, dict):
+                raise ValueError(f"{sample_id}: block must be an object")
+            control = int(block.get("control", -1))
+            flags = int(block.get("flags", -1))
+            byte_value = int(block.get("byte", -1))
+            if not (0 <= control <= 255 and 0 <= flags <= 255 and 0 <= byte_value <= 255):
+                raise ValueError(f"{sample_id}: block fields must be bytes")
+            words.extend(_resident_sfx_block_words(control, flags, byte_value))
+        words.extend(_resident_sfx_end_block_words())
+
+        payload = _resident_sfx_words_to_bytes(words)
+        if len(payload) != RESIDENT_SFX_SAMPLE_BYTES:
+            raise ValueError(f"{sample_id}: generated sample is {len(payload)} bytes")
+
+        samples.append(
+            {
+                "id": sample_id,
+                "slot": slot,
+                "sample_rate": sample_rate,
+                "words": words,
+                "byte_count": len(payload),
+                "crc32": _p2d_crc(payload),
+            }
+        )
+    return samples
+
+
+def _emit_resident_sfx_header(path: Path) -> None:
+    text = f"""#ifndef P3_PS1_AUDIO_BANK_H
+#define P3_PS1_AUDIO_BANK_H
+
+#include "p3_audio.h"
+
+#include <stdint.h>
+
+#define P3_PS1_AUDIO_BANK_FORMAT "pspsps-ps1-resident-sfx-v1"
+#define P3_PS1_AUDIO_BANK_SLOT_COUNT {len(RESIDENT_SFX_IDS)}u
+#define P3_PS1_AUDIO_BANK_SAMPLE_BYTES {RESIDENT_SFX_SAMPLE_BYTES}u
+#define P3_PS1_AUDIO_BANK_BYTES {RESIDENT_SFX_SAMPLE_BYTES * len(RESIDENT_SFX_IDS)}u
+
+typedef struct P3Ps1AudioResidentSample {{
+    const uint32_t *words;
+    const char *id;
+    uint16_t byte_count;
+    uint16_t sample_rate;
+}} P3Ps1AudioResidentSample;
+
+extern const P3Ps1AudioResidentSample p3_ps1_audio_resident_bank[P3_AUDIO_SFX_SLOT_COUNT];
+
+#endif
+"""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+def _emit_resident_sfx_c(path: Path, header_path: Path, samples: list[dict[str, object]]) -> None:
+    header_name = header_path.name
+    lines = [
+        f'#include "{header_name}"',
+        "",
+        "typedef char P3Ps1AudioBankSlotCountCheck[",
+        "    (P3_PS1_AUDIO_BANK_SLOT_COUNT == P3_AUDIO_SFX_SLOT_COUNT) ? 1 : -1",
+        "];",
+        "",
+    ]
+    for sample in samples:
+        words = sample["words"]  # type: ignore[assignment]
+        lines.append(_c_array_u32(_sample_symbol(str(sample["id"])), words))
+        lines.append("")
+
+    lines.append("const P3Ps1AudioResidentSample p3_ps1_audio_resident_bank[P3_AUDIO_SFX_SLOT_COUNT] = {")
+    for sample in samples:
+        sample_id = str(sample["id"])
+        slot_name = f"P3_AUDIO_SFX_SLOT_{sample_id.upper()}"
+        lines.append(
+            f'    [{slot_name}] = {{{_sample_symbol(sample_id)}, "{sample_id}", '
+            f'{sample["byte_count"]}u, {sample["sample_rate"]}u}},'
+        )
+    lines.extend(["};", ""])
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines), encoding="utf-8")
+
+
+def export_resident_sfx_bank(source: Path, c_out: Path, h_out: Path, manifest_out: Path) -> dict[str, object]:
+    samples = _load_resident_sfx_samples(source)
+    bank_bytes = sum(int(sample["byte_count"]) for sample in samples)
+    manifest = {
+        "format": "pspsps-ps1-resident-sfx-v1",
+        "source_format": "pspsps-resident-sfx-source-v1",
+        "sample_bytes": RESIDENT_SFX_SAMPLE_BYTES,
+        "alignment": 64,
+        "budgets": {
+            "max_bank_bytes": RESIDENT_SFX_BUDGET_BYTES,
+            "max_slots": len(RESIDENT_SFX_IDS),
+        },
+        "stats": {
+            "slots": len(samples),
+            "bank_bytes": bank_bytes,
+        },
+        "samples": [
+            {
+                "id": str(sample["id"]),
+                "slot": int(sample["slot"]),
+                "sample_rate": int(sample["sample_rate"]),
+                "byte_count": int(sample["byte_count"]),
+                "crc32": int(sample["crc32"]),
+            }
+            for sample in samples
+        ],
+    }
+
+    if bank_bytes > RESIDENT_SFX_BUDGET_BYTES:
+        raise ValueError("resident SFX bank exceeds phase-1 budget")
+    if bank_bytes % 64 != 0:
+        raise ValueError("resident SFX bank is not SPU DMA aligned")
+
+    _emit_resident_sfx_header(h_out)
+    _emit_resident_sfx_c(c_out, h_out, samples)
+    write_json(manifest, str(manifest_out))
+    return manifest
+
+
 def write_json(data: object, out_path: str) -> None:
     text = json.dumps(data, indent=2, sort_keys=True) + "\n"
     if out_path == "-":
@@ -1359,6 +1572,15 @@ def main(argv: list[str]) -> int:
             sprite_ids,
             args.scale,
             Path(args.out_dir),
+            Path(args.manifest_out),
+        )
+        return 0
+
+    if args.command == "resident-sfx-bank":
+        export_resident_sfx_bank(
+            Path(args.source),
+            Path(args.c_out),
+            Path(args.h_out),
             Path(args.manifest_out),
         )
         return 0

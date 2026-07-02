@@ -1,0 +1,72 @@
+{
+  "alignment": 64,
+  "budgets": {
+    "max_bank_bytes": 98304,
+    "max_slots": 8
+  },
+  "format": "pspsps-ps1-resident-sfx-v1",
+  "sample_bytes": 64,
+  "samples": [
+    {
+      "byte_count": 64,
+      "crc32": 1650201619,
+      "id": "ui_move",
+      "sample_rate": 14000,
+      "slot": 0
+    },
+    {
+      "byte_count": 64,
+      "crc32": 1296950988,
+      "id": "ui_confirm",
+      "sample_rate": 16000,
+      "slot": 1
+    },
+    {
+      "byte_count": 64,
+      "crc32": 3824506062,
+      "id": "ui_back",
+      "sample_rate": 9000,
+      "slot": 2
+    },
+    {
+      "byte_count": 64,
+      "crc32": 1296950988,
+      "id": "jump",
+      "sample_rate": 15000,
+      "slot": 3
+    },
+    {
+      "byte_count": 64,
+      "crc32": 1650201619,
+      "id": "pickup",
+      "sample_rate": 12000,
+      "slot": 4
+    },
+    {
+      "byte_count": 64,
+      "crc32": 1353646450,
+      "id": "stomp",
+      "sample_rate": 8000,
+      "slot": 5
+    },
+    {
+      "byte_count": 64,
+      "crc32": 1353646450,
+      "id": "respawn",
+      "sample_rate": 7000,
+      "slot": 6
+    },
+    {
+      "byte_count": 64,
+      "crc32": 1296950988,
+      "id": "goal",
+      "sample_rate": 18000,
+      "slot": 7
+    }
+  ],
+  "source_format": "pspsps-resident-sfx-source-v1",
+  "stats": {
+    "bank_bytes": 512,
+    "slots": 8
+  }
+}

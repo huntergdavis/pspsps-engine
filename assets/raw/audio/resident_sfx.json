@@ -1,0 +1,174 @@
+{
+  "description": "Phase-1 generated resident SFX placeholders for PS1 SPU playback.",
+  "format": "pspsps-resident-sfx-source-v1",
+  "samples": [
+    {
+      "blocks": [
+        {
+          "byte": 34,
+          "control": 12,
+          "flags": 0
+        },
+        {
+          "byte": 119,
+          "control": 12,
+          "flags": 0
+        },
+        {
+          "byte": 136,
+          "control": 12,
+          "flags": 0
+        }
+      ],
+      "id": "ui_move",
+      "sample_rate": 14000
+    },
+    {
+      "blocks": [
+        {
+          "byte": 51,
+          "control": 12,
+          "flags": 0
+        },
+        {
+          "byte": 85,
+          "control": 12,
+          "flags": 0
+        },
+        {
+          "byte": 170,
+          "control": 12,
+          "flags": 0
+        }
+      ],
+      "id": "ui_confirm",
+      "sample_rate": 16000
+    },
+    {
+      "blocks": [
+        {
+          "byte": 17,
+          "control": 13,
+          "flags": 0
+        },
+        {
+          "byte": 102,
+          "control": 13,
+          "flags": 0
+        },
+        {
+          "byte": 153,
+          "control": 13,
+          "flags": 0
+        }
+      ],
+      "id": "ui_back",
+      "sample_rate": 9000
+    },
+    {
+      "blocks": [
+        {
+          "byte": 51,
+          "control": 12,
+          "flags": 0
+        },
+        {
+          "byte": 85,
+          "control": 12,
+          "flags": 0
+        },
+        {
+          "byte": 170,
+          "control": 12,
+          "flags": 0
+        }
+      ],
+      "id": "jump",
+      "sample_rate": 15000
+    },
+    {
+      "blocks": [
+        {
+          "byte": 34,
+          "control": 12,
+          "flags": 0
+        },
+        {
+          "byte": 119,
+          "control": 12,
+          "flags": 0
+        },
+        {
+          "byte": 136,
+          "control": 12,
+          "flags": 0
+        }
+      ],
+      "id": "pickup",
+      "sample_rate": 12000
+    },
+    {
+      "blocks": [
+        {
+          "byte": 17,
+          "control": 14,
+          "flags": 0
+        },
+        {
+          "byte": 68,
+          "control": 14,
+          "flags": 0
+        },
+        {
+          "byte": 204,
+          "control": 14,
+          "flags": 0
+        }
+      ],
+      "id": "stomp",
+      "sample_rate": 8000
+    },
+    {
+      "blocks": [
+        {
+          "byte": 17,
+          "control": 14,
+          "flags": 0
+        },
+        {
+          "byte": 68,
+          "control": 14,
+          "flags": 0
+        },
+        {
+          "byte": 204,
+          "control": 14,
+          "flags": 0
+        }
+      ],
+      "id": "respawn",
+      "sample_rate": 7000
+    },
+    {
+      "blocks": [
+        {
+          "byte": 51,
+          "control": 12,
+          "flags": 0
+        },
+        {
+          "byte": 85,
+          "control": 12,
+          "flags": 0
+        },
+        {
+          "byte": 170,
+          "control": 12,
+          "flags": 0
+        }
+      ],
+      "id": "goal",
+      "sample_rate": 18000
+    }
+  ]
+}
