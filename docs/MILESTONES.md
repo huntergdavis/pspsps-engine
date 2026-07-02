@@ -1,12 +1,12 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-14 implemented and headless-verified; Milestone 15 in progress.
+Status: Milestones 0-15 implemented and headless-verified.
 
 Current pass scope:
 
-- PS1 runtime will load the initial sprite atlas, CLUTs, frame table, and
+- PS1 runtime now loads the initial sprite atlas, CLUTs, frame table, and
   sprite metadata from `COMMON.P2D` chunks on the CD image.
-- Embedded generated sprite arrays must no longer be linked into the PS1
+- Embedded generated sprite arrays are no longer linked into the PS1
   executable; generated files remain test/golden artifacts only.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
@@ -21,13 +21,14 @@ Latest headless verification:
 Passed:
 
 - Host CTest suite: `p3_unit_tests` and `assetc_initial_sprites`.
-- Docker PS1 build: `build-ps1/pspsps.exe` at 70 KB.
-- Docker CD image generation: `pspsps.bin` at 196 KB and `pspsps.cue`.
+- Docker PS1 build: `build-ps1/pspsps.exe` at 48 KB.
+- Docker CD image generation: `pspsps.bin` at 170 KB and `pspsps.cue`.
 - Artifact validator: executable/image layout, PS1 runtime symbols, generated
-  sprite asset symbols, PS1 storage/SPI symbols, sprite VRAM budget, and
+  sprite asset artifacts, runtime P2D sprite loading symbols, rejection of
+  embedded atlas/CLUT symbols, PS1 storage/SPI symbols, sprite VRAM budget, and
   text/data/bss budget, plus `P2D` bundle headers/chunks/CRCs/budgets and PS1
   CD probe symbols.
-- Latest PS1 ELF size: text 67736, data 30, bss 17544, total 85310 bytes.
+- Latest PS1 ELF size: text 45072, data 30, bss 48268, total 93370 bytes.
 - Latest sprite asset budget: 4 sprites, 46 frames, 23808-byte atlas, 128-byte
   CLUTs, 23936 bytes total VRAM.
 - Latest P2D bundle budget: `COMMON.P2D` 32768 bytes / 4 chunks,
@@ -482,3 +483,19 @@ Red-team notes and resolutions:
 - Concern: emulator proof would conflict with the Johnny long-run test.
   Resolution: verification remains host/Docker/headless only; DuckStation is not
   launched.
+
+Implemented runtime behavior:
+
+- Boot probes both P2D bundles, then reads `SPAT`, `SPCL`, `SPFR`, and `SPAS`
+  chunks from `COMMON.P2D` before uploading sprite data to VRAM.
+- Sprite atlas and CLUT transfers are staged in sector-rounded RAM buffers
+  because PS1 CD reads operate on full sectors.
+- Sprite frame and sprite metadata chunks are parsed with exact count, stride,
+  size, and frame-range validation before the renderer can use them.
+- If any chunk read or metadata validation fails, `sprites_uploaded` remains
+  false and the renderer keeps using the primitive fallback sprites.
+- The PS1 target no longer links `src/ps1/generated/p3_ps1_sprite_assets.c`.
+  Generated sprite files remain present for host tests and goldens.
+- Artifact validation now requires `p3_ps1_assets_load_from_cd` and
+  `p3_ps1_cd_read_common_chunk` in the map, and rejects
+  `p3_ps1_sprite_atlas_words` / `p3_ps1_sprite_clut_words`.
