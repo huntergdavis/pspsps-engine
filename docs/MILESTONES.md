@@ -1,16 +1,17 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-28 implemented and headless-verified.
+Status: Milestones 0-28 implemented and headless-verified; Milestone 29 in
+progress.
 
 Current pass scope:
 
-- Loaded-level static hazard entities respawn the player through the existing
-  checkpoint/spawn path on contact.
+- Loaded-level powerup items add deterministic star immunity and flutter glide
+  state.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: completed.
+Result: in progress.
 
 Latest headless verification:
 
@@ -1205,3 +1206,40 @@ Implemented runtime behavior:
   state preservation after hazard respawn, and non-hazard overlap.
 - Full headless validation passed with host tests, Docker PS1 build, CD image
   generation, and artifact validation; DuckStation was not launched.
+
+## Milestone 29: Powerup Items
+
+Goal: make imported `star_bone` and `flutter_collar` item entities affect
+loaded-level gameplay state deterministically.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 29.1 | Milestone plan and red-team notes | Reviewable doc commit | `docs: plan powerup items` |
+| 29.2 | `star_bone` grants timed hazard immunity | Host tests cover collection, countdown, hazard suppression, and expiry | `core: add star bone immunity` |
+| 29.3 | `flutter_collar` unlocks held-jump glide while falling | Host tests cover collection, fall-speed cap, and no cap before unlock | `core: add flutter collar glide` |
+| 29.4 | Full headless validation evidence recorded | `./scripts/build-all.sh` | `docs: record powerup items` |
+
+Red-team notes and resolutions:
+
+- Concern: this could become the full power/lives/damage system. Resolution:
+  this slice only implements `star_bone` as timed hazard immunity and
+  `flutter_collar` as a glide unlock; size tiers, lives, knockback, audio,
+  particles, and HUD redesign remain later work.
+- Concern: powerup state could mutate parsed level data. Resolution: collection
+  and powerup state live in `P3Game` bitsets/fields; parsed `P3Level` remains
+  immutable.
+- Concern: star immunity could make goals or pickups inconsistent. Resolution:
+  it only suppresses loaded hazard-contact respawn while the timer is nonzero;
+  pickups, checkpoints, goal overlap, and fall-out respawn keep their existing
+  behavior.
+- Concern: glide could change normal jump feel. Resolution: glide only caps
+  downward velocity while airborne, falling, Cross is held, and the collar has
+  been collected.
+- Concern: powerup state could leak into no-level fallback hashes. Resolution:
+  powerup collection and hashes are loaded-level-only; no-level replay
+  assertions remain unchanged.
+- Concern: emulator proof would conflict with the Johnny long-run test.
+  Resolution: verification remains host/Docker/headless only; DuckStation is
+  not launched.
