@@ -15,6 +15,12 @@ static void apply_save_settings(P3Shell *shell)
     p3_game_set_fidelity_tier(&shell->game, shell_saved_tier(&shell->save));
 }
 
+static void reset_attract_game(P3Shell *shell)
+{
+    p3_game_init(&shell->game);
+    apply_save_settings(shell);
+}
+
 static void boot_load_save(P3Shell *shell)
 {
     P3SaveData loaded;
@@ -72,6 +78,7 @@ static void enter_attract(P3Shell *shell)
 {
     shell->state = P3_SHELL_ATTRACT;
     shell->attract_frames = 0u;
+    reset_attract_game(shell);
     reset_idle(shell);
 }
 
@@ -195,6 +202,49 @@ static void step_options(P3Shell *shell, const P3Input *input)
     }
 }
 
+static uint32_t attract_replay_held(uint32_t frame)
+{
+    uint32_t phase = frame % 240u;
+    uint32_t held = 0u;
+
+    if (phase < 108u) {
+        held |= P3_BUTTON_RIGHT;
+    } else if (phase < 162u) {
+        held |= P3_BUTTON_LEFT;
+    }
+
+    if (phase == 12u || phase == 84u || phase == 156u) {
+        held |= P3_BUTTON_CROSS;
+    }
+
+    return held;
+}
+
+static void step_attract(P3Shell *shell, const P3Input *input)
+{
+    uint32_t held;
+    uint32_t previous_held;
+    P3Input replay;
+
+    if (p3_input_any_pressed(input)) {
+        go_title(shell);
+        return;
+    }
+
+    held = attract_replay_held(shell->attract_frames);
+    previous_held = shell->attract_frames == 0u ? 0u : attract_replay_held(shell->attract_frames - 1u);
+    replay.held = held;
+    replay.pressed = held & ~previous_held;
+    replay.released = previous_held & ~held;
+
+    p3_game_step(&shell->game, &replay);
+    shell->attract_frames++;
+    if (shell->attract_frames >= P3_SHELL_ATTRACT_LOOP_FRAMES) {
+        shell->attract_frames = 0u;
+        reset_attract_game(shell);
+    }
+}
+
 void p3_shell_step(P3Shell *shell, const P3Input *input)
 {
     switch (shell->state) {
@@ -268,10 +318,7 @@ void p3_shell_step(P3Shell *shell, const P3Input *input)
         return;
 
     case P3_SHELL_ATTRACT:
-        shell->attract_frames++;
-        if (p3_input_any_pressed(input)) {
-            go_title(shell);
-        }
+        step_attract(shell, input);
         return;
 
     case P3_SHELL_GAMEPLAY:
@@ -381,8 +428,8 @@ void p3_shell_build_render_list(const P3Shell *shell, P3RenderList *out)
         p3_render_push_text(out, 16, 88, fidelity_render_label(shell->game.fidelity_tier), 0x4210u);
         break;
     case P3_SHELL_ATTRACT:
-        p3_render_push_text(out, 16, 64, "ATTRACT MODE", 0x7FE0u);
-        p3_render_push_sprite(out, 128, 128, "munchii", 0u);
+        p3_game_build_render_list(&shell->game, out);
+        p3_render_push_text(out, 16, 24, "ATTRACT MODE", 0x7FE0u);
         break;
     case P3_SHELL_GAMEPLAY:
         p3_game_build_render_list(&shell->game, out);

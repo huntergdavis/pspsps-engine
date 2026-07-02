@@ -11,6 +11,7 @@
 
 #define P3_SHELL_FPS 60u
 #define P3_SHELL_ATTRACT_IDLE_FRAMES (30u * P3_SHELL_FPS)
+#define P3_SHELL_ATTRACT_LOOP_FRAMES (20u * P3_SHELL_FPS)
 
 typedef enum P3ShellState {
     P3_SHELL_BOOT = 0,

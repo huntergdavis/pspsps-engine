@@ -269,11 +269,59 @@ static void test_shell_attract_timeout_and_exit(void)
         p3_shell_step(&shell, input_frame(&input, 0u));
     }
     EXPECT_TRUE(shell.state == P3_SHELL_ATTRACT);
+    EXPECT_TRUE(shell.game.frame == 0u);
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    EXPECT_TRUE(shell.state == P3_SHELL_ATTRACT);
+    EXPECT_TRUE(shell.attract_frames == 1u);
+    EXPECT_TRUE(shell.game.frame == 1u);
+    EXPECT_TRUE(shell.game.player_x == 34);
 
     p3_shell_step(&shell, input_frame(&input, P3_BUTTON_SELECT));
     EXPECT_TRUE(shell.state == P3_SHELL_TITLE);
     EXPECT_TRUE(shell.idle_frames == 0u);
     EXPECT_TRUE(shell.attract_frames == 0u);
+}
+
+static void test_shell_attract_replay_loops_and_preserves_save(void)
+{
+    P3Shell shell;
+    P3Input input = {0u, 0u, 0u};
+    uint8_t before[P3_SAVE_MAX_BYTES];
+    uint8_t after[P3_SAVE_MAX_BYTES];
+    size_t before_size;
+    size_t after_size;
+
+    p3_shell_init(&shell);
+    shell.state = P3_SHELL_ATTRACT;
+    shell.attract_frames = 0u;
+    shell.save.settings.default_tier = (uint8_t)P3_FIDELITY_MONO;
+    EXPECT_TRUE(p3_scores_insert(&shell.save.scores, 1200, "DOG"));
+    p3_game_init(&shell.game);
+    p3_game_set_fidelity_tier(&shell.game, P3_FIDELITY_MONO);
+
+    before_size = p3_save_encode(&shell.save, before, sizeof(before));
+    EXPECT_TRUE(before_size > 0u);
+
+    for (uint32_t i = 0u; i < 24u; i++) {
+        p3_shell_step(&shell, input_frame(&input, 0u));
+    }
+    EXPECT_TRUE(shell.state == P3_SHELL_ATTRACT);
+    EXPECT_TRUE(shell.attract_frames == 24u);
+    EXPECT_TRUE(shell.game.frame == 24u);
+    EXPECT_TRUE(shell.game.player_x > 32);
+    EXPECT_TRUE(shell.game.fidelity_tier == P3_FIDELITY_MONO);
+
+    shell.attract_frames = P3_SHELL_ATTRACT_LOOP_FRAMES - 1u;
+    shell.game.frame = 99u;
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    EXPECT_TRUE(shell.attract_frames == 0u);
+    EXPECT_TRUE(shell.game.frame == 0u);
+    EXPECT_TRUE(shell.game.fidelity_tier == P3_FIDELITY_MONO);
+
+    after_size = p3_save_encode(&shell.save, after, sizeof(after));
+    EXPECT_TRUE(after_size == before_size);
+    EXPECT_TRUE(memcmp(before, after, before_size) == 0);
 }
 
 static void test_shell_render_hashes(void)
@@ -297,7 +345,9 @@ static void test_shell_render_hashes(void)
     shell.state = P3_SHELL_ATTRACT;
     p3_shell_build_render_list(&shell, &attract);
     EXPECT_TRUE(p3_render_list_hash(&attract) != p3_render_list_hash(&menu));
-    EXPECT_TRUE(attract.commands[attract.count - 1u].type == P3_RENDER_SPRITE);
+    EXPECT_TRUE(attract.commands[attract.count - 1u].type == P3_RENDER_TEXT);
+    EXPECT_TRUE(strcmp(attract.commands[attract.count - 1u].id, "ATTRACT MODE") == 0);
+    EXPECT_TRUE(render_contains_text(&attract, "ATTRACT MODE"));
 }
 
 static void test_shell_high_scores_render_records(void)
@@ -636,6 +686,7 @@ int main(void)
     test_shell_save_load_menu_roundtrip();
     test_shell_save_load_menu_failure_status();
     test_shell_attract_timeout_and_exit();
+    test_shell_attract_replay_loops_and_preserves_save();
     test_shell_render_hashes();
     test_shell_high_scores_render_records();
     test_shell_high_scores_render_empty();
