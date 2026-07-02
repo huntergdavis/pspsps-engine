@@ -11,7 +11,8 @@
         <directory_tree>
             <file name="SYSTEM.CNF" type="data" source="../../config/ps1/SYSTEM.CNF"/>
             <file name="PSPSPS.EXE" type="data" source="../../build-ps1/pspsps.exe"/>
+            <file name="COMMON.P2D" type="data" source="../../build-assets/COMMON.P2D"/>
+            <file name="LEVEL001.P2D" type="data" source="../../build-assets/LEVEL001.P2D"/>
         </directory_tree>
     </track>
 </iso_project>
-
