@@ -1,15 +1,15 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-34 implemented and headless-verified.
+Status: Milestones 0-34 implemented and headless-verified; Milestone 35 in progress.
 
 Current pass scope:
 
-- Loaded-level chaser hazards gain a stateless proximity lunge.
+- Loaded-level ground hazards clamp patrols to their authored support spans.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: completed.
+Result: in progress.
 
 Latest headless verification:
 
@@ -1592,3 +1592,45 @@ Implemented runtime behavior:
   replay stability.
 - Full headless validation passed with host tests, Docker PS1 build, CD image
   generation, and artifact validation; DuckStation was not launched.
+
+## Milestone 35: Ledge-Aware Ground Hazard Patrol
+
+Goal: keep loaded-level ground hazard patrol positions on the solid floor span
+they were authored on, without adding mutable walking AI or per-enemy direction
+state.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 35.1 | Milestone plan and red-team notes | Reviewable doc commit | `docs: plan ledge aware patrols` |
+| 35.2 | `boneling` and `rollo` patrol x positions clamp to the authored support span and feed render/contact | Host tests cover left-edge clamp, contact, and render coordinates | `core: clamp ground hazard patrols` |
+| 35.3 | Existing non-ground and no-support behavior stays stable | Host tests cover no support fallback, chaser, springer/swooper, stomp/star, and no-level stability | `core: harden ledge patrol rules` |
+| 35.4 | Full headless validation evidence recorded | `./scripts/build-all.sh` | `docs: record ledge aware patrols` |
+
+Red-team notes and resolutions:
+
+- Concern: ledge awareness could quietly become a mutable walker system.
+  Resolution: this slice adds no enemy direction, velocity, ledge probe state,
+  turn animation, or per-frame AI update; the resolved position remains a pure
+  function of entity data, level spans, and frame.
+- Concern: clamping to any nearby floor could make enemies jump across
+  platforms. Resolution: a ground hazard clamps only to a solid tile span
+  directly below the entity's authored tile and containing that authored x
+  coordinate.
+- Concern: no-support fixtures could disappear or move unexpectedly.
+  Resolution: if no matching support span exists, the previous patrol candidate
+  is kept and still level-clamped.
+- Concern: chaser proximity lunge could regress. Resolution: `chaser` remains
+  on its separate lunge path and is not included in generic ground-patrol
+  clamping.
+- Concern: render and collision could diverge. Resolution: support clamping is
+  inside the same loaded-entity position helper used by both paths.
+- Concern: stomp/star rules could regress. Resolution: clamping only changes
+  resolved position; existing stomp, defeated, and star-immunity gates remain
+  authoritative.
+- Concern: no-level replay hashes could move. Resolution: support clamping is
+  loaded-level-only and no-level hashes remain asserted.
+- Concern: emulator proof would conflict with the Johnny long-run test.
+  Resolution: verification remains host/Docker/headless only; DuckStation is
+  not launched.
