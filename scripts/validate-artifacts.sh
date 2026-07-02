@@ -75,6 +75,10 @@ require_text "p3_storage_save(shell->storage, &shell->save)" src/core/p3_shell.c
 require_text "TRIANGLE OPTIONS" src/core/p3_shell.c
 require_text "options_return_state" src/core/p3_shell.h
 require_text "go_options(shell, P3_SHELL_PAUSE)" src/core/p3_shell.c
+require_text "pause_save_attempted" src/core/p3_shell.h
+require_text "test_shell_pause_save_action_persists_without_resuming" tests/unit/test_main.c
+require_text "test_shell_pause_save_action_failure_paths" tests/unit/test_main.c
+require_text "test_shell_pause_save_prompt_clears_on_reentry" tests/unit/test_main.c
 require_text "P3_SAVE_MENU_RETRY" src/core/p3_shell.h
 require_text "> RETRY" src/core/p3_shell.c
 require_text "save_retry_menu_item" src/core/p3_shell.h
