@@ -1,16 +1,19 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-52 implemented and headless-verified.
+Status: Milestones 0-52 implemented and headless-verified; Milestone 53 in
+progress.
 
 Current pass scope:
 
+- High-score initials entry is being added between completion and the
+  run-complete action screen.
 - Pause now has the explicit save path promised by the shell design.
 - Save/Load now has an explicit retry path.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: completed.
+Result: Milestone 53 plan committed; implementation pending.
 
 Latest headless verification:
 
@@ -2675,3 +2678,41 @@ Implemented runtime behavior:
   tests.
 - Full headless validation passed with host tests, Docker PS1 build, CD image
   generation, and artifact validation; DuckStation was not launched.
+
+## Milestone 53: High-Score Initials Entry
+
+Goal: let a completed, ranked run capture three player initials before the
+score is inserted into the saved high-score table.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 53.1 | Milestone plan and red-team notes | Reviewable doc commit | `docs: plan high score initials entry` |
+| 53.2 | New shell name-entry state renders score, rank, initials, cursor, and actions | Host render/state tests cover qualified and unqualified completion paths | `core: render high score initials entry` |
+| 53.3 | Name-entry controls edit three uppercase initials and confirm/skip insertion | Host tests cover Up/Down/Left/Right, Cross/Start confirm, Circle fallback, audio, and saved score names | `core: wire high score initials entry` |
+| 53.4 | Artifact validation and evidence recorded | `./scripts/build-all.sh` | `docs: record high score initials entry` |
+
+Red-team notes and resolutions:
+
+- Concern: inserting `RUN` before name entry would duplicate or reorder scores.
+  Resolution: completion computes rank with a temporary table; the real score
+  table is modified only when initials are confirmed or skipped.
+- Concern: a full table/unranked score could trap the player in initials entry.
+  Resolution: only rankable runs enter the name-entry state; unranked runs go
+  straight to Run Complete with `RANK --`.
+- Concern: Circle could accidentally destroy a qualifying score. Resolution:
+  Circle skips custom entry but inserts the default `RUN` initials, matching
+  the old behavior.
+- Concern: name-entry could save automatically. Resolution: no storage calls
+  happen in the initials state; the existing explicit Square Save remains on
+  Run Complete and Save/Load/Pause.
+- Concern: input labels and cursor text could crowd the 320x240 shell.
+  Resolution: use fixed three-letter initials, compact action rows, and keep
+  all text inside the safe area.
+- Concern: attract mode could submit scores or request initials. Resolution:
+  attract continues stepping only the demo game and never calls the shell
+  completion path.
+- Concern: emulator proof would conflict with the Johnny long-run test.
+  Resolution: verification remains host/Docker/headless only; DuckStation is
+  not launched.
