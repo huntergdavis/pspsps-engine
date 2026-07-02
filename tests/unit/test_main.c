@@ -2081,6 +2081,125 @@ static void test_game_render_loaded_trampoline_entity_commands(void)
     }
 }
 
+static void configure_lift_level(P3Level *level)
+{
+    level->height_tiles = 8u;
+    level->spawn_x = 1u;
+    level->spawn_y = 0u;
+    level->goal_x = 6u;
+    level->goal_y = 6u;
+    level->checkpoint_count = 0u;
+    level->tile_span_count = 0u;
+    level->tile_cell_count = 0u;
+    strcpy(level->entity_kinds[0], "lift");
+    level->entity_count = 1u;
+    level->entities[0].x = 1u;
+    level->entities[0].y = 3u;
+    level->entities[0].kind = 0u;
+    level->entities[0].prop_count = 0u;
+    level->prop_count = 0u;
+}
+
+static void test_game_loaded_level_lift_lands_from_above(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3Input input = {0u, 0u, 0u};
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    configure_lift_level(&level);
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    game.player_vy = 50;
+
+    p3_game_step(&game, input_frame(&input, 0u));
+
+    EXPECT_TRUE(game.player_y == 32);
+    EXPECT_TRUE(game.player_vy == 0);
+    EXPECT_TRUE(game.player_on_ground == 1u);
+    EXPECT_TRUE(game.frame == 1u);
+}
+
+static void test_game_loaded_level_lift_rides_vertical_delta(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3Input input = {0u, 0u, 0u};
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    configure_lift_level(&level);
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    game.frame = 29u;
+    game.player_x = 16;
+    game.player_y = 17;
+    game.player_vy = 0;
+    game.player_on_ground = 1u;
+
+    p3_game_step(&game, input_frame(&input, 0u));
+
+    EXPECT_TRUE(game.frame == 30u);
+    EXPECT_TRUE(game.player_y == 16);
+    EXPECT_TRUE(game.player_vy == 0);
+    EXPECT_TRUE(game.player_on_ground == 1u);
+
+    game.frame = 90u;
+    game.player_x = 16;
+    game.player_y = 16;
+    game.player_vy = 0;
+    game.player_on_ground = 1u;
+
+    p3_game_step(&game, input_frame(&input, 0u));
+
+    EXPECT_TRUE(game.frame == 91u);
+    EXPECT_TRUE(game.player_y == 17);
+    EXPECT_TRUE(game.player_vy == 0);
+    EXPECT_TRUE(game.player_on_ground == 1u);
+}
+
+static void test_game_loaded_level_lift_requires_top_overlap(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3Input input = {0u, 0u, 0u};
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    configure_lift_level(&level);
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    game.player_x = 48;
+    game.player_vy = 50;
+
+    p3_game_step(&game, input_frame(&input, 0u));
+
+    EXPECT_TRUE(game.player_y == 50);
+    EXPECT_TRUE(game.player_vy == P3_PLAYER_MAX_FALL_SPEED);
+    EXPECT_TRUE(game.player_on_ground == 0u);
+
+    p3_game_set_level(&game, &level);
+    game.frame = 29u;
+    game.player_x = 16;
+    game.player_y = 17;
+    game.player_vy = 0;
+    game.player_on_ground = 1u;
+
+    for (uint32_t i = 0u; i < 9u; i++) {
+        p3_game_step(&game, input_frame(&input, P3_BUTTON_RIGHT));
+    }
+
+    EXPECT_TRUE(game.player_x > 31);
+    EXPECT_TRUE(game.player_on_ground == 0u);
+}
+
 static void configure_hazard_level(P3Level *level, const char *hazard_kind)
 {
     level->height_tiles = 6u;
@@ -2664,6 +2783,9 @@ int main(void)
     test_game_loaded_level_trampoline_uses_earliest_crossed_top();
     test_game_loaded_level_trampoline_requires_falling_overlap();
     test_game_render_loaded_trampoline_entity_commands();
+    test_game_loaded_level_lift_lands_from_above();
+    test_game_loaded_level_lift_rides_vertical_delta();
+    test_game_loaded_level_lift_requires_top_overlap();
     test_game_loaded_level_hazard_ids_respawn_on_contact();
     test_game_loaded_level_hazard_respawns_at_checkpoint_preserving_state();
     test_game_loaded_level_non_hazard_overlap_does_not_respawn();

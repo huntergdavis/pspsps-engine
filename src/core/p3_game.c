@@ -631,6 +631,97 @@ static int find_loaded_trampoline_top_y(
     return 1;
 }
 
+static int16_t lift_offset_y_at(uint32_t frame, uint16_t index)
+{
+    uint32_t phase = (frame + (uint32_t)index * 17u) % P3_LIFT_PERIOD_FRAMES;
+    uint32_t half_period = P3_LIFT_PERIOD_FRAMES / 2u;
+    uint32_t travel_phase = phase <= half_period ? phase : P3_LIFT_PERIOD_FRAMES - phase;
+
+    return (int16_t)(-((int32_t)travel_phase * P3_LIFT_TRAVEL_PIXELS / (int32_t)half_period));
+}
+
+static int16_t lift_surface_y_at(const P3LevelEntity *entity, uint32_t frame, uint16_t index)
+{
+    return (int16_t)(entity->y * P3_TILE_SIZE + lift_offset_y_at(frame, index));
+}
+
+static int find_loaded_lift_surface_y_at(
+    const P3Game *game,
+    uint32_t frame,
+    int16_t min_foot_y,
+    int16_t max_foot_y,
+    int16_t *out_surface_y,
+    uint16_t *out_index
+)
+{
+    int16_t best_surface_y = 32767;
+    uint16_t best_index = UINT16_MAX;
+
+    if (!game_has_loaded_level(game) || out_surface_y == 0 || max_foot_y < min_foot_y) {
+        return 0;
+    }
+
+    for (uint16_t i = 0u; i < game->level->entity_count; i++) {
+        const P3LevelEntity *entity = &game->level->entities[i];
+        const char *kind = p3_level_entity_kind(game->level, entity->kind);
+        int16_t entity_left;
+        int16_t entity_right;
+        int16_t surface_y;
+
+        if (strcmp(kind, "lift") != 0) {
+            continue;
+        }
+
+        entity_left = (int16_t)(entity->x * P3_TILE_SIZE);
+        entity_right = (int16_t)(entity_left + P3_TILE_SIZE - 1);
+        surface_y = lift_surface_y_at(entity, frame, i);
+
+        if (player_right_x(game) < entity_left ||
+            game->player_x > entity_right ||
+            surface_y < min_foot_y ||
+            surface_y > max_foot_y ||
+            surface_y > best_surface_y ||
+            (surface_y == best_surface_y && i >= best_index)) {
+            continue;
+        }
+
+        best_surface_y = surface_y;
+        best_index = i;
+    }
+
+    if (best_index == UINT16_MAX) {
+        return 0;
+    }
+
+    *out_surface_y = best_surface_y;
+    if (out_index != 0) {
+        *out_index = best_index;
+    }
+    return 1;
+}
+
+static int ride_loaded_lift(P3Game *game)
+{
+    int16_t foot_y;
+    int16_t surface_y;
+    uint16_t index;
+
+    if (!game_has_loaded_level(game)) {
+        return 0;
+    }
+
+    foot_y = (int16_t)(game->player_y + P3_PLAYER_COLLISION_H);
+    if (!find_loaded_lift_surface_y_at(game, game->frame, foot_y, foot_y, &surface_y, &index)) {
+        return 0;
+    }
+
+    surface_y = lift_surface_y_at(&game->level->entities[index], game->frame + 1u, index);
+    game->player_y = (int16_t)(surface_y - P3_PLAYER_COLLISION_H);
+    game->player_vy = 0;
+    game->player_on_ground = 1u;
+    return 1;
+}
+
 static int player_has_loaded_floor(const P3Game *game, int16_t *out_top_y)
 {
     int16_t foot_y = (int16_t)(game->player_y + P3_PLAYER_COLLISION_H);
@@ -844,11 +935,13 @@ void p3_game_step(P3Game *game, const P3Input *input)
 
     if (game_has_loaded_level(game) && game->player_on_ground != 0u) {
         int16_t floor_top_y;
-        if (player_has_loaded_floor(game, &floor_top_y)) {
-            game->player_y = floor_top_y;
-        } else {
-            game->player_on_ground = 0u;
-            game->player_vy = 0;
+        if (!ride_loaded_lift(game)) {
+            if (player_has_loaded_floor(game, &floor_top_y)) {
+                game->player_y = floor_top_y;
+            } else {
+                game->player_on_ground = 0u;
+                game->player_vy = 0;
+            }
         }
     }
 
@@ -873,6 +966,7 @@ void p3_game_step(P3Game *game, const P3Input *input)
         }
         if (game_has_loaded_level(game) && game->player_y >= previous_y) {
             int16_t trampoline_top_y;
+            int16_t lift_surface_y;
             int16_t floor_top_y;
             int16_t previous_foot_y = (int16_t)(previous_y + P3_PLAYER_COLLISION_H);
             int16_t current_foot_y = (int16_t)(game->player_y + P3_PLAYER_COLLISION_H);
@@ -880,6 +974,17 @@ void p3_game_step(P3Game *game, const P3Input *input)
                 game->player_y = trampoline_top_y;
                 game->player_vy = P3_PLAYER_TRAMPOLINE_VELOCITY;
                 game->player_on_ground = 0u;
+            } else if (find_loaded_lift_surface_y_at(
+                           game,
+                           game->frame + 1u,
+                           previous_foot_y,
+                           current_foot_y,
+                           &lift_surface_y,
+                           0
+                       )) {
+                game->player_y = (int16_t)(lift_surface_y - P3_PLAYER_COLLISION_H);
+                game->player_vy = 0;
+                game->player_on_ground = 1u;
             } else if (find_loaded_floor_top_y(game, previous_foot_y, current_foot_y, &floor_top_y)) {
                 game->player_y = floor_top_y;
                 game->player_vy = 0;
