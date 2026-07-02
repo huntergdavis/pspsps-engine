@@ -5,7 +5,8 @@
 #define P3_SAVE_HEADER_BYTES 8u
 #define P3_SAVE_CRC_BYTES 4u
 #define P3_SAVE_ENTRY_BYTES 12u
-#define P3_SAVE_PAYLOAD_FIXED_BYTES 8u
+#define P3_SAVE_PAYLOAD_LEGACY_FIXED_BYTES 8u
+#define P3_SAVE_PAYLOAD_FIXED_BYTES 16u
 
 static uint32_t crc32_update(uint32_t crc, uint8_t byte)
 {
@@ -87,6 +88,12 @@ size_t p3_save_encode(const P3SaveData *save, uint8_t *out, size_t capacity)
     *p++ = save->settings.control_scheme;
     *p++ = save->settings.reduced_camera_motion ? 1u : 0u;
     *p++ = 0u;
+    write_u16(p, save->progress.last_level_slot);
+    p += 2;
+    write_u16(p, save->progress.highest_unlocked_level);
+    p += 2;
+    write_u32(p, save->progress.completed_level_mask);
+    p += 4;
 
     for (uint32_t i = 0u; i < save->scores.count; i++) {
         const P3ScoreEntry *entry = &save->scores.entries[i];
@@ -112,6 +119,7 @@ P3SaveStatus p3_save_decode(P3SaveData *save, const uint8_t *data, size_t size)
     const uint8_t *p;
     uint8_t score_count;
     P3ScoreSort sort;
+    uint8_t has_progress;
 
     if (size < P3_SAVE_HEADER_BYTES + P3_SAVE_PAYLOAD_FIXED_BYTES + P3_SAVE_CRC_BYTES) {
         return P3_SAVE_TOO_SMALL;
@@ -128,7 +136,7 @@ P3SaveStatus p3_save_decode(P3SaveData *save, const uint8_t *data, size_t size)
     if ((size_t)payload_len + P3_SAVE_HEADER_BYTES + P3_SAVE_CRC_BYTES != size) {
         return P3_SAVE_INVALID;
     }
-    if (payload_len < P3_SAVE_PAYLOAD_FIXED_BYTES) {
+    if (payload_len < P3_SAVE_PAYLOAD_LEGACY_FIXED_BYTES) {
         return P3_SAVE_INVALID;
     }
 
@@ -147,6 +155,9 @@ P3SaveStatus p3_save_decode(P3SaveData *save, const uint8_t *data, size_t size)
     save->settings.control_scheme = *p++;
     save->settings.reduced_camera_motion = *p++ ? 1u : 0u;
     p++;
+    save->progress.last_level_slot = 0u;
+    save->progress.highest_unlocked_level = 0u;
+    save->progress.completed_level_mask = 0u;
 
     if (sort != P3_SCORE_HIGHER_BETTER && sort != P3_SCORE_LOWER_BETTER) {
         return P3_SAVE_INVALID;
@@ -154,8 +165,21 @@ P3SaveStatus p3_save_decode(P3SaveData *save, const uint8_t *data, size_t size)
     if (score_count > P3_SCORE_CAPACITY) {
         return P3_SAVE_INVALID;
     }
-    if (payload_len != P3_SAVE_PAYLOAD_FIXED_BYTES + (uint16_t)score_count * P3_SAVE_ENTRY_BYTES) {
+    if (payload_len == P3_SAVE_PAYLOAD_FIXED_BYTES + (uint16_t)score_count * P3_SAVE_ENTRY_BYTES) {
+        has_progress = 1u;
+    } else if (payload_len == P3_SAVE_PAYLOAD_LEGACY_FIXED_BYTES + (uint16_t)score_count * P3_SAVE_ENTRY_BYTES) {
+        has_progress = 0u;
+    } else {
         return P3_SAVE_INVALID;
+    }
+
+    if (has_progress != 0u) {
+        save->progress.last_level_slot = read_u16(p);
+        p += 2;
+        save->progress.highest_unlocked_level = read_u16(p);
+        p += 2;
+        save->progress.completed_level_mask = read_u32(p);
+        p += 4;
     }
 
     p3_scores_init(&save->scores, sort);

@@ -29,8 +29,15 @@ typedef struct P3Settings {
     uint8_t reduced_camera_motion;
 } P3Settings;
 
+typedef struct P3Progress {
+    uint16_t last_level_slot;
+    uint16_t highest_unlocked_level;
+    uint32_t completed_level_mask;
+} P3Progress;
+
 typedef struct P3SaveData {
     P3Settings settings;
+    P3Progress progress;
     P3ScoreTable scores;
 } P3SaveData;
 

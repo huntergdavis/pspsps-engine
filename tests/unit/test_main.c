@@ -68,6 +68,26 @@ static void write_test_u32(uint8_t *out, uint32_t value)
     out[3] = (uint8_t)((value >> 24u) & 0xFFu);
 }
 
+static uint32_t test_crc32_update(uint32_t crc, uint8_t byte)
+{
+    crc ^= byte;
+    for (uint32_t i = 0u; i < 8u; i++) {
+        uint32_t mask = 0u - (crc & 1u);
+        crc = (crc >> 1u) ^ (0xEDB88320u & mask);
+    }
+    return crc;
+}
+
+static uint32_t test_crc32_bytes(const uint8_t *data, size_t size)
+{
+    uint32_t crc = 0xFFFFFFFFu;
+
+    for (size_t i = 0u; i < size; i++) {
+        crc = test_crc32_update(crc, data[i]);
+    }
+    return crc ^ 0xFFFFFFFFu;
+}
+
 static void write_test_fixed(uint8_t *out, size_t width, const char *text)
 {
     size_t len = strlen(text);
@@ -2825,17 +2845,24 @@ static void test_save_roundtrip_and_crc(void)
     p3_save_defaults(&save);
     EXPECT_TRUE(save.settings.control_scheme == (uint8_t)P3_CONTROL_SCHEME_CROSS_JUMP);
     EXPECT_TRUE(save.settings.reduced_camera_motion == 0u);
+    EXPECT_TRUE(save.progress.last_level_slot == 0u);
+    EXPECT_TRUE(save.progress.highest_unlocked_level == 0u);
+    EXPECT_TRUE(save.progress.completed_level_mask == 0u);
     size = p3_save_encode(&save, bytes, sizeof(bytes));
     EXPECT_TRUE(size > 0u);
     EXPECT_TRUE(p3_save_decode(&loaded, bytes, size) == P3_SAVE_OK);
     EXPECT_TRUE(loaded.settings.control_scheme == (uint8_t)P3_CONTROL_SCHEME_CROSS_JUMP);
     EXPECT_TRUE(loaded.settings.reduced_camera_motion == 0u);
+    EXPECT_TRUE(loaded.progress.completed_level_mask == 0u);
 
     save.settings.sound_muted = 1u;
     save.settings.default_tier = 2u;
     save.settings.difficulty = 3u;
     save.settings.control_scheme = (uint8_t)P3_CONTROL_SCHEME_SQUARE_JUMP;
     save.settings.reduced_camera_motion = 1u;
+    save.progress.last_level_slot = 3u;
+    save.progress.highest_unlocked_level = 4u;
+    save.progress.completed_level_mask = 0x15u;
     EXPECT_TRUE(p3_scores_insert(&save.scores, 1200, "DOG"));
     EXPECT_TRUE(p3_scores_insert(&save.scores, 900, "CAT"));
 
@@ -2847,6 +2874,9 @@ static void test_save_roundtrip_and_crc(void)
     EXPECT_TRUE(loaded.settings.difficulty == 3u);
     EXPECT_TRUE(loaded.settings.control_scheme == (uint8_t)P3_CONTROL_SCHEME_SQUARE_JUMP);
     EXPECT_TRUE(loaded.settings.reduced_camera_motion == 1u);
+    EXPECT_TRUE(loaded.progress.last_level_slot == 3u);
+    EXPECT_TRUE(loaded.progress.highest_unlocked_level == 4u);
+    EXPECT_TRUE(loaded.progress.completed_level_mask == 0x15u);
     EXPECT_TRUE(loaded.scores.count == 2u);
     EXPECT_TRUE(loaded.scores.entries[0].value == 1200);
     EXPECT_TRUE(strcmp(loaded.scores.entries[0].name, "DOG") == 0);
@@ -2854,6 +2884,107 @@ static void test_save_roundtrip_and_crc(void)
 
     bytes[10] ^= 0x80u;
     EXPECT_TRUE(p3_save_decode(&loaded, bytes, size) == P3_SAVE_INVALID);
+}
+
+static size_t make_legacy_save_bytes(uint8_t *bytes, size_t capacity)
+{
+    uint8_t *p;
+    uint32_t payload_len = 8u + 12u;
+    uint32_t total = 8u + payload_len + 4u;
+    uint32_t crc;
+
+    if (capacity < total) {
+        return 0u;
+    }
+
+    memset(bytes, 0, capacity);
+    bytes[0] = 'P';
+    bytes[1] = '3';
+    bytes[2] = 'S';
+    bytes[3] = 'V';
+    write_test_u16(&bytes[4], (uint16_t)P3_SAVE_VERSION);
+    write_test_u16(&bytes[6], (uint16_t)payload_len);
+
+    p = &bytes[8];
+    *p++ = 1u;
+    *p++ = 2u;
+    *p++ = 2u;
+    *p++ = (uint8_t)P3_SCORE_HIGHER_BETTER;
+    *p++ = 1u;
+    *p++ = (uint8_t)P3_CONTROL_SCHEME_SQUARE_JUMP;
+    *p++ = 1u;
+    *p++ = 0u;
+    write_test_u32(p, 777u);
+    p += 4;
+    write_test_u32(p, 5u);
+    p += 4;
+    memcpy(p, "OLD", 4u);
+    p += 4;
+
+    crc = test_crc32_bytes(bytes, 8u + payload_len);
+    write_test_u32(p, crc);
+    return total;
+}
+
+static void test_save_legacy_payload_defaults_progress(void)
+{
+    P3SaveData loaded;
+    uint8_t bytes[P3_SAVE_MAX_BYTES];
+    size_t size = make_legacy_save_bytes(bytes, sizeof(bytes));
+
+    EXPECT_TRUE(size > 0u);
+    EXPECT_TRUE(p3_save_decode(&loaded, bytes, size) == P3_SAVE_OK);
+    EXPECT_TRUE(loaded.settings.sound_muted == 1u);
+    EXPECT_TRUE(loaded.settings.default_tier == 2u);
+    EXPECT_TRUE(loaded.settings.difficulty == 2u);
+    EXPECT_TRUE(loaded.settings.control_scheme == (uint8_t)P3_CONTROL_SCHEME_SQUARE_JUMP);
+    EXPECT_TRUE(loaded.settings.reduced_camera_motion == 1u);
+    EXPECT_TRUE(loaded.progress.last_level_slot == 0u);
+    EXPECT_TRUE(loaded.progress.highest_unlocked_level == 0u);
+    EXPECT_TRUE(loaded.progress.completed_level_mask == 0u);
+    EXPECT_TRUE(loaded.scores.count == 1u);
+    EXPECT_TRUE(loaded.scores.entries[0].value == 777);
+    EXPECT_TRUE(strcmp(loaded.scores.entries[0].name, "OLD") == 0);
+}
+
+static void test_save_progress_budget_and_bad_fixed_length(void)
+{
+    P3SaveData save;
+    P3SaveData loaded;
+    uint8_t bytes[P3_SAVE_MAX_BYTES];
+    size_t size;
+    uint16_t bad_payload_len;
+    uint32_t crc;
+
+    p3_save_defaults(&save);
+    save.progress.last_level_slot = 9u;
+    save.progress.highest_unlocked_level = 10u;
+    save.progress.completed_level_mask = 0xFFFFFFFFu;
+    for (uint32_t i = 0u; i < P3_SCORE_CAPACITY; i++) {
+        EXPECT_TRUE(p3_scores_insert(&save.scores, (int32_t)(1000u + i), "MAX"));
+    }
+
+    size = p3_save_encode(&save, bytes, sizeof(bytes));
+    EXPECT_TRUE(size > 0u);
+    EXPECT_TRUE(size <= P3_SAVE_MAX_BYTES);
+    EXPECT_TRUE(p3_save_decode(&loaded, bytes, size) == P3_SAVE_OK);
+    EXPECT_TRUE(loaded.progress.last_level_slot == 9u);
+    EXPECT_TRUE(loaded.progress.highest_unlocked_level == 10u);
+    EXPECT_TRUE(loaded.progress.completed_level_mask == 0xFFFFFFFFu);
+    EXPECT_TRUE(loaded.scores.count == P3_SCORE_CAPACITY);
+
+    bad_payload_len = 17u;
+    memset(bytes, 0, sizeof(bytes));
+    bytes[0] = 'P';
+    bytes[1] = '3';
+    bytes[2] = 'S';
+    bytes[3] = 'V';
+    write_test_u16(&bytes[4], (uint16_t)P3_SAVE_VERSION);
+    write_test_u16(&bytes[6], bad_payload_len);
+    bytes[8] = 0u;
+    crc = test_crc32_bytes(bytes, 8u + bad_payload_len);
+    write_test_u32(&bytes[8u + bad_payload_len], crc);
+    EXPECT_TRUE(p3_save_decode(&loaded, bytes, 8u + bad_payload_len + 4u) == P3_SAVE_INVALID);
 }
 
 static void test_save_rejects_bad_inputs(void)
@@ -5978,6 +6109,8 @@ int main(void)
     test_scores_higher_better_stable_ties();
     test_scores_capacity_and_lower_better();
     test_save_roundtrip_and_crc();
+    test_save_legacy_payload_defaults_progress();
+    test_save_progress_budget_and_bad_fixed_length();
     test_save_rejects_bad_inputs();
     test_storage_fake_statuses();
     test_render_list_hash_and_capacity();
