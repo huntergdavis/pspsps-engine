@@ -1,16 +1,16 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-41 implemented and headless-verified.
+Status: Milestones 0-41 implemented and headless-verified; Milestone 42 in progress.
 
 Current pass scope:
 
-- Run completion now routes through a deterministic shell summary screen before
-  high scores, retry, or title.
+- Add an explicit completion-screen save action with memory-card status
+  feedback and no autosave.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: completed.
+Result: in progress.
 
 Latest headless verification:
 
@@ -2062,3 +2062,43 @@ Implemented runtime behavior:
   present in the shared shell sources.
 - Full headless validation passed with host tests, Docker PS1 build, CD image
   generation, and artifact validation; DuckStation was not launched.
+
+## Milestone 42: Completion Save Prompt
+
+Goal: add an explicit user-triggered save action to the run-complete screen, so
+players can persist the newly recorded high score without autosaving during
+gameplay or hiding memory-card failures.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 42.1 | Milestone plan and red-team notes | Reviewable doc commit | `docs: plan completion save prompt` |
+| 42.2 | Completion screen renders a Square Save action and save status only after an attempt | Host tests cover render text before/after save attempts | `core: render completion save prompt` |
+| 42.3 | Square on completion performs a storage save, stays on completion, and reports status | Host tests cover OK, failed/no-storage, no autosave, and persisted score bytes | `core: wire completion save action` |
+| 42.4 | Save prompt determinism and validation are hardened | Host tests cover muted silence, repeated reads, retry/title/scores preserving status semantics, and validator source guards | `core: harden completion save prompt` |
+| 42.5 | Full headless validation evidence recorded | `./scripts/build-all.sh` | `docs: record completion save prompt` |
+
+Red-team notes and resolutions:
+
+- Concern: a completion save prompt could become autosave by accident.
+  Resolution: completion still inserts scores only in memory; storage writes
+  happen only on a Square pressed edge in `P3_SHELL_RUN_COMPLETE`.
+- Concern: saving during gameplay could stall controller polling on PS1.
+  Resolution: the save action is available only after gameplay has left the
+  active `P3_SHELL_GAMEPLAY` state.
+- Concern: status text could confuse users before any save was attempted.
+  Resolution: the completion screen renders the Square Save action always, but
+  renders `SAVE <status>` only after a save attempt in that completion state.
+- Concern: failed saves could route away and hide the failure.
+  Resolution: Square stays on completion and renders the storage status; the
+  player can retry, view scores, retry the run, or return to title.
+- Concern: retry/new completion could show stale save status. Resolution:
+  starting a new gameplay session and completing a new run clear the
+  completion-save attempted flag.
+- Concern: muted saves could diverge from other shell actions. Resolution: the
+  save action uses existing shell UI confirm audio and therefore respects the
+  persisted mute boundary.
+- Concern: emulator proof would conflict with the Johnny long-run test.
+  Resolution: verification remains host/Docker/headless only; DuckStation is
+  not launched.
