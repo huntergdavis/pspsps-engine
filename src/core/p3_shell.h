@@ -1,0 +1,43 @@
+#ifndef P3_SHELL_H
+#define P3_SHELL_H
+
+#include "p3_input.h"
+
+#include <stdint.h>
+
+#define P3_SHELL_FPS 60u
+#define P3_SHELL_ATTRACT_IDLE_FRAMES (30u * P3_SHELL_FPS)
+
+typedef enum P3ShellState {
+    P3_SHELL_BOOT = 0,
+    P3_SHELL_TITLE,
+    P3_SHELL_MAIN_MENU,
+    P3_SHELL_SAVE_LOAD,
+    P3_SHELL_HIGH_SCORES,
+    P3_SHELL_OPTIONS,
+    P3_SHELL_ATTRACT,
+    P3_SHELL_GAMEPLAY,
+    P3_SHELL_PAUSE
+} P3ShellState;
+
+typedef enum P3MenuItem {
+    P3_MENU_START_GAME = 0,
+    P3_MENU_LOAD_GAME,
+    P3_MENU_HIGH_SCORES,
+    P3_MENU_OPTIONS,
+    P3_MENU_COUNT
+} P3MenuItem;
+
+typedef struct P3Shell {
+    P3ShellState state;
+    P3MenuItem menu_item;
+    uint32_t idle_frames;
+    uint32_t attract_frames;
+} P3Shell;
+
+void p3_shell_init(P3Shell *shell);
+void p3_shell_step(P3Shell *shell, const P3Input *input);
+const char *p3_shell_state_name(P3ShellState state);
+
+#endif
+
