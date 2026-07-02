@@ -2012,6 +2012,52 @@ static void test_game_loaded_level_trampoline_requires_falling_overlap(void)
     EXPECT_TRUE(game.player_on_ground == 0u);
 }
 
+static void test_game_render_loaded_trampoline_entity_commands(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3RenderList render;
+    const P3RenderCommand *trampoline;
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    configure_trampoline_level(&level);
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    p3_game_build_render_list(&game, &render);
+    trampoline = render_find_command(&render, P3_RENDER_SPRITE, "trampoline");
+
+    EXPECT_TRUE(trampoline != 0);
+    if (trampoline != 0) {
+        EXPECT_TRUE(trampoline->x == 16);
+        EXPECT_TRUE(trampoline->y == 48);
+    }
+
+    level.width_tiles = 64u;
+    level.spawn_x = 40u;
+    level.tile_span_count = 1u;
+    level.tile_cell_count = 64u;
+    level.tile_spans[0].x = 0u;
+    level.tile_spans[0].y = 4u;
+    level.tile_spans[0].len = 64u;
+    level.entities[0].x = 45u;
+    level.entities[0].y = 3u;
+
+    p3_game_set_level(&game, &level);
+    EXPECT_TRUE(game.camera_x == 520);
+
+    p3_game_build_render_list(&game, &render);
+    trampoline = render_find_command(&render, P3_RENDER_SPRITE, "trampoline");
+
+    EXPECT_TRUE(trampoline != 0);
+    if (trampoline != 0) {
+        EXPECT_TRUE(trampoline->x == 200);
+        EXPECT_TRUE(trampoline->y == 48);
+    }
+}
+
 static void test_game_loaded_level_latches_goal_once(void)
 {
     TestLevelPayloads payloads;
@@ -2328,6 +2374,7 @@ int main(void)
     test_game_loaded_level_trampoline_bounces_from_above();
     test_game_loaded_level_trampoline_uses_earliest_crossed_top();
     test_game_loaded_level_trampoline_requires_falling_overlap();
+    test_game_render_loaded_trampoline_entity_commands();
     test_game_loaded_level_latches_goal_once();
     test_game_loaded_level_initializes_spawn_respawn();
     test_game_loaded_level_activates_checkpoint();
