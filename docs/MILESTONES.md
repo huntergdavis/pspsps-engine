@@ -1,16 +1,16 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-24 implemented and headless-verified; Milestone 25 in progress.
+Status: Milestones 0-25 implemented and headless-verified.
 
 Current pass scope:
 
-- Loaded level checkpoints will render visible markers with active/inactive
+- Loaded level checkpoints now render visible markers with active/inactive
   state so respawn behavior is inspectable.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: in progress.
+Result: completed.
 
 Latest headless verification:
 
@@ -29,7 +29,7 @@ Passed:
   storage/SPI symbols, tile collision helper symbols, sprite VRAM budget, and
   text/data/bss budget, plus `P2D` bundle headers/chunks/CRCs/budgets and PS1
   CD probe symbols.
-- Latest PS1 ELF size: text 54324, data 30, bss 66736, total 121090 bytes.
+- Latest PS1 ELF size: text 54544, data 30, bss 66736, total 121310 bytes.
 - Latest sprite asset budget: 4 sprites, 46 frames, 23808-byte atlas, 128-byte
   CLUTs, 23936 bytes total VRAM.
 - Latest P2D bundle budget: `COMMON.P2D` 32768 bytes / 4 chunks,
@@ -1013,3 +1013,19 @@ Red-team notes and resolutions:
 - Concern: emulator proof would conflict with the Johnny long-run test.
   Resolution: verification remains host/Docker/headless only; DuckStation is not
   launched.
+
+Implemented runtime behavior:
+
+- Loaded-level render now emits `checkpoint` sprite commands for visible
+  inactive checkpoints and `checkpoint_active` for the active checkpoint.
+- Checkpoint markers use the same world-to-screen camera transform and viewport
+  culling as goal and entity sprites.
+- Marker commands render after tiles and before the goal, entities, and player,
+  keeping the final player command stable.
+- Marker ids intentionally rely on the PS1 renderer unknown-sprite primitive
+  fallback until dedicated checkpoint art exists.
+- Host tests cover default marker presence, active-marker id switching after
+  checkpoint activation, marker screen coordinates, and scrolled camera marker
+  coordinates.
+- Full headless validation passed with host tests, Docker PS1 build, CD image
+  generation, and artifact validation; DuckStation was not launched.
