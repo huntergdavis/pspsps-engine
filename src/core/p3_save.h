@@ -15,10 +15,17 @@ typedef enum P3SaveStatus {
     P3_SAVE_TOO_SMALL
 } P3SaveStatus;
 
+typedef enum P3ControlScheme {
+    P3_CONTROL_SCHEME_CROSS_JUMP = 0,
+    P3_CONTROL_SCHEME_SQUARE_JUMP,
+    P3_CONTROL_SCHEME_COUNT
+} P3ControlScheme;
+
 typedef struct P3Settings {
     uint8_t sound_muted;
     uint8_t default_tier;
     uint8_t difficulty;
+    uint8_t control_scheme;
 } P3Settings;
 
 typedef struct P3SaveData {
@@ -31,4 +38,3 @@ size_t p3_save_encode(const P3SaveData *save, uint8_t *out, size_t capacity);
 P3SaveStatus p3_save_decode(P3SaveData *save, const uint8_t *data, size_t size);
 
 #endif
-

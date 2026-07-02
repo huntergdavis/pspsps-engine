@@ -2154,9 +2154,16 @@ static void test_save_roundtrip_and_crc(void)
     size_t size;
 
     p3_save_defaults(&save);
+    EXPECT_TRUE(save.settings.control_scheme == (uint8_t)P3_CONTROL_SCHEME_CROSS_JUMP);
+    size = p3_save_encode(&save, bytes, sizeof(bytes));
+    EXPECT_TRUE(size > 0u);
+    EXPECT_TRUE(p3_save_decode(&loaded, bytes, size) == P3_SAVE_OK);
+    EXPECT_TRUE(loaded.settings.control_scheme == (uint8_t)P3_CONTROL_SCHEME_CROSS_JUMP);
+
     save.settings.sound_muted = 1u;
     save.settings.default_tier = 2u;
     save.settings.difficulty = 3u;
+    save.settings.control_scheme = (uint8_t)P3_CONTROL_SCHEME_SQUARE_JUMP;
     EXPECT_TRUE(p3_scores_insert(&save.scores, 1200, "DOG"));
     EXPECT_TRUE(p3_scores_insert(&save.scores, 900, "CAT"));
 
@@ -2166,6 +2173,7 @@ static void test_save_roundtrip_and_crc(void)
     EXPECT_TRUE(loaded.settings.sound_muted == 1u);
     EXPECT_TRUE(loaded.settings.default_tier == 2u);
     EXPECT_TRUE(loaded.settings.difficulty == 3u);
+    EXPECT_TRUE(loaded.settings.control_scheme == (uint8_t)P3_CONTROL_SCHEME_SQUARE_JUMP);
     EXPECT_TRUE(loaded.scores.count == 2u);
     EXPECT_TRUE(loaded.scores.entries[0].value == 1200);
     EXPECT_TRUE(strcmp(loaded.scores.entries[0].name, "DOG") == 0);
