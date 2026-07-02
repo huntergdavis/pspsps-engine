@@ -841,6 +841,7 @@ static void push_loaded_level(const P3Game *game, P3RenderList *out, uint16_t ti
     for (uint16_t i = 0u; i < level->entity_count; i++) {
         const P3LevelEntity *entity = &level->entities[i];
         const char *kind = p3_level_entity_kind(level, entity->kind);
+        const char *render_kind = kind;
         uint32_t score = 0u;
         uint16_t treats = 0u;
         int16_t x = (int16_t)(entity->x * P3_TILE_SIZE - camera_x);
@@ -853,7 +854,10 @@ static void push_loaded_level(const P3Game *game, P3RenderList *out, uint16_t ti
             y >= P3_SCREEN_H || (int16_t)(y + P3_TILE_SIZE) <= 0) {
             continue;
         }
-        if (!p3_render_push_sprite(out, x, y, kind, tier_flags)) {
+        if (strcmp(kind, "question") == 0 && entity_is_activated(game, i)) {
+            render_kind = "question_empty";
+        }
+        if (!p3_render_push_sprite(out, x, y, render_kind, tier_flags)) {
             return;
         }
     }

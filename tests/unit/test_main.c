@@ -1863,6 +1863,33 @@ static void test_game_loaded_level_question_block_requires_upward_hit(void)
     EXPECT_TRUE(game.activated_entities_mask == 0u);
 }
 
+static void test_game_render_loaded_question_empty_after_activation(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3Input input = {0u, 0u, 0u};
+    P3RenderList render;
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    configure_question_block_level(&level, "kibble");
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    p3_game_build_render_list(&game, &render);
+
+    EXPECT_TRUE(render_contains_command(&render, P3_RENDER_SPRITE, "question"));
+    EXPECT_TRUE(!render_contains_command(&render, P3_RENDER_SPRITE, "question_empty"));
+
+    jump_into_question_block(&game, &input);
+    p3_game_build_render_list(&game, &render);
+
+    EXPECT_TRUE(!render_contains_command(&render, P3_RENDER_SPRITE, "question"));
+    EXPECT_TRUE(render_contains_command(&render, P3_RENDER_SPRITE, "question_empty"));
+    EXPECT_TRUE(render_contains_text(&render, "SC 000100 TR 01"));
+}
+
 static void test_game_loaded_level_latches_goal_once(void)
 {
     TestLevelPayloads payloads;
@@ -2175,6 +2202,7 @@ int main(void)
     test_game_loaded_level_question_block_rewards_once();
     test_game_loaded_level_question_block_uses_big_kibble();
     test_game_loaded_level_question_block_requires_upward_hit();
+    test_game_render_loaded_question_empty_after_activation();
     test_game_loaded_level_latches_goal_once();
     test_game_loaded_level_initializes_spawn_respawn();
     test_game_loaded_level_activates_checkpoint();
