@@ -1,16 +1,17 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-43 implemented and headless-verified.
+Status: Milestones 0-43 implemented and headless-verified; Milestone 44 in
+progress.
 
 Current pass scope:
 
-- Title screen now shows one-shot boot memory-card load feedback and clears it
-  on player interaction or attract entry.
+- Add completion/high-score rank feedback while preserving the fixed score
+  table contract.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: completed.
+Result: in progress.
 
 Latest headless verification:
 
@@ -2176,3 +2177,37 @@ Implemented runtime behavior:
   entry/exit behavior.
 - Full headless validation passed with host tests, Docker PS1 build, CD image
   generation, and artifact validation; DuckStation was not launched.
+
+## Milestone 44: Completion Rank Feedback
+
+Goal: show where a completed run landed in the high-score table without
+changing the save format, adding name entry, or autosaving.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 44.1 | Milestone plan and red-team notes | Reviewable doc commit | `docs: plan completion rank feedback` |
+| 44.2 | Score table exposes an insert helper that returns the inserted rank | Host tests cover rank, stable ties, full-table rejection, and legacy API behavior | `core: return inserted score rank` |
+| 44.3 | Completion screen stores and renders the inserted rank or unranked status | Host tests cover ranked/unranked completion render and existing save prompt layout | `core: render completion rank feedback` |
+| 44.4 | Full headless validation evidence recorded | `./scripts/build-all.sh` | `docs: record completion rank feedback` |
+
+Red-team notes and resolutions:
+
+- Concern: rank feedback could require a save schema change.
+  Resolution: rank is runtime-only shell state derived from the existing
+  in-memory score insert.
+- Concern: changing `p3_scores_insert` could break existing call sites.
+  Resolution: add a rank-returning helper and keep `p3_scores_insert` as the
+  compatibility wrapper.
+- Concern: stable tie semantics could move.
+  Resolution: tests assert ties still insert after existing equal scores.
+- Concern: a full table could falsely claim a rank.
+  Resolution: rejected inserts render an explicit unranked status and do not
+  change the persisted table.
+- Concern: the completion screen could crowd the 320x240 layout.
+  Resolution: move action rows down by one text row and keep all text within
+  the existing safe vertical range.
+- Concern: emulator proof would conflict with the Johnny long-run test.
+  Resolution: verification remains host/Docker/headless only; DuckStation is
+  not launched.
