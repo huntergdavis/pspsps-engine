@@ -94,6 +94,11 @@ require_text "test_shell_save_load_retry_save_action" tests/unit/test_main.c
 require_text "P3_OPTIONS_MENU_DIFFICULTY" src/core/p3_shell.h
 require_text "DIFF HARD" src/core/p3_shell.c
 require_text "cycle_difficulty" src/core/p3_shell.c
+require_text "p3_game_set_difficulty" src/core/p3_game.h
+require_text "respawn_score_penalty" src/core/p3_game.c
+require_text "test_shell_difficulty_applies_to_gameplay_hash" tests/unit/test_main.c
+require_text "test_game_difficulty_respawn_score_penalty" tests/unit/test_main.c
+require_text "test_game_difficulty_does_not_change_jump_velocity" tests/unit/test_main.c
 require_text "shell_can_idle_to_attract" src/core/p3_shell.c
 require_text "options_return_state != P3_SHELL_PAUSE" src/core/p3_shell.c
 require_text "test_shell_submenus_idle_to_attract" tests/unit/test_main.c
