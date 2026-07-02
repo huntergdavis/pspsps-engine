@@ -2447,6 +2447,79 @@ static void test_game_loaded_level_star_suppresses_moving_hazard(void)
     EXPECT_TRUE(game.star_frames == 1u);
 }
 
+static void test_game_render_loaded_moving_hazard_entities(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3RenderList render;
+    const P3RenderCommand *hazard;
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    configure_moving_hazard_level(&level, "boneling");
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    game.frame = P3_HAZARD_PATROL_PERIOD_FRAMES / 2u;
+    p3_game_build_render_list(&game, &render);
+    hazard = render_find_command(&render, P3_RENDER_SPRITE, "boneling");
+
+    EXPECT_TRUE(hazard != 0);
+    if (hazard != 0) {
+        EXPECT_TRUE(hazard->x == 32);
+        EXPECT_TRUE(hazard->y == 32);
+    }
+
+    configure_moving_hazard_level(&level, "springer");
+    level.entities[0].x = 1u;
+    level.entities[0].y = 4u;
+    p3_game_set_level(&game, &level);
+    game.frame = P3_SPRINGER_HOP_PERIOD_FRAMES / 2u;
+    p3_game_build_render_list(&game, &render);
+    hazard = render_find_command(&render, P3_RENDER_SPRITE, "springer");
+
+    EXPECT_TRUE(hazard != 0);
+    if (hazard != 0) {
+        EXPECT_TRUE(hazard->x == 16);
+        EXPECT_TRUE(hazard->y == 40);
+    }
+
+    configure_moving_hazard_level(&level, "swooper");
+    p3_game_set_level(&game, &level);
+    game.frame = P3_SWOOPER_WEAVE_PERIOD_FRAMES / 2u;
+    p3_game_build_render_list(&game, &render);
+    hazard = render_find_command(&render, P3_RENDER_SPRITE, "swooper");
+
+    EXPECT_TRUE(hazard != 0);
+    if (hazard != 0) {
+        EXPECT_TRUE(hazard->x == 32);
+        EXPECT_TRUE(hazard->y == 48);
+    }
+
+    configure_moving_hazard_level(&level, "rollo");
+    level.width_tiles = 64u;
+    level.spawn_x = 40u;
+    level.tile_span_count = 1u;
+    level.tile_cell_count = 64u;
+    level.tile_spans[0].x = 0u;
+    level.tile_spans[0].y = 3u;
+    level.tile_spans[0].len = 64u;
+    level.entities[0].x = 45u;
+    p3_game_set_level(&game, &level);
+    game.frame = P3_HAZARD_PATROL_PERIOD_FRAMES / 2u;
+    EXPECT_TRUE(game.camera_x == 520);
+
+    p3_game_build_render_list(&game, &render);
+    hazard = render_find_command(&render, P3_RENDER_SPRITE, "rollo");
+
+    EXPECT_TRUE(hazard != 0);
+    if (hazard != 0) {
+        EXPECT_TRUE(hazard->x == 168);
+        EXPECT_TRUE(hazard->y == 32);
+    }
+}
+
 static void test_game_loaded_level_hazard_respawns_at_checkpoint_preserving_state(void)
 {
     TestLevelPayloads payloads;
@@ -2990,6 +3063,7 @@ int main(void)
     test_game_loaded_level_springer_hop_contact();
     test_game_loaded_level_swooper_weave_contact();
     test_game_loaded_level_star_suppresses_moving_hazard();
+    test_game_render_loaded_moving_hazard_entities();
     test_game_loaded_level_hazard_respawns_at_checkpoint_preserving_state();
     test_game_loaded_level_non_hazard_overlap_does_not_respawn();
     test_game_loaded_level_star_bone_suppresses_hazards_until_expiry();

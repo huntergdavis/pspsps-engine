@@ -1208,12 +1208,14 @@ static void push_loaded_level(const P3Game *game, P3RenderList *out, uint16_t ti
         const P3LevelEntity *entity = &level->entities[i];
         const char *kind = p3_level_entity_kind(level, entity->kind);
         const char *render_kind = kind;
-        int16_t x = (int16_t)(entity->x * P3_TILE_SIZE - camera_x);
-        int16_t y = (int16_t)(entity->y * P3_TILE_SIZE);
+        int16_t world_x;
+        int16_t world_y;
+        int16_t x;
+        int16_t y;
 
-        if (strcmp(kind, "lift") == 0) {
-            y = lift_surface_y_at(entity, game->frame, i);
-        }
+        loaded_entity_position_at(game, entity, kind, i, game->frame, &world_x, &world_y);
+        x = (int16_t)(world_x - camera_x);
+        y = world_y;
 
         if (entity_is_collected(game, i) && entity_kind_is_collectible(kind)) {
             continue;
