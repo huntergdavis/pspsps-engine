@@ -1,6 +1,6 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-35 implemented and headless-verified; Milestone 36 in progress.
+Status: Milestones 0-36 implemented and headless-verified.
 
 Current pass scope:
 
@@ -9,7 +9,7 @@ Current pass scope:
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: in progress.
+Result: completed.
 
 Latest headless verification:
 
@@ -28,7 +28,7 @@ Passed:
   storage/SPI symbols, tile collision helper symbols, sprite VRAM budget, and
   text/data/bss budget, plus `P2D` bundle headers/chunks/CRCs/budgets and PS1
   CD probe symbols.
-- Latest PS1 ELF size: text 59640, data 30, bss 68784, total 128454 bytes.
+- Latest PS1 ELF size: text 60212, data 30, bss 68784, total 129026 bytes.
 - Latest sprite asset budget: 15 sprites, 74 frames, 26112-byte atlas,
   480-byte CLUTs, 26592 bytes total VRAM.
 - Latest P2D bundle budget: `COMMON.P2D` 34816 bytes / 4 chunks,
@@ -1693,3 +1693,24 @@ Red-team notes and resolutions:
 - Concern: emulator proof would conflict with the Johnny long-run test.
   Resolution: verification remains host/Docker/headless only; DuckStation is
   not launched.
+
+Implemented runtime behavior:
+
+- Added shared `p3_audio` with a fixed-capacity `P3AudioList`, short SFX ids,
+  volume, pan, overflow reporting, and stable host-test hashing.
+- `P3Game` now owns a last-step audio list and exposes it through
+  `p3_game_build_audio_list`; reads copy the list and the next gameplay step
+  clears it before emitting new events.
+- Gameplay emits deterministic `jump`, `pickup`, `stomp`, `respawn`, and
+  `goal` SFX events at their existing state-transition points.
+- Pickup audio is shared by direct pickups, powerups, and question-block
+  contents because all of those paths already use `apply_collectible_effect`.
+- Suppressed hazard contact under star immunity emits no respawn or stomp
+  event, and already-collected pickups stay silent on later frames.
+- Audio events are not serialized, are not part of the state hash, and do not
+  affect render-list hashes.
+- Host tests cover audio-list capacity, id truncation, hashing, game copy-out,
+  clear-on-next-step behavior, jump/pickup ordering, stomp, respawn, goal,
+  suppressed/repeat silence, and loaded/no-level state/render independence.
+- Full headless validation passed with host tests, Docker PS1 build, CD image
+  generation, and artifact validation; DuckStation was not launched.
