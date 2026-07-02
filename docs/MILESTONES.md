@@ -1,15 +1,15 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-32 implemented and headless-verified.
+Status: Milestones 0-32 implemented and headless-verified; Milestone 33 in progress.
 
 Current pass scope:
 
-- Common sprite assets expand to the registered yard-romp entity art set.
+- Loaded-level enemy hazards gain bounded stomp defeat behavior.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: completed.
+Result: in progress.
 
 Latest headless verification:
 
@@ -1461,3 +1461,43 @@ Implemented runtime/tooling behavior:
   P2D bundle manifest against regenerated goldens.
 - Full headless validation passed with host tests, Docker PS1 build, CD image
   generation, and artifact validation; DuckStation was not launched.
+
+## Milestone 33: Stompable Enemy Defeat
+
+Goal: make loaded-level enemy hazards defeatable when Munchii falls onto them,
+without replacing the current deterministic entity helpers with a broad actor
+system.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 33.1 | Milestone plan and red-team notes | Reviewable doc commit | `docs: plan stompable enemy defeat` |
+| 33.2 | Falling top contact defeats stompable hazard ids and bounces the player | Host tests cover ground, springer, and swooper stomps | `core: stomp enemy hazards` |
+| 33.3 | Defeated hazards are hidden and cannot respawn the player; prickle and side contact stay lethal | Host tests cover render hiding, repeat contact, prickle, star, side-contact, and no-level stability | `core: hide defeated enemies` |
+| 33.4 | Full headless validation evidence recorded | `./scripts/build-all.sh` | `docs: record stompable enemy defeat` |
+
+Red-team notes and resolutions:
+
+- Concern: this could become a partial enemy actor system. Resolution: this
+  slice adds only a fixed 64-bit defeated-entity bitset and derives all enemy
+  positions from the existing frame/entity helpers.
+- Concern: stomp and hazard contact could disagree by one frame. Resolution:
+  both use the same next-frame resolved hazard position already used by
+  moving-hazard contact.
+- Concern: spiky hazards could accidentally become safe. Resolution: `prickle`
+  remains non-stompable and uses the existing respawn path.
+- Concern: side or underside contact could be misclassified as a stomp.
+  Resolution: stomp requires the player's feet to cross the enemy top while
+  moving downward during the step; other overlaps stay lethal.
+- Concern: star immunity behavior could change. Resolution: active star
+  immunity continues to suppress hazard consequences before stomp/respawn
+  handling and does not mutate defeated enemies in this slice.
+- Concern: defeated enemies could affect persistent save data or high scores.
+  Resolution: defeated state is in `P3Game` only, included in loaded-level
+  deterministic hashes, and is not serialized to memory-card saves.
+- Concern: no-level replay hashes could move. Resolution: stomp logic is
+  loaded-level-only and no-level hashes remain asserted.
+- Concern: emulator proof would conflict with the Johnny long-run test.
+  Resolution: verification remains host/Docker/headless only; DuckStation is
+  not launched.
