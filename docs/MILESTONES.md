@@ -1,16 +1,16 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-16 implemented and headless-verified; Milestone 17 in progress.
+Status: Milestones 0-17 implemented and headless-verified.
 
 Current pass scope:
 
-- Gameplay will treat loaded levels as world-space data wider than one screen,
+- Gameplay now treats loaded levels as world-space data wider than one screen,
   with player bounds and a deterministic horizontal camera.
 - The existing tiny hardcoded scene remains a no-camera fallback if the level
   bundle is missing or fails validation.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: in progress.
+Result: completed.
 
 Latest headless verification:
 
@@ -28,7 +28,7 @@ Passed:
   embedded atlas/CLUT symbols, runtime P2D level loading symbols, PS1
   storage/SPI symbols, sprite VRAM budget, and text/data/bss budget, plus `P2D`
   bundle headers/chunks/CRCs/budgets and PS1 CD probe symbols.
-- Latest PS1 ELF size: text 49720, data 30, bss 66736, total 116486 bytes.
+- Latest PS1 ELF size: text 49956, data 30, bss 66736, total 116722 bytes.
 - Latest sprite asset budget: 4 sprites, 46 frames, 23808-byte atlas, 128-byte
   CLUTs, 23936 bytes total VRAM.
 - Latest P2D bundle budget: `COMMON.P2D` 32768 bytes / 4 chunks,
@@ -587,3 +587,18 @@ Red-team notes and resolutions:
 - Concern: emulator proof would conflict with the Johnny long-run test.
   Resolution: verification remains host/Docker/headless only; DuckStation is not
   launched.
+
+Implemented runtime behavior:
+
+- `P3Game` now tracks deterministic `camera_x` / `camera_y` state, derives the
+  camera from world-space player position, and includes camera state in
+  `p3_game_state_hash`.
+- Loaded levels clamp player X to the level world width instead of the one-screen
+  fallback bounds.
+- Loaded-level tile spans, entities, and the player sprite render through the
+  camera transform; the no-level tiny scene keeps camera zero and retains its
+  existing render hash.
+- The loaded-level renderer culls cells/entities after camera transform so only
+  visible viewport commands are pushed.
+- Host tests cover narrow-level fallback camera zero, wide-level camera clamp,
+  scrolled tile/entity/player screen positions, and no render-list overflow.
