@@ -275,7 +275,7 @@ static int draw_textured_sprite(P3Ps1Renderer *renderer, const P3RenderCommand *
         return 0;
     }
 
-    frame = p3_ps1_assets_sprite_frame(asset, (uint16_t)(renderer->frame_counter / 8u));
+    frame = p3_ps1_assets_sprite_frame(renderer->assets, asset, (uint16_t)(renderer->frame_counter / 8u));
     if (frame == 0) {
         return 0;
     }

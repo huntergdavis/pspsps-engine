@@ -29,9 +29,12 @@ int main(void)
     p3_shell_init_with_storage(&shell, &storage);
     p3_ps1_assets_init(&assets);
     p3_ps1_renderer_init(&renderer, &assets);
-    p3_ps1_assets_upload(&assets);
     p3_ps1_cd_probe_init(&cd_probe);
     (void)p3_ps1_cd_probe_bundles(&cd_probe);
+    if (!p3_ps1_assets_load_from_cd(&assets)) {
+        printf("P2D sprite chunks unavailable; primitive fallback\n");
+    }
+    p3_ps1_assets_upload(&assets);
     p3_ps1_input_init();
 
     for (;;) {
