@@ -70,6 +70,7 @@ endif()
 if(PSPSPS_BUILD_PS1)
     psn00bsdk_add_executable(pspsps GPREL
         src/ps1/main.c
+        src/ps1/p3_ps1_input.c
         src/ps1/p3_ps1_renderer.c
     )
     target_include_directories(pspsps PRIVATE

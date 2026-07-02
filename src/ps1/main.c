@@ -1,4 +1,5 @@
 #include "p3_input.h"
+#include "p3_ps1_input.h"
 #include "p3_ps1_renderer.h"
 #include "p3_render.h"
 #include "p3_shell.h"
@@ -17,9 +18,10 @@ int main(void)
 
     p3_shell_init(&shell);
     p3_ps1_renderer_init(&renderer);
+    p3_ps1_input_init();
 
     for (;;) {
-        p3_input_update(&input, 0u);
+        p3_ps1_input_read(&input);
         p3_shell_step(&shell, &input);
         p3_shell_build_render_list(&shell, &render_list);
         p3_ps1_renderer_render(&renderer, &render_list);
