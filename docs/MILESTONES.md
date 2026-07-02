@@ -1,16 +1,16 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-22 implemented and headless-verified; Milestone 23 in progress.
+Status: Milestones 0-23 implemented and headless-verified.
 
 Current pass scope:
 
-- The shell will consume loaded-level completion by inserting an in-memory high
+- The shell now consumes loaded-level completion by inserting an in-memory high
   score and routing to the high-score screen.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: in progress.
+Result: completed.
 
 Latest headless verification:
 
@@ -29,7 +29,7 @@ Passed:
   storage/SPI symbols, tile collision helper symbols, sprite VRAM budget, and
   text/data/bss budget, plus `P2D` bundle headers/chunks/CRCs/budgets and PS1
   CD probe symbols.
-- Latest PS1 ELF size: text 53472, data 30, bss 66736, total 120238 bytes.
+- Latest PS1 ELF size: text 53940, data 30, bss 66736, total 120706 bytes.
 - Latest sprite asset budget: 4 sprites, 46 frames, 23808-byte atlas, 128-byte
   CLUTs, 23936 bytes total VRAM.
 - Latest P2D bundle budget: `COMMON.P2D` 32768 bytes / 4 chunks,
@@ -904,3 +904,21 @@ Red-team notes and resolutions:
 - Concern: emulator proof would conflict with the Johnny long-run test.
   Resolution: verification remains host/Docker/headless only; DuckStation is not
   launched.
+
+Implemented runtime behavior:
+
+- Active gameplay now consumes `P3Game.goal_reached` after stepping the core,
+  inserts the current run score into the in-memory save table as `RUN`, and
+  routes immediately to the existing High Scores screen.
+- Score submission clamps unsigned gameplay score values to signed 32-bit max
+  before calling the fixed high-score table API.
+- The completion route does not call memory-card storage; persistence remains a
+  user-triggered Save/Load menu action.
+- Leaving gameplay after completion prevents duplicate score inserts on later
+  shell steps.
+- Attract mode still steps `P3Game` directly and does not run the gameplay
+  completion handler, so demo goal overlap cannot mutate high scores.
+- Host tests cover routing, score row rendering, one-shot insertion, storage
+  call counts, signed-score clamp, and attract-mode isolation.
+- Full headless validation passed with host tests, Docker PS1 build, CD image
+  generation, and artifact validation; DuckStation was not launched.
