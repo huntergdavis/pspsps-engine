@@ -1,0 +1,26 @@
+# Build products
+/build*/
+/out/
+/dist/
+*.elf
+*.exe
+*.map
+*.bin
+*.cue
+*.iso
+
+# Generated project data
+/generated/*
+!/generated/.gitkeep
+/assets/packed/*
+!/assets/packed/.gitkeep
+
+# Local scratch and emulator output
+/scratch/*
+!/scratch/.gitkeep
+*.log
+
+# Tooling noise
+.cache/
+.DS_Store
+compile_commands.json
