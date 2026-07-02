@@ -1,16 +1,16 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-18 implemented and headless-verified; Milestone 19 in progress.
+Status: Milestones 0-19 implemented and headless-verified.
 
 Current pass scope:
 
-- Loaded level tile kind names will drive initial player floor collision instead
+- Loaded level tile kind names now drive initial player floor collision instead
   of the hardcoded one-screen ground line.
 - The no-level tiny scene keeps the legacy flat-ground fallback until the static
   scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: in progress.
+Result: completed.
 
 Latest headless verification:
 
@@ -21,14 +21,15 @@ Latest headless verification:
 Passed:
 
 - Host CTest suite: `p3_unit_tests` and `assetc_initial_sprites`.
-- Docker PS1 build: `build-ps1/pspsps.exe` at 52 KB.
-- Docker CD image generation: `pspsps.bin` at 175 KB and `pspsps.cue`.
+- Docker PS1 build: `build-ps1/pspsps.exe` at 54 KB.
+- Docker CD image generation: `pspsps.bin` at 177 KB and `pspsps.cue`.
 - Artifact validator: executable/image layout, PS1 runtime symbols, generated
   sprite asset artifacts, runtime P2D sprite loading symbols, rejection of
   embedded atlas/CLUT symbols, runtime P2D level loading symbols, PS1
-  storage/SPI symbols, sprite VRAM budget, and text/data/bss budget, plus `P2D`
-  bundle headers/chunks/CRCs/budgets and PS1 CD probe symbols.
-- Latest PS1 ELF size: text 50380, data 30, bss 66736, total 117146 bytes.
+  storage/SPI symbols, tile collision helper symbols, sprite VRAM budget, and
+  text/data/bss budget, plus `P2D` bundle headers/chunks/CRCs/budgets and PS1
+  CD probe symbols.
+- Latest PS1 ELF size: text 51216, data 30, bss 66736, total 117982 bytes.
 - Latest sprite asset budget: 4 sprites, 46 frames, 23808-byte atlas, 128-byte
   CLUTs, 23936 bytes total VRAM.
 - Latest P2D bundle budget: `COMMON.P2D` 32768 bytes / 4 chunks,
@@ -688,3 +689,18 @@ Red-team notes and resolutions:
 - Concern: emulator proof would conflict with the Johnny long-run test.
   Resolution: verification remains host/Docker/headless only; DuckStation is not
   launched.
+
+Implemented runtime behavior:
+
+- Core `p3_level` classifies `ground`, `brick`, `pipe`, and `crumble` tile
+  kinds as solid floor candidates; null, unknown, and decorative kinds remain
+  non-solid.
+- Loaded-level `P3Game` resolves the player's floor from solid tile spans,
+  lands only when the falling foot crosses a solid top surface, and starts
+  falling when the floor disappears under the collision footprint.
+- No-level gameplay still uses the legacy `P3_PLAYER_GROUND_Y` flat-ground
+  fallback and existing deterministic fallback hashes.
+- Host tests cover tile solidity names, invalid tile indices, landing on a
+  loaded platform, falling off a loaded platform edge, and the no-level ground
+  fallback.
+- Artifact validation now requires `p3_level_tile_is_solid` in the PS1 map.
