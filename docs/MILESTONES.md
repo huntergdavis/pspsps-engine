@@ -1,7 +1,6 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-28 implemented and headless-verified; Milestone 29 in
-progress.
+Status: Milestones 0-29 implemented and headless-verified.
 
 Current pass scope:
 
@@ -11,7 +10,7 @@ Current pass scope:
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: in progress.
+Result: completed.
 
 Latest headless verification:
 
@@ -30,7 +29,7 @@ Passed:
   storage/SPI symbols, tile collision helper symbols, sprite VRAM budget, and
   text/data/bss budget, plus `P2D` bundle headers/chunks/CRCs/budgets and PS1
   CD probe symbols.
-- Latest PS1 ELF size: text 56352, data 30, bss 66736, total 123118 bytes.
+- Latest PS1 ELF size: text 56920, data 30, bss 66736, total 123686 bytes.
 - Latest sprite asset budget: 4 sprites, 46 frames, 23808-byte atlas, 128-byte
   CLUTs, 23936 bytes total VRAM.
 - Latest P2D bundle budget: `COMMON.P2D` 32768 bytes / 4 chunks,
@@ -1243,3 +1242,28 @@ Red-team notes and resolutions:
 - Concern: emulator proof would conflict with the Johnny long-run test.
   Resolution: verification remains host/Docker/headless only; DuckStation is
   not launched.
+
+Implemented runtime behavior:
+
+- `P3Game` now tracks loaded-level `star_frames` and `flutter_unlocked` state,
+  both reset on level install/clear and included in loaded-level state hashes.
+- `star_bone` direct entities collect once, hide from future render lists, and
+  set a 480-frame star immunity timer without adding score or treats.
+- Question blocks can now release `star_bone` through the shared collectible
+  effect path.
+- While the star timer is nonzero, loaded-level hazard overlap does not trigger
+  respawn; after expiry, the same hazard overlap uses the existing respawn path.
+- `flutter_collar` direct entities collect once, hide from future render lists,
+  and unlock glide.
+- Glide caps downward velocity to `P3_PLAYER_GLIDE_FALL_SPEED` only while the
+  player is airborne, falling, in a loaded level, holding Cross, and has
+  collected the collar.
+- Normal falling remains unchanged before collar collection or when Cross is not
+  held.
+- No-level gameplay skips powerup collection/hash fields and keeps the existing
+  no-level replay hash assertions.
+- Host tests cover direct star collection, question-block star release, star
+  sprite hiding, hazard suppression, star expiry, direct collar collection,
+  collar sprite hiding, glide fall-speed capping, and glide preconditions.
+- Full headless validation passed with host tests, Docker PS1 build, CD image
+  generation, and artifact validation; DuckStation was not launched.
