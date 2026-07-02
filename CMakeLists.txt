@@ -73,6 +73,7 @@ endif()
 if(PSPSPS_BUILD_PS1)
     psn00bsdk_add_executable(pspsps GPREL
         src/ps1/main.c
+        src/ps1/p3_ps1_audio.c
         src/ps1/p3_ps1_cd.c
         src/ps1/p3_ps1_assets.c
         src/ps1/p3_ps1_input.c
