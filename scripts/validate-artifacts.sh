@@ -73,6 +73,7 @@ if [ -f build-ps1/pspsps.map ]; then
     require_text "p3_shell_set_debug_stats" build-ps1/pspsps.map
     require_text "p3_game_step" build-ps1/pspsps.map
     require_text "p3_level_parse_chunks" build-ps1/pspsps.map
+    require_text "p3_level_tile_is_solid" build-ps1/pspsps.map
     require_text "p3_shell_set_level" build-ps1/pspsps.map
     require_text "p3_ps1_assets_upload" build-ps1/pspsps.map
     require_text "p3_ps1_assets_load_from_cd" build-ps1/pspsps.map
