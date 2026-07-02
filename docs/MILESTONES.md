@@ -1,16 +1,15 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-50 implemented and headless-verified; Milestone 51 in
-progress.
+Status: Milestones 0-51 implemented and headless-verified.
 
 Current pass scope:
 
-- Add an explicit retry path to the Save/Load screen.
+- Save/Load now has an explicit retry path.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: in progress.
+Result: completed.
 
 Latest headless verification:
 
@@ -29,7 +28,7 @@ Passed:
   storage/SPI symbols, tile collision helper symbols, shell/audio symbols, PS1
   resident audio symbols/budget, sprite VRAM budget, and text/data/bss budget,
   plus `P2D` bundle headers/chunks/CRCs/budgets and PS1 CD probe symbols.
-- Latest PS1 ELF size: text 68164, data 34, bss 68788, total 136986 bytes.
+- Latest PS1 ELF size: text 68452, data 34, bss 68788, total 137274 bytes.
 - Latest resident audio budget: SPU start `0x1010`, 8 voices, 64-byte samples,
   512-byte resident bank.
 - Latest resident SFX manifest: 8 slots, 512-byte bank, 64-byte samples,
@@ -2593,3 +2592,25 @@ Red-team notes and resolutions:
 - Concern: emulator proof would conflict with the Johnny long-run test.
   Resolution: verification remains host/Docker/headless only; DuckStation is
   not launched.
+
+Implemented runtime behavior:
+
+- Save/Load now renders four action rows: `SAVE`, `LOAD`, `RETRY`, and
+  `CONTINUE`.
+- The status text moved down to y=168, keeping all Save/Load rows and status
+  inside the 320x240-safe shell text area.
+- Save/Load navigation wraps across all four rows with the existing Up/Down
+  logic.
+- `P3Shell` tracks `save_retry_menu_item`, defaulting to Load when entering
+  Save/Load from Title/Main Menu paths.
+- Explicit Save sets the retry action to Save; explicit Load sets the retry
+  action to Load.
+- Retry repeats the tracked Save or Load action, updates storage status, emits
+  the normal confirm SFX, and stays on the Save/Load screen.
+- Default Retry on a fresh Save/Load screen attempts Load and reports `no_save`
+  without trapping the player.
+- Continue and Circle remain non-blocking exits to Main Menu.
+- Artifact validation now guards the Retry enum, render text, retry target
+  state, action helper, and retry behavior tests.
+- Full headless validation passed with host tests, Docker PS1 build, CD image
+  generation, and artifact validation; DuckStation was not launched.
