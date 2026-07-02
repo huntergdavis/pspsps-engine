@@ -87,9 +87,58 @@ if [ -f build-ps1/pspsps.map ]; then
     require_text "p3_ps1_storage_init" build-ps1/pspsps.map
     require_text "p3_ps1_spi_create_request" build-ps1/pspsps.map
     require_text "p3_ps1_spi_set_poll_rate" build-ps1/pspsps.map
+    require_text "p3_shell_build_audio_list" build-ps1/pspsps.map
+    require_text "p3_audio_sfx_slot_for_id" build-ps1/pspsps.map
+    require_text "p3_ps1_audio_init" build-ps1/pspsps.map
+    require_text "p3_ps1_audio_upload" build-ps1/pspsps.map
+    require_text "p3_ps1_audio_play_list" build-ps1/pspsps.map
+    require_text "p3_ps1_audio_play_slot" build-ps1/pspsps.map
+    require_text "resident_bank" build-ps1/pspsps.map
+    reject_text "p3_ps1_audio_stream" build-ps1/pspsps.map
+    reject_text "p3_ps1_audio_load_from_cd" build-ps1/pspsps.map
     reject_text "p3_ps1_sprite_atlas_words" build-ps1/pspsps.map
     reject_text "p3_ps1_sprite_clut_words" build-ps1/pspsps.map
 fi
+
+python3 - <<'PY'
+import re
+from pathlib import Path
+
+header = Path("src/ps1/p3_ps1_audio.h").read_text(encoding="utf-8")
+
+def define_int(name: str) -> int:
+    match = re.search(rf"^#define\s+{name}\s+(0x[0-9A-Fa-f]+|\d+)u?$", header, re.MULTILINE)
+    if not match:
+        raise SystemExit(f"missing numeric audio define: {name}")
+    return int(match.group(1), 0)
+
+spu_start = define_int("P3_PS1_AUDIO_SPU_DATA_START")
+voice_count = define_int("P3_PS1_AUDIO_VOICE_COUNT")
+sample_bytes = define_int("P3_PS1_AUDIO_SAMPLE_BYTES")
+bank_bytes = define_int("P3_PS1_AUDIO_RESIDENT_BANK_BYTES")
+
+if spu_start < 0x1010:
+    raise SystemExit(f"audio SPU start overlaps reserved region: 0x{spu_start:x}")
+if voice_count > 8:
+    raise SystemExit(f"resident audio voice pool too large: {voice_count}")
+if sample_bytes % 64 != 0 or bank_bytes % 64 != 0:
+    raise SystemExit("resident audio samples must stay 64-byte DMA aligned")
+if bank_bytes != sample_bytes * 8:
+    raise SystemExit(f"resident audio bank mismatch: {bank_bytes} != {sample_bytes} * 8")
+if bank_bytes > 96 * 1024:
+    raise SystemExit(f"resident audio bank over phase-1 UI/player budget: {bank_bytes}")
+
+source = Path("src/ps1/p3_ps1_audio.c").read_text(encoding="utf-8")
+for forbidden in ("p3_ps1_cd_", "CdRead", "CdControl", "XA", "stream"):
+    if forbidden in source:
+        raise SystemExit(f"resident audio backend introduced forbidden streaming/CD token: {forbidden}")
+
+print(
+    "ps1 resident audio: "
+    f"spu_start=0x{spu_start:x} voices={voice_count} "
+    f"sample={sample_bytes}B bank={bank_bytes}B"
+)
+PY
 
 python3 - <<'PY'
 import json

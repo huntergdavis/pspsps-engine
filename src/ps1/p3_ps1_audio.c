@@ -55,6 +55,11 @@ static const uint32_t sample_thud[] = {
     P3_PS1_AUDIO_END_BLOCK
 };
 
+typedef char P3Ps1AudioClickHighSizeCheck[(sizeof(sample_click_high) == P3_PS1_AUDIO_SAMPLE_BYTES) ? 1 : -1];
+typedef char P3Ps1AudioClickLowSizeCheck[(sizeof(sample_click_low) == P3_PS1_AUDIO_SAMPLE_BYTES) ? 1 : -1];
+typedef char P3Ps1AudioPopSizeCheck[(sizeof(sample_pop) == P3_PS1_AUDIO_SAMPLE_BYTES) ? 1 : -1];
+typedef char P3Ps1AudioThudSizeCheck[(sizeof(sample_thud) == P3_PS1_AUDIO_SAMPLE_BYTES) ? 1 : -1];
+
 static const P3Ps1AudioResidentSample resident_bank[P3_AUDIO_SFX_SLOT_COUNT] = {
     {sample_click_high, P3_PS1_AUDIO_SAMPLE_BYTES, 14000u},
     {sample_pop, P3_PS1_AUDIO_SAMPLE_BYTES, 16000u},
@@ -88,6 +93,9 @@ static uint16_t scaled_volume(uint8_t volume, int8_t pan, int right)
     uint32_t scaled = ((uint32_t)volume * P3_PS1_AUDIO_MAX_VOLUME) / P3_AUDIO_VOLUME_MAX;
     int pan_value = (int)pan;
 
+    if (pan_value < -127) {
+        pan_value = -127;
+    }
     if (right != 0 && pan_value < 0) {
         scaled = (scaled * (uint32_t)(127 + pan_value)) / 127u;
     } else if (right == 0 && pan_value > 0) {
@@ -120,6 +128,7 @@ void p3_ps1_audio_init(P3Ps1Audio *audio)
 void p3_ps1_audio_upload(P3Ps1Audio *audio)
 {
     uint32_t spu_addr;
+    uint8_t loaded_count = 0u;
 
     if (audio == 0 || audio->initialized == 0u) {
         return;
@@ -130,6 +139,10 @@ void p3_ps1_audio_upload(P3Ps1Audio *audio)
         const P3Ps1AudioResidentSample *sample = &resident_bank[slot];
         uint32_t byte_count = align_spu_dma(sample->byte_count);
 
+        if (sample->words == 0 || sample->byte_count != P3_PS1_AUDIO_SAMPLE_BYTES) {
+            audio->dropped_events++;
+            break;
+        }
         if (spu_addr + byte_count > P3_PS1_AUDIO_SPU_RAM_BYTES) {
             audio->dropped_events++;
             break;
@@ -144,11 +157,12 @@ void p3_ps1_audio_upload(P3Ps1Audio *audio)
         audio->sample_pitch[slot] = getSPUSampleRate(sample->sample_rate);
         audio->sample_loaded[slot] = 1u;
         spu_addr += byte_count;
+        loaded_count++;
     }
 
     audio->spu_end = spu_addr;
     audio->bank_bytes = (uint32_t)(spu_addr - P3_PS1_AUDIO_SPU_DATA_START);
-    audio->uploaded = 1u;
+    audio->uploaded = loaded_count == (uint8_t)P3_AUDIO_SFX_SLOT_COUNT ? 1u : 0u;
 }
 
 void p3_ps1_audio_play_slot(P3Ps1Audio *audio, uint8_t slot, uint8_t volume, int8_t pan)
