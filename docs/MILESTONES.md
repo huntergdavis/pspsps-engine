@@ -1,6 +1,6 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-31 implemented and headless-verified; Milestone 32 in progress.
+Status: Milestones 0-32 implemented and headless-verified.
 
 Current pass scope:
 
@@ -9,7 +9,7 @@ Current pass scope:
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: in progress.
+Result: completed.
 
 Latest headless verification:
 
@@ -21,17 +21,17 @@ Passed:
 
 - Host CTest suite: `p3_unit_tests` and `assetc_initial_sprites`.
 - Docker PS1 build: `build-ps1/pspsps.exe` at 60 KB.
-- Docker CD image generation: `pspsps.bin` at 184 KB and `pspsps.cue`.
+- Docker CD image generation: `pspsps.bin` at 187 KB and `pspsps.cue`.
 - Artifact validator: executable/image layout, PS1 runtime symbols, generated
   sprite asset artifacts, runtime P2D sprite loading symbols, rejection of
   embedded atlas/CLUT symbols, runtime P2D level loading symbols, PS1
   storage/SPI symbols, tile collision helper symbols, sprite VRAM budget, and
   text/data/bss budget, plus `P2D` bundle headers/chunks/CRCs/budgets and PS1
   CD probe symbols.
-- Latest PS1 ELF size: text 58680, data 30, bss 66736, total 125446 bytes.
-- Latest sprite asset budget: 4 sprites, 46 frames, 23808-byte atlas, 128-byte
-  CLUTs, 23936 bytes total VRAM.
-- Latest P2D bundle budget: `COMMON.P2D` 32768 bytes / 4 chunks,
+- Latest PS1 ELF size: text 58688, data 30, bss 68784, total 127502 bytes.
+- Latest sprite asset budget: 15 sprites, 74 frames, 26112-byte atlas,
+  480-byte CLUTs, 26592 bytes total VRAM.
+- Latest P2D bundle budget: `COMMON.P2D` 34816 bytes / 4 chunks,
   `LEVEL001.P2D` 20480 bytes / 9 chunks.
 
 DuckStation was not launched.
@@ -1435,3 +1435,29 @@ Red-team notes and resolutions:
 - Concern: emulator proof would conflict with the Johnny long-run test.
   Resolution: verification remains host/Docker/headless only; DuckStation is
   not launched.
+
+Implemented runtime/tooling behavior:
+
+- `assetc` now defaults to the 15 registered sprite ids used by the imported
+  `yard-romp-1` entity set: `munchii`, `boneling`, `rollo`, `kibble`,
+  `big_kibble`, `prickle`, `springer`, `flutter_collar`, `swooper`,
+  `trampoline`, `lift`, `star_bone`, `steak`, `chaser`, and
+  `zoomies_treat`.
+- Palette conversion now supports the newly included Scamper palette functions:
+  bone, rollo, kibble, springer, flutter collar, trampoline, lift, star bone,
+  chaser, and treat.
+- The frame parser now scans Rust frame arrays while ignoring brackets inside
+  string literals, so glyph art such as `[===]` and `[####]` converts
+  deterministically.
+- Generated sprite metadata now covers 15 sprites and 74 frames with a
+  204-pixel-high 4bpp atlas page and 15 CLUT rows.
+- `COMMON.P2D` now carries 26112 bytes of atlas data, 480 bytes of CLUT data,
+  and refreshed sprite frame/asset tables; the bundle remains under its
+  64 KB common-asset budget.
+- `question`, `question_empty`, `flag`, `checkpoint`, and `checkpoint_active`
+  continue through primitive fallback because they are pspsps marker ids rather
+  than registered Scamper sprite ids.
+- Host asset tests compare the expanded sprite pack, PS1 sprite manifest, and
+  P2D bundle manifest against regenerated goldens.
+- Full headless validation passed with host tests, Docker PS1 build, CD image
+  generation, and artifact validation; DuckStation was not launched.
