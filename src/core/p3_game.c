@@ -1088,7 +1088,7 @@ static void update_camera(P3Game *game)
     int16_t max_camera_x = 0;
     int16_t target_x;
 
-    if (game->level == 0 || game->level->loaded == 0u || world_w <= P3_SCREEN_W) {
+    if (game->level == 0 || game->level->loaded == 0u || game->reduced_camera_motion != 0u || world_w <= P3_SCREEN_W) {
         game->camera_x = 0;
         game->camera_y = 0;
         return;
@@ -1278,6 +1278,12 @@ void p3_game_set_fidelity_tier(P3Game *game, P3FidelityTier tier)
         tier = P3_FIDELITY_INDEXED;
     }
     game->fidelity_tier = tier;
+}
+
+void p3_game_set_reduced_camera_motion(P3Game *game, uint8_t enabled)
+{
+    game->reduced_camera_motion = enabled == 0u ? 0u : 1u;
+    update_camera(game);
 }
 
 static void push_tiny_scene(P3RenderList *out, uint16_t tier_flags)

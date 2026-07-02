@@ -13,6 +13,7 @@ static P3FidelityTier shell_saved_tier(const P3SaveData *save)
 static void apply_save_settings(P3Shell *shell)
 {
     p3_game_set_fidelity_tier(&shell->game, shell_saved_tier(&shell->save));
+    p3_game_set_reduced_camera_motion(&shell->game, shell->save.settings.reduced_camera_motion);
 }
 
 static void apply_level(P3Shell *shell)
@@ -332,6 +333,7 @@ static void cycle_control_scheme(P3Shell *shell)
 static void cycle_camera_motion(P3Shell *shell)
 {
     shell->save.settings.reduced_camera_motion = shell->save.settings.reduced_camera_motion == 0u ? 1u : 0u;
+    p3_game_set_reduced_camera_motion(&shell->game, shell->save.settings.reduced_camera_motion);
 }
 
 static void step_options(P3Shell *shell, const P3Input *input)

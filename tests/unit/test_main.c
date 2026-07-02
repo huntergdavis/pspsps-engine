@@ -1290,6 +1290,51 @@ static void test_shell_camera_motion_save_load_persistence(void)
     EXPECT_TRUE(render_contains_text(&render, "CAM LOCK"));
 }
 
+static void test_shell_camera_motion_applies_to_current_game(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Shell shell;
+    P3Input input = {0u, 0u, 0u};
+    int16_t player_x;
+    int16_t player_y;
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    level.width_tiles = 64u;
+    level.spawn_x = 40u;
+    level.tile_span_count = 1u;
+    level.tile_cell_count = 64u;
+    level.tile_spans[0].x = 0u;
+    level.tile_spans[0].y = 3u;
+    level.tile_spans[0].len = 64u;
+    level.tile_spans[0].kind = 0u;
+
+    p3_shell_init(&shell);
+    p3_shell_set_level(&shell, &level);
+    shell.state = P3_SHELL_MAIN_MENU;
+    shell.menu_item = P3_MENU_START_GAME;
+    shell.save.settings.reduced_camera_motion = 1u;
+
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CROSS));
+    EXPECT_TRUE(shell.state == P3_SHELL_GAMEPLAY);
+    EXPECT_TRUE(shell.game.reduced_camera_motion == 1u);
+    EXPECT_TRUE(shell.game.player_x == 640);
+    EXPECT_TRUE(shell.game.camera_x == 0);
+
+    player_x = shell.game.player_x;
+    player_y = shell.game.player_y;
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    shell.state = P3_SHELL_OPTIONS;
+    shell.options_menu_item = P3_OPTIONS_MENU_CAMERA;
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CROSS));
+    EXPECT_TRUE(shell.save.settings.reduced_camera_motion == 0u);
+    EXPECT_TRUE(shell.game.reduced_camera_motion == 0u);
+    EXPECT_TRUE(shell.game.camera_x == 520);
+    EXPECT_TRUE(shell.game.player_x == player_x);
+    EXPECT_TRUE(shell.game.player_y == player_y);
+}
+
 static void test_shell_control_scheme_maps_gameplay_jump(void)
 {
     P3Shell shell;
@@ -2592,6 +2637,59 @@ static void test_game_level_camera_bounds(void)
     p3_game_set_level(&game, 0);
     EXPECT_TRUE(game.camera_x == 0);
     EXPECT_TRUE(game.camera_y == 0);
+}
+
+static void test_game_reduced_camera_motion_locks_loaded_camera(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game follow;
+    P3Game locked;
+    P3Input follow_input = {0u, 0u, 0u};
+    P3Input locked_input = {0u, 0u, 0u};
+    P3RenderList follow_render;
+    P3RenderList locked_render;
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    level.width_tiles = 64u;
+    level.spawn_x = 40u;
+    level.tile_span_count = 1u;
+    level.tile_cell_count = 64u;
+    level.tile_spans[0].x = 0u;
+    level.tile_spans[0].y = 3u;
+    level.tile_spans[0].len = 64u;
+    level.tile_spans[0].kind = 0u;
+
+    p3_game_init(&follow);
+    p3_game_init(&locked);
+    p3_game_set_level(&follow, &level);
+    p3_game_set_level(&locked, &level);
+    p3_game_set_reduced_camera_motion(&locked, 1u);
+
+    EXPECT_TRUE(follow.player_x == locked.player_x);
+    EXPECT_TRUE(follow.player_y == locked.player_y);
+    EXPECT_TRUE(follow.camera_x == 520);
+    EXPECT_TRUE(locked.camera_x == 0);
+    EXPECT_TRUE(p3_game_state_hash(&follow) != p3_game_state_hash(&locked));
+
+    p3_game_build_render_list(&follow, &follow_render);
+    p3_game_build_render_list(&locked, &locked_render);
+    EXPECT_TRUE(p3_render_list_hash(&follow_render) != p3_render_list_hash(&locked_render));
+
+    p3_game_step(&follow, input_frame(&follow_input, P3_BUTTON_RIGHT));
+    p3_game_step(&locked, input_frame(&locked_input, P3_BUTTON_RIGHT));
+    EXPECT_TRUE(follow.player_x == locked.player_x);
+    EXPECT_TRUE(follow.player_y == locked.player_y);
+    EXPECT_TRUE(follow.camera_x > 0);
+    EXPECT_TRUE(locked.camera_x == 0);
+
+    p3_game_set_reduced_camera_motion(&locked, 0u);
+    EXPECT_TRUE(locked.camera_x == follow.camera_x);
+
+    p3_game_set_level(&locked, 0);
+    EXPECT_TRUE(locked.camera_x == 0);
+    EXPECT_TRUE(locked.camera_y == 0);
 }
 
 static void test_game_render_loaded_level_commands(void)
@@ -5311,6 +5409,7 @@ int main(void)
     test_shell_difficulty_save_load_persistence();
     test_shell_control_scheme_save_load_persistence();
     test_shell_camera_motion_save_load_persistence();
+    test_shell_camera_motion_applies_to_current_game();
     test_shell_control_scheme_maps_gameplay_jump();
     test_shell_sound_mute_does_not_affect_gameplay_or_render_hash();
     test_shell_difficulty_does_not_affect_gameplay_hash();
@@ -5352,6 +5451,7 @@ int main(void)
     test_game_audio_list_copy_and_step_clear();
     test_game_render_tiny_scene_commands();
     test_game_level_camera_bounds();
+    test_game_reduced_camera_motion_locks_loaded_camera();
     test_game_render_loaded_level_commands();
     test_game_render_loaded_level_camera_viewport();
     test_game_render_loaded_goal_camera_position();

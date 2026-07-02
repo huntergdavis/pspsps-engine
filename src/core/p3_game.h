@@ -70,6 +70,7 @@ typedef struct P3Game {
     uint8_t goal_reached;
     uint8_t flutter_unlocked;
     uint8_t player_on_ground;
+    uint8_t reduced_camera_motion;
     P3FidelityTier fidelity_tier;
     const P3Level *level;
 } P3Game;
@@ -77,6 +78,7 @@ typedef struct P3Game {
 void p3_game_init(P3Game *game);
 void p3_game_step(P3Game *game, const P3Input *input);
 void p3_game_set_fidelity_tier(P3Game *game, P3FidelityTier tier);
+void p3_game_set_reduced_camera_motion(P3Game *game, uint8_t enabled);
 void p3_game_set_level(P3Game *game, const P3Level *level);
 void p3_game_build_render_list(const P3Game *game, P3RenderList *out);
 void p3_game_build_audio_list(const P3Game *game, P3AudioList *out);
