@@ -1,7 +1,6 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-26 implemented and headless-verified; Milestone 27 in
-progress.
+Status: Milestones 0-27 implemented and headless-verified.
 
 Current pass scope:
 
@@ -11,7 +10,7 @@ Current pass scope:
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: in progress.
+Result: completed.
 
 Latest headless verification:
 
@@ -30,7 +29,7 @@ Passed:
   storage/SPI symbols, tile collision helper symbols, sprite VRAM budget, and
   text/data/bss budget, plus `P2D` bundle headers/chunks/CRCs/budgets and PS1
   CD probe symbols.
-- Latest PS1 ELF size: text 55488, data 30, bss 66736, total 122254 bytes.
+- Latest PS1 ELF size: text 55780, data 30, bss 66736, total 122546 bytes.
 - Latest sprite asset budget: 4 sprites, 46 frames, 23808-byte atlas, 128-byte
   CLUTs, 23936 bytes total VRAM.
 - Latest P2D bundle budget: `COMMON.P2D` 32768 bytes / 4 chunks,
@@ -1123,3 +1122,24 @@ Red-team notes and resolutions:
 - Concern: emulator proof would conflict with the Johnny long-run test.
   Resolution: verification remains host/Docker/headless only; DuckStation is
   not launched.
+
+Implemented runtime behavior:
+
+- Loaded-level falling movement now checks crossed `trampoline` entity tops
+  before solid floor spans.
+- A trampoline bounce clamps the player above the trampoline and applies
+  `P3_PLAYER_TRAMPOLINE_VELOCITY`, which is stronger than the normal jump
+  velocity.
+- Bounce requires downward foot movement and horizontal overlap, so side
+  misses and upward motion do not trigger it.
+- When one frame crosses multiple trampoline tops, the earliest crossed top is
+  selected deterministically.
+- Trampoline entities remain visible through the existing loaded-level entity
+  renderer and camera culling.
+- No-level gameplay skips trampoline logic and keeps the existing no-level
+  replay hash assertions.
+- Host tests cover falling bounce, post-bounce upward motion, multiple crossed
+  trampoline choice, side miss, upward non-trigger, visible trampoline render
+  commands, and scrolled camera coordinates.
+- Full headless validation passed with host tests, Docker PS1 build, CD image
+  generation, and artifact validation; DuckStation was not launched.
