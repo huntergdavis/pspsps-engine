@@ -12,6 +12,11 @@ from pathlib import Path
 
 INITIAL_SPRITES = ("munchii", "prickle", "steak", "swooper")
 MAX_4BPP_COLORS = 16
+PS1_ATLAS_WIDTH_PIXELS = 256
+PS1_TEXTURE_VRAM_X = 640
+PS1_TEXTURE_VRAM_Y = 0
+PS1_CLUT_VRAM_X = 640
+PS1_CLUT_VRAM_Y = 240
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -74,6 +79,30 @@ def build_parser() -> argparse.ArgumentParser:
         default="-",
         help="output JSON path, or '-' for stdout",
     )
+
+    scamper_ps1_sprites = subparsers.add_parser(
+        "scamper-ps1-sprites",
+        help="emit PS1 4bpp sprite atlas C data and a manifest",
+    )
+    scamper_ps1_sprites.add_argument(
+        "--scamper-root",
+        default="../scamper-engine",
+        help="path to scamper-engine checkout",
+    )
+    scamper_ps1_sprites.add_argument(
+        "--sprites",
+        default=",".join(INITIAL_SPRITES),
+        help="comma-separated sprite ids to convert",
+    )
+    scamper_ps1_sprites.add_argument(
+        "--scale",
+        type=int,
+        default=3,
+        help="integer glyph-to-pixel scale for PS1 sprite textures",
+    )
+    scamper_ps1_sprites.add_argument("--c-out", required=True, help="generated C output path")
+    scamper_ps1_sprites.add_argument("--h-out", required=True, help="generated header output path")
+    scamper_ps1_sprites.add_argument("--manifest-out", required=True, help="generated JSON manifest path")
     return parser
 
 
@@ -530,6 +559,299 @@ def export_scamper_level(scamper_root: Path, level_path: str) -> dict[str, objec
     }
 
 
+def _align(value: int, alignment: int) -> int:
+    return ((value + alignment - 1) // alignment) * alignment
+
+
+def _scaled_rows(rows: list[str], scale: int) -> list[list[int]]:
+    scaled: list[list[int]] = []
+    for row in rows:
+        expanded = []
+        for ch in row:
+            value = int(ch, 16)
+            for _ in range(scale):
+                expanded.append(value)
+        for _ in range(scale):
+            scaled.append(expanded[:])
+    return scaled
+
+
+def _pack_ps1_sprite_atlas(pack: dict[str, object], scale: int) -> dict[str, object]:
+    if scale <= 0:
+        raise ValueError("scale must be positive")
+
+    frames: list[dict[str, int]] = []
+    sprite_defs = []
+    atlas_rows: list[list[int]] = []
+    cursor_x = 0
+    cursor_y = 0
+    shelf_h = 0
+
+    def ensure_atlas_height(height: int) -> None:
+        while len(atlas_rows) < height:
+            atlas_rows.append([0] * PS1_ATLAS_WIDTH_PIXELS)
+
+    for sprite in pack["sprites"]:  # type: ignore[index]
+        sprite = dict(sprite)  # type: ignore[arg-type]
+        frame_start = len(frames)
+        for anim in sprite["animations"]:  # type: ignore[index]
+            for frame in anim["frames"]:  # type: ignore[index]
+                rows = _scaled_rows(frame["rows"], scale)
+                frame_h = len(rows)
+                frame_w = len(rows[0]) if rows else 0
+                packed_w = _align(frame_w, 4)
+                if packed_w > PS1_ATLAS_WIDTH_PIXELS:
+                    raise ValueError(f"{sprite['id']} frame width {packed_w} exceeds atlas width")
+                if cursor_x + packed_w > PS1_ATLAS_WIDTH_PIXELS:
+                    cursor_x = 0
+                    cursor_y += shelf_h
+                    shelf_h = 0
+                ensure_atlas_height(cursor_y + frame_h)
+                for row_index, row in enumerate(rows):
+                    dst = atlas_rows[cursor_y + row_index]
+                    for col, value in enumerate(row):
+                        dst[cursor_x + col] = value
+                frames.append(
+                    {
+                        "u": cursor_x,
+                        "v": cursor_y,
+                        "w": frame_w,
+                        "h": frame_h,
+                    }
+                )
+                cursor_x += packed_w
+                if frame_h > shelf_h:
+                    shelf_h = frame_h
+
+        palette = list(sprite["palette"])  # type: ignore[index]
+        clut_row = len(sprite_defs)
+        clut = [0] * MAX_4BPP_COLORS
+        for entry in palette:
+            entry = dict(entry)  # type: ignore[arg-type]
+            clut[int(entry["index"])] = int(entry["ps1_bgr555"])
+
+        sprite_defs.append(
+            {
+                "id": sprite["id"],
+                "width": int(sprite["width"]) * scale,
+                "height": int(sprite["height"]) * scale,
+                "clut": clut,
+                "clut_x": PS1_CLUT_VRAM_X,
+                "clut_y": PS1_CLUT_VRAM_Y + clut_row,
+                "frame_start": frame_start,
+                "frame_count": len(frames) - frame_start,
+            }
+        )
+
+    atlas_h = len(atlas_rows)
+    if atlas_h <= 0:
+        raise ValueError("empty sprite atlas")
+    if atlas_h > 256:
+        raise ValueError(f"sprite atlas height {atlas_h} exceeds one PS1 texture page")
+
+    atlas_words_16: list[int] = []
+    for row in atlas_rows:
+        for x in range(0, PS1_ATLAS_WIDTH_PIXELS, 4):
+            word = row[x] | (row[x + 1] << 4) | (row[x + 2] << 8) | (row[x + 3] << 12)
+            atlas_words_16.append(word)
+
+    clut_words_16: list[int] = []
+    for sprite in sprite_defs:
+        clut_words_16.extend(sprite["clut"])  # type: ignore[arg-type]
+
+    return {
+        "scale": scale,
+        "atlas_width_pixels": PS1_ATLAS_WIDTH_PIXELS,
+        "atlas_height_pixels": atlas_h,
+        "atlas_width_words": PS1_ATLAS_WIDTH_PIXELS // 4,
+        "texture_vram_x": PS1_TEXTURE_VRAM_X,
+        "texture_vram_y": PS1_TEXTURE_VRAM_Y,
+        "clut_vram_x": PS1_CLUT_VRAM_X,
+        "clut_vram_y": PS1_CLUT_VRAM_Y,
+        "frames": frames,
+        "sprites": sprite_defs,
+        "atlas_words_16": atlas_words_16,
+        "clut_words_16": clut_words_16,
+    }
+
+
+def _pack_u16_to_u32(words: list[int]) -> list[int]:
+    out = []
+    for i in range(0, len(words), 2):
+        lo = words[i]
+        hi = words[i + 1] if i + 1 < len(words) else 0
+        out.append(lo | (hi << 16))
+    return out
+
+
+def _c_array_u32(name: str, values: list[int]) -> str:
+    lines = [f"const uint32_t {name}[{len(values)}] = {{"]
+    for i in range(0, len(values), 8):
+        chunk = values[i:i + 8]
+        lines.append("    " + ", ".join(f"0x{value:08X}u" for value in chunk) + ",")
+    lines.append("};")
+    return "\n".join(lines)
+
+
+def _emit_ps1_sprite_header(path: Path, atlas: dict[str, object]) -> None:
+    text = f"""#ifndef P3_PS1_SPRITE_ASSETS_H
+#define P3_PS1_SPRITE_ASSETS_H
+
+#include <stdint.h>
+
+#define P3_PS1_SPRITE_TEXTURE_X {atlas["texture_vram_x"]}
+#define P3_PS1_SPRITE_TEXTURE_Y {atlas["texture_vram_y"]}
+#define P3_PS1_SPRITE_ATLAS_W_PIXELS {atlas["atlas_width_pixels"]}
+#define P3_PS1_SPRITE_ATLAS_W_WORDS {atlas["atlas_width_words"]}
+#define P3_PS1_SPRITE_ATLAS_H {atlas["atlas_height_pixels"]}
+#define P3_PS1_SPRITE_CLUT_X {atlas["clut_vram_x"]}
+#define P3_PS1_SPRITE_CLUT_Y {atlas["clut_vram_y"]}
+#define P3_PS1_SPRITE_COUNT {len(atlas["sprites"])}
+#define P3_PS1_SPRITE_FRAME_COUNT {len(atlas["frames"])}
+#define P3_PS1_SPRITE_ATLAS_U32_COUNT {len(_pack_u16_to_u32(atlas["atlas_words_16"]))}
+#define P3_PS1_SPRITE_CLUT_U32_COUNT {len(_pack_u16_to_u32(atlas["clut_words_16"]))}
+
+typedef struct P3Ps1SpriteFrame {{
+    uint8_t u;
+    uint8_t v;
+    uint8_t w;
+    uint8_t h;
+}} P3Ps1SpriteFrame;
+
+typedef struct P3Ps1SpriteAsset {{
+    const char *id;
+    uint16_t clut_x;
+    uint16_t clut_y;
+    uint16_t frame_start;
+    uint16_t frame_count;
+}} P3Ps1SpriteAsset;
+
+extern const uint32_t p3_ps1_sprite_atlas_words[P3_PS1_SPRITE_ATLAS_U32_COUNT];
+extern const uint32_t p3_ps1_sprite_clut_words[P3_PS1_SPRITE_CLUT_U32_COUNT];
+extern const P3Ps1SpriteFrame p3_ps1_sprite_frames[P3_PS1_SPRITE_FRAME_COUNT];
+extern const P3Ps1SpriteAsset p3_ps1_sprite_assets[P3_PS1_SPRITE_COUNT];
+
+const P3Ps1SpriteAsset *p3_ps1_sprite_asset_find(const char *id);
+
+#endif
+"""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+def _emit_ps1_sprite_c(path: Path, header_path: Path, atlas: dict[str, object]) -> None:
+    atlas_u32 = _pack_u16_to_u32(atlas["atlas_words_16"])  # type: ignore[arg-type]
+    clut_u32 = _pack_u16_to_u32(atlas["clut_words_16"])  # type: ignore[arg-type]
+    header_name = header_path.name
+    lines = [
+        f'#include "{header_name}"',
+        "",
+        "#include <string.h>",
+        "",
+        _c_array_u32("p3_ps1_sprite_atlas_words", atlas_u32),
+        "",
+        _c_array_u32("p3_ps1_sprite_clut_words", clut_u32),
+        "",
+        f"const P3Ps1SpriteFrame p3_ps1_sprite_frames[{len(atlas['frames'])}] = {{",
+    ]
+    for frame in atlas["frames"]:  # type: ignore[index]
+        lines.append(f"    {{{frame['u']}, {frame['v']}, {frame['w']}, {frame['h']}}},")
+    lines.extend(["};", "", f"const P3Ps1SpriteAsset p3_ps1_sprite_assets[{len(atlas['sprites'])}] = {{"])
+    for sprite in atlas["sprites"]:  # type: ignore[index]
+        lines.append(
+            f'    {{"{sprite["id"]}", {sprite["clut_x"]}, {sprite["clut_y"]}, '
+            f'{sprite["frame_start"]}, {sprite["frame_count"]}}},'
+        )
+    lines.extend(
+        [
+            "};",
+            "",
+            "const P3Ps1SpriteAsset *p3_ps1_sprite_asset_find(const char *id)",
+            "{",
+            "    if (id == 0) {",
+            "        return 0;",
+            "    }",
+            "    for (uint32_t i = 0u; i < P3_PS1_SPRITE_COUNT; i++) {",
+            "        if (strcmp(p3_ps1_sprite_assets[i].id, id) == 0) {",
+            "            return &p3_ps1_sprite_assets[i];",
+            "        }",
+            "    }",
+            "    return 0;",
+            "}",
+            "",
+        ]
+    )
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines), encoding="utf-8")
+
+
+def export_scamper_ps1_sprites(
+    scamper_root: Path,
+    sprite_ids: list[str],
+    scale: int,
+    c_out: Path,
+    h_out: Path,
+    manifest_out: Path,
+) -> dict[str, object]:
+    pack = export_scamper_sprite_pack(scamper_root, sprite_ids)
+    atlas = _pack_ps1_sprite_atlas(pack, scale)
+    atlas_bytes = len(atlas["atlas_words_16"]) * 2
+    clut_bytes = len(atlas["clut_words_16"]) * 2
+    manifest = {
+        "format": "pspsps-ps1-sprite-assets-v1",
+        "scale": scale,
+        "source_format": pack["format"],
+        "texture_vram": {
+            "x": atlas["texture_vram_x"],
+            "y": atlas["texture_vram_y"],
+            "w_words": atlas["atlas_width_words"],
+            "w_pixels": atlas["atlas_width_pixels"],
+            "h": atlas["atlas_height_pixels"],
+        },
+        "clut_vram": {
+            "x": atlas["clut_vram_x"],
+            "y": atlas["clut_vram_y"],
+            "w": MAX_4BPP_COLORS,
+            "h": len(atlas["sprites"]),
+        },
+        "budgets": {
+            "max_atlas_height": 256,
+            "max_vram_bytes": 65536,
+            "max_frames": 128,
+            "max_sprites": 16,
+        },
+        "stats": {
+            "sprites": len(atlas["sprites"]),
+            "frames": len(atlas["frames"]),
+            "atlas_bytes": atlas_bytes,
+            "clut_bytes": clut_bytes,
+            "vram_bytes": atlas_bytes + clut_bytes,
+        },
+        "sprites": [
+            {
+                "id": sprite["id"],
+                "frame_start": sprite["frame_start"],
+                "frame_count": sprite["frame_count"],
+                "clut_x": sprite["clut_x"],
+                "clut_y": sprite["clut_y"],
+                "width": sprite["width"],
+                "height": sprite["height"],
+            }
+            for sprite in atlas["sprites"]  # type: ignore[index]
+        ],
+    }
+
+    if manifest["stats"]["vram_bytes"] > manifest["budgets"]["max_vram_bytes"]:  # type: ignore[index]
+        raise ValueError("PS1 sprite VRAM budget exceeded")
+    if manifest["stats"]["frames"] > manifest["budgets"]["max_frames"]:  # type: ignore[index]
+        raise ValueError("PS1 sprite frame budget exceeded")
+
+    _emit_ps1_sprite_header(h_out, atlas)
+    _emit_ps1_sprite_c(c_out, h_out, atlas)
+    write_json(manifest, str(manifest_out))
+    return manifest
+
+
 def write_json(data: object, out_path: str) -> None:
     text = json.dumps(data, indent=2, sort_keys=True) + "\n"
     if out_path == "-":
@@ -564,6 +886,18 @@ def main(argv: list[str]) -> int:
     if args.command == "scamper-level":
         data = export_scamper_level(Path(args.scamper_root), args.level)
         write_json(data, args.out)
+        return 0
+
+    if args.command == "scamper-ps1-sprites":
+        sprite_ids = [item.strip() for item in args.sprites.split(",") if item.strip()]
+        export_scamper_ps1_sprites(
+            Path(args.scamper_root),
+            sprite_ids,
+            args.scale,
+            Path(args.c_out),
+            Path(args.h_out),
+            Path(args.manifest_out),
+        )
         return 0
 
     parser.error(f"unknown command: {args.command}")

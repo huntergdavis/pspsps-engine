@@ -1,0 +1,69 @@
+{
+  "budgets": {
+    "max_atlas_height": 256,
+    "max_frames": 128,
+    "max_sprites": 16,
+    "max_vram_bytes": 65536
+  },
+  "clut_vram": {
+    "h": 4,
+    "w": 16,
+    "x": 640,
+    "y": 240
+  },
+  "format": "pspsps-ps1-sprite-assets-v1",
+  "scale": 3,
+  "source_format": "pspsps-sprite-pack-v1",
+  "sprites": [
+    {
+      "clut_x": 640,
+      "clut_y": 240,
+      "frame_count": 40,
+      "frame_start": 0,
+      "height": 18,
+      "id": "munchii",
+      "width": 57
+    },
+    {
+      "clut_x": 640,
+      "clut_y": 241,
+      "frame_count": 2,
+      "frame_start": 40,
+      "height": 6,
+      "id": "prickle",
+      "width": 15
+    },
+    {
+      "clut_x": 640,
+      "clut_y": 242,
+      "frame_count": 2,
+      "frame_start": 42,
+      "height": 6,
+      "id": "steak",
+      "width": 12
+    },
+    {
+      "clut_x": 640,
+      "clut_y": 243,
+      "frame_count": 2,
+      "frame_start": 44,
+      "height": 6,
+      "id": "swooper",
+      "width": 18
+    }
+  ],
+  "stats": {
+    "atlas_bytes": 23808,
+    "clut_bytes": 128,
+    "frames": 46,
+    "sprites": 4,
+    "vram_bytes": 23936
+  },
+  "texture_vram": {
+    "h": 186,
+    "w_pixels": 256,
+    "w_words": 64,
+    "x": 640,
+    "y": 0
+  }
+}

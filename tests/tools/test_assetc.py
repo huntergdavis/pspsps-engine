@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 
@@ -73,6 +74,37 @@ def main(argv: list[str]) -> int:
     }
     assert actual_level["stats"]["entities"] <= actual_level["budgets"]["max_entities"]
     assert actual_level["stats"]["tile_spans"] <= actual_level["budgets"]["max_tile_spans"]
+
+    ps1_manifest_golden_path = repo / "tests/goldens/ps1_sprite_assets_manifest.json"
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_path = Path(tmp)
+        c_out = tmp_path / "p3_ps1_sprite_assets.c"
+        h_out = tmp_path / "p3_ps1_sprite_assets.h"
+        manifest_out = tmp_path / "ps1_sprite_assets_manifest.json"
+        subprocess.check_call(
+            [
+                sys.executable,
+                str(assetc),
+                "scamper-ps1-sprites",
+                "--scamper-root",
+                str(scamper_root),
+                "--c-out",
+                str(c_out),
+                "--h-out",
+                str(h_out),
+                "--manifest-out",
+                str(manifest_out),
+            ]
+        )
+        actual_manifest = json.loads(manifest_out.read_text(encoding="utf-8"))
+        golden_manifest = json.loads(ps1_manifest_golden_path.read_text(encoding="utf-8"))
+        assert actual_manifest == golden_manifest
+        assert "p3_ps1_sprite_atlas_words" in c_out.read_text(encoding="utf-8")
+        assert "#define P3_PS1_SPRITE_FRAME_COUNT 46" in h_out.read_text(encoding="utf-8")
+        assert actual_manifest["stats"]["vram_bytes"] <= actual_manifest["budgets"]["max_vram_bytes"]
+        assert actual_manifest["texture_vram"]["h"] <= actual_manifest["budgets"]["max_atlas_height"]
+        assert actual_manifest["sprites"][0]["id"] == "munchii"
+        assert actual_manifest["sprites"][0]["width"] == 57
 
     print("assetc_scamper_imports: ok")
     return 0
