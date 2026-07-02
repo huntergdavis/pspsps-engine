@@ -1,16 +1,16 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-15 implemented and headless-verified.
+Status: Milestones 0-16 implemented and headless-verified.
 
 Current pass scope:
 
-- PS1 runtime will load `LEVEL001.P2D` level chunks into a shared core level
-  representation and gameplay will render from that parsed data.
-- The existing tiny hardcoded scene remains a fallback until the level bundle is
-  fully validated and installed.
+- PS1 runtime now loads `LEVEL001.P2D` level chunks into a shared core level
+  representation and gameplay renders from that parsed data.
+- The existing tiny hardcoded scene remains a fallback if the level bundle is
+  missing or fails validation.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: in progress.
+Result: completed.
 
 Latest headless verification:
 
@@ -21,14 +21,14 @@ Latest headless verification:
 Passed:
 
 - Host CTest suite: `p3_unit_tests` and `assetc_initial_sprites`.
-- Docker PS1 build: `build-ps1/pspsps.exe` at 48 KB.
-- Docker CD image generation: `pspsps.bin` at 170 KB and `pspsps.cue`.
+- Docker PS1 build: `build-ps1/pspsps.exe` at 52 KB.
+- Docker CD image generation: `pspsps.bin` at 175 KB and `pspsps.cue`.
 - Artifact validator: executable/image layout, PS1 runtime symbols, generated
   sprite asset artifacts, runtime P2D sprite loading symbols, rejection of
-  embedded atlas/CLUT symbols, PS1 storage/SPI symbols, sprite VRAM budget, and
-  text/data/bss budget, plus `P2D` bundle headers/chunks/CRCs/budgets and PS1
-  CD probe symbols.
-- Latest PS1 ELF size: text 45072, data 30, bss 48268, total 93370 bytes.
+  embedded atlas/CLUT symbols, runtime P2D level loading symbols, PS1
+  storage/SPI symbols, sprite VRAM budget, and text/data/bss budget, plus `P2D`
+  bundle headers/chunks/CRCs/budgets and PS1 CD probe symbols.
+- Latest PS1 ELF size: text 49720, data 30, bss 66736, total 116486 bytes.
 - Latest sprite asset budget: 4 sprites, 46 frames, 23808-byte atlas, 128-byte
   CLUTs, 23936 bytes total VRAM.
 - Latest P2D bundle budget: `COMMON.P2D` 32768 bytes / 4 chunks,
@@ -536,3 +536,20 @@ Red-team notes and resolutions:
 - Concern: emulator proof would conflict with the Johnny long-run test.
   Resolution: verification remains host/Docker/headless only; DuckStation is not
   launched.
+
+Implemented runtime behavior:
+
+- Shared core now includes `p3_level`, a host-tested parser for `LVHD`, `LTYP`,
+  `ETYP`, `LVTL`, `LENT`, `LCHK`, `EPRP`, `PKEY`, and `PVAL` chunks.
+- `P3Game` can render from an installed `P3Level`, expanding visible tile spans
+  into tile commands and preserving entity kind ids as sprite commands.
+- `P3Shell` owns an installed level pointer and reapplies it after Start Game
+  and attract-mode resets, so `p3_game_init` no longer loses the loaded level.
+- PS1 boot reads all nine `LEVEL001.P2D` chunks with aligned CD reads, validates
+  them through shared `p3_level_parse_chunks`, and installs the parsed level
+  into the shell only after full success.
+- If level loading fails, boot prints a compact status and gameplay keeps using
+  the existing tiny hardcoded scene fallback.
+- Artifact validation now requires `p3_level_parse_chunks`,
+  `p3_shell_set_level`, `p3_ps1_cd_read_level001_chunk`, and
+  `p3_ps1_level_load_from_cd` in the PS1 map.
