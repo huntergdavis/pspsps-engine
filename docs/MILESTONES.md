@@ -1,15 +1,15 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-36 implemented and headless-verified.
+Status: Milestones 0-36 implemented and headless-verified; Milestone 37 in progress.
 
 Current pass scope:
 
-- Shared core emits deterministic gameplay audio events.
+- Shell states expose deterministic audio events to the runtime boundary.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: completed.
+Result: in progress.
 
 Latest headless verification:
 
@@ -1714,3 +1714,42 @@ Implemented runtime behavior:
   suppressed/repeat silence, and loaded/no-level state/render independence.
 - Full headless validation passed with host tests, Docker PS1 build, CD image
   generation, and artifact validation; DuckStation was not launched.
+
+## Milestone 37: Shell Audio Routing
+
+Goal: make the reusable shell expose deterministic audio events for menu UI and
+gameplay/attract transitions, so platform runtimes can consume audio commands
+from the same shell boundary that already exposes render commands.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 37.1 | Milestone plan and red-team notes | Reviewable doc commit | `docs: plan shell audio routing` |
+| 37.2 | `P3Shell` owns a last-step audio list and forwards gameplay/attract `P3Game` events | Host tests cover gameplay jump, gameplay goal, and attract replay audio forwarding | `core: route gameplay audio through shell` |
+| 37.3 | Shell menu/title/save/options/pause states emit deterministic UI SFX events | Host tests cover move, confirm, back, save/load action, pause/resume, and no event on idle | `core: emit shell ui audio events` |
+| 37.4 | Shell audio stays cosmetic and deterministic | Host tests cover clear-on-next-step, repeated reads, render/state independence, debug overlay, and storage failure paths | `core: harden shell audio determinism` |
+| 37.5 | Full headless validation evidence recorded | `./scripts/build-all.sh` | `docs: record shell audio routing` |
+
+Red-team notes and resolutions:
+
+- Concern: shell audio could become a blocking platform loop. Resolution: shell
+  audio is only a fixed-step command list; platform playback remains a later
+  consumer and cannot affect state transitions.
+- Concern: gameplay audio could be lost when the shell transitions out of
+  gameplay after a goal. Resolution: shell copies the game's last-step audio
+  before routing completion state.
+- Concern: attract audio could mutate saves or scores. Resolution: attract
+  still uses replay input and existing persistence isolation; audio forwarding
+  only copies the command list.
+- Concern: UI sounds could spam while buttons are held. Resolution: UI events
+  are tied to `pressed` edges already used by shell navigation.
+- Concern: shell audio could perturb render/state hashes. Resolution: events
+  live in a separate `P3AudioList`, are not serialized, and are not included in
+  state hashes or render lists.
+- Concern: adding PS1 SPU playback now could overclaim timing correctness.
+  Resolution: this milestone stops at the shared shell command boundary; PS1
+  audio backend and SPU assets remain later milestones.
+- Concern: emulator proof would conflict with the Johnny long-run test.
+  Resolution: verification remains host/Docker/headless only; DuckStation is
+  not launched.
