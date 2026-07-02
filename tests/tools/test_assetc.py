@@ -4,10 +4,53 @@
 from __future__ import annotations
 
 import json
+import binascii
 import subprocess
 import sys
 import tempfile
+import struct
 from pathlib import Path
+
+
+def parse_p2d(path: Path) -> dict[str, object]:
+    data = path.read_bytes()
+    header = struct.unpack_from("<4sHHIIIIII", data, 0)
+    magic, version, kind, chunk_count, header_size, toc_size, file_size, alignment, _reserved = header
+    assert magic == b"P2D\0"
+    assert version == 1
+    assert header_size == 32
+    assert alignment == 2048
+    assert file_size == len(data)
+    assert file_size % alignment == 0
+    assert toc_size == header_size + chunk_count * 32
+
+    chunks = []
+    for index in range(chunk_count):
+        offset = header_size + index * 32
+        raw = struct.unpack_from("<4s4sIIIIHHI", data, offset)
+        chunk_type, memory, chunk_offset, compressed_size, uncompressed_size, crc32, flags, chunk_alignment, _ = raw
+        payload = data[chunk_offset:chunk_offset + compressed_size]
+        assert chunk_offset % alignment == 0
+        assert chunk_alignment == alignment
+        assert flags == 0
+        assert compressed_size == uncompressed_size
+        assert binascii.crc32(payload) & 0xFFFFFFFF == crc32
+        chunks.append(
+            {
+                "type": chunk_type.decode("ascii"),
+                "memory": memory.decode("ascii").strip(),
+                "offset": chunk_offset,
+                "size": compressed_size,
+                "crc32": crc32,
+            }
+        )
+
+    return {
+        "kind": kind,
+        "chunk_count": chunk_count,
+        "chunks": chunks,
+        "size_bytes": file_size,
+    }
 
 
 def main(argv: list[str]) -> int:
@@ -105,6 +148,54 @@ def main(argv: list[str]) -> int:
         assert actual_manifest["texture_vram"]["h"] <= actual_manifest["budgets"]["max_atlas_height"]
         assert actual_manifest["sprites"][0]["id"] == "munchii"
         assert actual_manifest["sprites"][0]["width"] == 57
+
+    p2d_manifest_golden_path = repo / "tests/goldens/p2d_bundles_manifest.json"
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_path = Path(tmp)
+        out_dir = tmp_path / "assets"
+        manifest_out = tmp_path / "p2d_bundles_manifest.json"
+        subprocess.check_call(
+            [
+                sys.executable,
+                str(assetc),
+                "p2d-bundles",
+                "--scamper-root",
+                str(scamper_root),
+                "--out-dir",
+                str(out_dir),
+                "--manifest-out",
+                str(manifest_out),
+            ]
+        )
+        p2d_manifest = json.loads(manifest_out.read_text(encoding="utf-8"))
+        p2d_golden = json.loads(p2d_manifest_golden_path.read_text(encoding="utf-8"))
+        assert p2d_manifest == p2d_golden
+        assert p2d_manifest["format"] == "pspsps-p2d-bundles-v1"
+        assert p2d_manifest["alignment"] == 2048
+
+        common = parse_p2d(out_dir / "COMMON.P2D")
+        level = parse_p2d(out_dir / "LEVEL001.P2D")
+        assert common["kind"] == 1
+        assert level["kind"] == 2
+        assert [chunk["type"] for chunk in common["chunks"]] == ["SPAT", "SPCL", "SPFR", "SPAS"]
+        assert [chunk["type"] for chunk in level["chunks"]] == [
+            "LVHD",
+            "LTYP",
+            "ETYP",
+            "LVTL",
+            "LENT",
+            "LCHK",
+            "EPRP",
+            "PKEY",
+            "PVAL",
+        ]
+        assert common["size_bytes"] == p2d_manifest["bundles"][0]["size_bytes"]
+        assert level["size_bytes"] == p2d_manifest["bundles"][1]["size_bytes"]
+        assert common["chunks"] == p2d_manifest["bundles"][0]["chunks"]
+        assert level["chunks"] == p2d_manifest["bundles"][1]["chunks"]
+        assert p2d_manifest["stats"]["sprite_vram_bytes"] <= p2d_manifest["budgets"]["max_sprite_vram_bytes"]
+        assert p2d_manifest["stats"]["level_tile_spans"] <= p2d_manifest["budgets"]["max_level_tile_spans"]
+        assert p2d_manifest["stats"]["level_entities"] <= p2d_manifest["budgets"]["max_level_entities"]
 
     print("assetc_scamper_imports: ok")
     return 0

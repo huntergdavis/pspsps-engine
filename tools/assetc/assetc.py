@@ -5,8 +5,10 @@ from __future__ import annotations
 
 import argparse
 import ast
+import binascii
 import json
 import re
+import struct
 import sys
 from pathlib import Path
 
@@ -17,6 +19,12 @@ PS1_TEXTURE_VRAM_X = 640
 PS1_TEXTURE_VRAM_Y = 0
 PS1_CLUT_VRAM_X = 640
 PS1_CLUT_VRAM_Y = 240
+P2D_VERSION = 1
+P2D_ALIGNMENT = 2048
+P2D_HEADER_SIZE = 32
+P2D_CHUNK_RECORD_SIZE = 32
+P2D_KIND_COMMON = 1
+P2D_KIND_LEVEL = 2
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -103,6 +111,34 @@ def build_parser() -> argparse.ArgumentParser:
     scamper_ps1_sprites.add_argument("--c-out", required=True, help="generated C output path")
     scamper_ps1_sprites.add_argument("--h-out", required=True, help="generated header output path")
     scamper_ps1_sprites.add_argument("--manifest-out", required=True, help="generated JSON manifest path")
+
+    p2d_bundles = subparsers.add_parser(
+        "p2d-bundles",
+        help="emit initial binary COMMON.P2D and LEVEL001.P2D bundles",
+    )
+    p2d_bundles.add_argument(
+        "--scamper-root",
+        default="../scamper-engine",
+        help="path to scamper-engine checkout",
+    )
+    p2d_bundles.add_argument(
+        "--level",
+        default="games/supermunchii/levels/yard-romp-1.lvl",
+        help="level path, absolute or relative to scamper root",
+    )
+    p2d_bundles.add_argument(
+        "--sprites",
+        default=",".join(INITIAL_SPRITES),
+        help="comma-separated sprite ids to convert",
+    )
+    p2d_bundles.add_argument(
+        "--scale",
+        type=int,
+        default=3,
+        help="integer glyph-to-pixel scale for PS1 sprite textures",
+    )
+    p2d_bundles.add_argument("--out-dir", required=True, help="directory for COMMON.P2D and LEVEL001.P2D")
+    p2d_bundles.add_argument("--manifest-out", required=True, help="generated JSON manifest path")
     return parser
 
 
@@ -684,6 +720,228 @@ def _pack_u16_to_u32(words: list[int]) -> list[int]:
     return out
 
 
+def _bytes_u16(values: list[int]) -> bytes:
+    return b"".join(struct.pack("<H", value & 0xFFFF) for value in values)
+
+
+def _fixed_ascii(value: object, length: int) -> bytes:
+    raw = str(value).encode("ascii", errors="strict")
+    if len(raw) >= length:
+        raise ValueError(f"{value!r} exceeds fixed string budget {length - 1}")
+    return raw + b"\0" * (length - len(raw))
+
+
+def _first_seen_indices(values: list[str]) -> tuple[list[str], dict[str, int]]:
+    names: list[str] = []
+    indices: dict[str, int] = {}
+    for value in values:
+        if value not in indices:
+            indices[value] = len(names)
+            names.append(value)
+    return names, indices
+
+
+def _string_table_payload(values: list[str], width: int = 16) -> bytes:
+    data = bytearray(struct.pack("<HH", len(values), width))
+    for value in values:
+        data.extend(_fixed_ascii(value, width))
+    return bytes(data)
+
+
+def _sprite_frames_payload(atlas: dict[str, object]) -> bytes:
+    frames = atlas["frames"]  # type: ignore[assignment]
+    data = bytearray(struct.pack("<HH", len(frames), 8))
+    for frame in frames:
+        data.extend(struct.pack("<HHHH", frame["u"], frame["v"], frame["w"], frame["h"]))
+    return bytes(data)
+
+
+def _sprite_assets_payload(atlas: dict[str, object]) -> bytes:
+    sprites = atlas["sprites"]  # type: ignore[assignment]
+    data = bytearray(struct.pack("<HH", len(sprites), 32))
+    for sprite in sprites:
+        data.extend(_fixed_ascii(sprite["id"], 24))
+        data.extend(
+            struct.pack(
+                "<HHHH",
+                sprite["clut_x"],
+                sprite["clut_y"],
+                sprite["frame_start"],
+                sprite["frame_count"],
+            )
+        )
+    return bytes(data)
+
+
+def _level_header_payload(level_doc: dict[str, object], tile_cells: int) -> bytes:
+    level = level_doc["level"]  # type: ignore[index]
+    goal = level["goal"] or {"kind": "", "x": 0, "y": 0}  # type: ignore[index]
+    medals = level["medals"] or {"gold_seconds": 0, "silver_seconds": 0}  # type: ignore[index]
+    tiles = level["tiles"]  # type: ignore[index]
+    entities = level["entities"]  # type: ignore[index]
+    checkpoints = level["checkpoints"]  # type: ignore[index]
+    data = bytearray()
+    data.extend(_fixed_ascii(level["id"], 32))  # type: ignore[index]
+    data.extend(_fixed_ascii(level["theme"], 16))  # type: ignore[index]
+    data.extend(
+        struct.pack(
+            "<HHHHHHHHHHHH",
+            int(level["width"]),  # type: ignore[index]
+            int(level["height"]),  # type: ignore[index]
+            int(level["spawn"]["x"]),  # type: ignore[index]
+            int(level["spawn"]["y"]),  # type: ignore[index]
+            int(goal["x"]),
+            int(goal["y"]),
+            int(medals["gold_seconds"]),
+            int(medals["silver_seconds"]),
+            len(tiles),
+            tile_cells,
+            len(entities),
+            len(checkpoints),
+        )
+    )
+    return bytes(data)
+
+
+def _level_tiles_payload(level_doc: dict[str, object], tile_kind_indices: dict[str, int]) -> bytes:
+    tiles = level_doc["level"]["tiles"]  # type: ignore[index]
+    data = bytearray(struct.pack("<HH", len(tiles), 8))
+    for tile in tiles:
+        data.extend(
+            struct.pack(
+                "<HHHH",
+                int(tile["x"]),
+                int(tile["y"]),
+                int(tile["len"]),
+                tile_kind_indices[str(tile["kind"])],
+            )
+        )
+    return bytes(data)
+
+
+def _level_entities_payload(level_doc: dict[str, object], entity_kind_indices: dict[str, int]) -> bytes:
+    entities = level_doc["level"]["entities"]  # type: ignore[index]
+    data = bytearray(struct.pack("<HH", len(entities), 8))
+    for entity in entities:
+        data.extend(
+            struct.pack(
+                "<HHHH",
+                int(entity["x"]),
+                int(entity["y"]),
+                entity_kind_indices[str(entity["kind"])],
+                len(entity.get("props", {})),
+            )
+        )
+    return bytes(data)
+
+
+def _level_checkpoints_payload(level_doc: dict[str, object]) -> bytes:
+    checkpoints = level_doc["level"]["checkpoints"]  # type: ignore[index]
+    data = bytearray(struct.pack("<HH", len(checkpoints), 4))
+    for checkpoint in checkpoints:
+        data.extend(struct.pack("<HH", int(checkpoint["x"]), int(checkpoint["y"])))
+    return bytes(data)
+
+
+def _level_props_payload(level_doc: dict[str, object]) -> bytes:
+    entities = level_doc["level"]["entities"]  # type: ignore[index]
+    keys: list[str] = []
+    values: list[str] = []
+    prop_records: list[tuple[int, str, str]] = []
+
+    for entity_index, entity in enumerate(entities):
+        for key, value in sorted(entity.get("props", {}).items()):
+            keys.append(str(key))
+            values.append(str(value))
+            prop_records.append((entity_index, str(key), str(value)))
+
+    key_names, key_indices = _first_seen_indices(keys)
+    value_names, value_indices = _first_seen_indices(values)
+    data = bytearray(struct.pack("<HH", len(prop_records), 8))
+    for entity_index, key, value in prop_records:
+        data.extend(struct.pack("<HHHH", entity_index, key_indices[key], value_indices[value], 0))
+    return bytes(data), key_names, value_names
+
+
+def _p2d_crc(data: bytes) -> int:
+    return binascii.crc32(data) & 0xFFFFFFFF
+
+
+def _p2d_chunk_record(chunk_type: str, memory: str, offset: int, payload: bytes) -> bytes:
+    return struct.pack(
+        "<4s4sIIIIHHI",
+        chunk_type.encode("ascii"),
+        memory.encode("ascii"),
+        offset,
+        len(payload),
+        len(payload),
+        _p2d_crc(payload),
+        0,
+        P2D_ALIGNMENT,
+        0,
+    )
+
+
+def _write_p2d(path: Path, kind: int, chunks: list[tuple[str, str, bytes]]) -> dict[str, object]:
+    toc_size = P2D_HEADER_SIZE + len(chunks) * P2D_CHUNK_RECORD_SIZE
+    data_offset = _align(toc_size, P2D_ALIGNMENT)
+    offsets: list[int] = []
+    cursor = data_offset
+    for _, _, payload in chunks:
+        cursor = _align(cursor, P2D_ALIGNMENT)
+        offsets.append(cursor)
+        cursor += len(payload)
+    file_size = _align(cursor, P2D_ALIGNMENT)
+
+    header = struct.pack(
+        "<4sHHIIIIII",
+        b"P2D\0",
+        P2D_VERSION,
+        kind,
+        len(chunks),
+        P2D_HEADER_SIZE,
+        toc_size,
+        file_size,
+        P2D_ALIGNMENT,
+        0,
+    )
+    assert len(header) == P2D_HEADER_SIZE
+
+    out = bytearray(header)
+    chunk_manifest = []
+    for index, (chunk_type, memory, payload) in enumerate(chunks):
+        out.extend(_p2d_chunk_record(chunk_type, memory, offsets[index], payload))
+        chunk_manifest.append(
+            {
+                "type": chunk_type,
+                "memory": memory.strip(),
+                "offset": offsets[index],
+                "size": len(payload),
+                "crc32": _p2d_crc(payload),
+            }
+        )
+
+    if len(out) > data_offset:
+        raise ValueError(f"{path.name}: chunk table exceeds first sector")
+    out.extend(b"\0" * (data_offset - len(out)))
+    for index, (_, _, payload) in enumerate(chunks):
+        if len(out) < offsets[index]:
+            out.extend(b"\0" * (offsets[index] - len(out)))
+        out.extend(payload)
+    if len(out) < file_size:
+        out.extend(b"\0" * (file_size - len(out)))
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(bytes(out))
+    return {
+        "path": path.name,
+        "kind": "common" if kind == P2D_KIND_COMMON else "level",
+        "size_bytes": file_size,
+        "chunk_count": len(chunks),
+        "chunks": chunk_manifest,
+    }
+
+
 def _c_array_u32(name: str, values: list[int]) -> str:
     lines = [f"const uint32_t {name}[{len(values)}] = {{"]
     for i in range(0, len(values), 8):
@@ -852,6 +1110,87 @@ def export_scamper_ps1_sprites(
     return manifest
 
 
+def export_p2d_bundles(
+    scamper_root: Path,
+    level_path: str,
+    sprite_ids: list[str],
+    scale: int,
+    out_dir: Path,
+    manifest_out: Path,
+) -> dict[str, object]:
+    pack = export_scamper_sprite_pack(scamper_root, sprite_ids)
+    atlas = _pack_ps1_sprite_atlas(pack, scale)
+    level_doc = export_scamper_level(scamper_root, level_path)
+    level = level_doc["level"]  # type: ignore[index]
+    tiles = level["tiles"]  # type: ignore[index]
+    entities = level["entities"]  # type: ignore[index]
+    tile_kind_names, tile_kind_indices = _first_seen_indices([str(tile["kind"]) for tile in tiles])
+    entity_kind_names, entity_kind_indices = _first_seen_indices([str(entity["kind"]) for entity in entities])
+    prop_payload, prop_key_names, prop_value_names = _level_props_payload(level_doc)
+    tile_cells = sum(int(tile["len"]) for tile in tiles)
+
+    common_chunks = [
+        ("SPAT", "VRAM", _bytes_u16(atlas["atlas_words_16"])),  # type: ignore[arg-type]
+        ("SPCL", "VRAM", _bytes_u16(atlas["clut_words_16"])),  # type: ignore[arg-type]
+        ("SPFR", "MAIN", _sprite_frames_payload(atlas)),
+        ("SPAS", "MAIN", _sprite_assets_payload(atlas)),
+    ]
+    level_chunks = [
+        ("LVHD", "MAIN", _level_header_payload(level_doc, tile_cells)),
+        ("LTYP", "MAIN", _string_table_payload(tile_kind_names)),
+        ("ETYP", "MAIN", _string_table_payload(entity_kind_names)),
+        ("LVTL", "MAIN", _level_tiles_payload(level_doc, tile_kind_indices)),
+        ("LENT", "MAIN", _level_entities_payload(level_doc, entity_kind_indices)),
+        ("LCHK", "MAIN", _level_checkpoints_payload(level_doc)),
+        ("EPRP", "MAIN", prop_payload),
+        ("PKEY", "MAIN", _string_table_payload(prop_key_names)),
+        ("PVAL", "MAIN", _string_table_payload(prop_value_names)),
+    ]
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    common = _write_p2d(out_dir / "COMMON.P2D", P2D_KIND_COMMON, common_chunks)
+    level_bundle = _write_p2d(out_dir / "LEVEL001.P2D", P2D_KIND_LEVEL, level_chunks)
+    manifest = {
+        "format": "pspsps-p2d-bundles-v1",
+        "alignment": P2D_ALIGNMENT,
+        "budgets": {
+            "max_common_bytes": 65536,
+            "max_level_bytes": 32768,
+            "max_chunks_per_bundle": 16,
+            "max_sprite_vram_bytes": 65536,
+            "max_level_tile_spans": level_doc["budgets"]["max_tile_spans"],  # type: ignore[index]
+            "max_level_entities": level_doc["budgets"]["max_entities"],  # type: ignore[index]
+        },
+        "stats": {
+            "sprites": len(atlas["sprites"]),
+            "sprite_frames": len(atlas["frames"]),
+            "sprite_vram_bytes": len(atlas["atlas_words_16"]) * 2 + len(atlas["clut_words_16"]) * 2,
+            "level_tile_spans": len(tiles),
+            "level_tile_cells": tile_cells,
+            "level_entities": len(entities),
+            "level_checkpoints": len(level["checkpoints"]),  # type: ignore[index]
+        },
+        "bundles": [common, level_bundle],
+    }
+
+    if common["size_bytes"] > manifest["budgets"]["max_common_bytes"]:  # type: ignore[index]
+        raise ValueError("COMMON.P2D exceeds budget")
+    if level_bundle["size_bytes"] > manifest["budgets"]["max_level_bytes"]:  # type: ignore[index]
+        raise ValueError("LEVEL001.P2D exceeds budget")
+    for bundle in manifest["bundles"]:  # type: ignore[index]
+        if bundle["chunk_count"] > manifest["budgets"]["max_chunks_per_bundle"]:  # type: ignore[index]
+            raise ValueError(f"{bundle['path']} has too many chunks")
+    if manifest["stats"]["sprite_vram_bytes"] > manifest["budgets"]["max_sprite_vram_bytes"]:  # type: ignore[index]
+        raise ValueError("P2D sprite VRAM budget exceeded")
+    if manifest["stats"]["level_tile_spans"] > manifest["budgets"]["max_level_tile_spans"]:  # type: ignore[index]
+        raise ValueError("P2D level tile span budget exceeded")
+    if manifest["stats"]["level_entities"] > manifest["budgets"]["max_level_entities"]:  # type: ignore[index]
+        raise ValueError("P2D level entity budget exceeded")
+
+    write_json(manifest, str(manifest_out))
+    return manifest
+
+
 def write_json(data: object, out_path: str) -> None:
     text = json.dumps(data, indent=2, sort_keys=True) + "\n"
     if out_path == "-":
@@ -896,6 +1235,18 @@ def main(argv: list[str]) -> int:
             args.scale,
             Path(args.c_out),
             Path(args.h_out),
+            Path(args.manifest_out),
+        )
+        return 0
+
+    if args.command == "p2d-bundles":
+        sprite_ids = [item.strip() for item in args.sprites.split(",") if item.strip()]
+        export_p2d_bundles(
+            Path(args.scamper_root),
+            args.level,
+            sprite_ids,
+            args.scale,
+            Path(args.out_dir),
             Path(args.manifest_out),
         )
         return 0

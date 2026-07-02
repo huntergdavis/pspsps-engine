@@ -1,0 +1,130 @@
+{
+  "alignment": 2048,
+  "budgets": {
+    "max_chunks_per_bundle": 16,
+    "max_common_bytes": 65536,
+    "max_level_bytes": 32768,
+    "max_level_entities": 64,
+    "max_level_tile_spans": 128,
+    "max_sprite_vram_bytes": 65536
+  },
+  "bundles": [
+    {
+      "chunk_count": 4,
+      "chunks": [
+        {
+          "crc32": 4077348541,
+          "memory": "VRAM",
+          "offset": 2048,
+          "size": 23808,
+          "type": "SPAT"
+        },
+        {
+          "crc32": 2234873246,
+          "memory": "VRAM",
+          "offset": 26624,
+          "size": 128,
+          "type": "SPCL"
+        },
+        {
+          "crc32": 595214248,
+          "memory": "MAIN",
+          "offset": 28672,
+          "size": 372,
+          "type": "SPFR"
+        },
+        {
+          "crc32": 669951788,
+          "memory": "MAIN",
+          "offset": 30720,
+          "size": 132,
+          "type": "SPAS"
+        }
+      ],
+      "kind": "common",
+      "path": "COMMON.P2D",
+      "size_bytes": 32768
+    },
+    {
+      "chunk_count": 9,
+      "chunks": [
+        {
+          "crc32": 204221493,
+          "memory": "MAIN",
+          "offset": 2048,
+          "size": 72,
+          "type": "LVHD"
+        },
+        {
+          "crc32": 586949938,
+          "memory": "MAIN",
+          "offset": 4096,
+          "size": 68,
+          "type": "LTYP"
+        },
+        {
+          "crc32": 488605202,
+          "memory": "MAIN",
+          "offset": 6144,
+          "size": 212,
+          "type": "ETYP"
+        },
+        {
+          "crc32": 266928173,
+          "memory": "MAIN",
+          "offset": 8192,
+          "size": 172,
+          "type": "LVTL"
+        },
+        {
+          "crc32": 2533144923,
+          "memory": "MAIN",
+          "offset": 10240,
+          "size": 140,
+          "type": "LENT"
+        },
+        {
+          "crc32": 1746984302,
+          "memory": "MAIN",
+          "offset": 12288,
+          "size": 12,
+          "type": "LCHK"
+        },
+        {
+          "crc32": 2791056630,
+          "memory": "MAIN",
+          "offset": 14336,
+          "size": 20,
+          "type": "EPRP"
+        },
+        {
+          "crc32": 3779841130,
+          "memory": "MAIN",
+          "offset": 16384,
+          "size": 20,
+          "type": "PKEY"
+        },
+        {
+          "crc32": 3404369811,
+          "memory": "MAIN",
+          "offset": 18432,
+          "size": 36,
+          "type": "PVAL"
+        }
+      ],
+      "kind": "level",
+      "path": "LEVEL001.P2D",
+      "size_bytes": 20480
+    }
+  ],
+  "format": "pspsps-p2d-bundles-v1",
+  "stats": {
+    "level_checkpoints": 2,
+    "level_entities": 17,
+    "level_tile_cells": 150,
+    "level_tile_spans": 21,
+    "sprite_frames": 46,
+    "sprite_vram_bytes": 23936,
+    "sprites": 4
+  }
+}
