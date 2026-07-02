@@ -93,6 +93,69 @@ static int16_t player_max_x(const P3Game *game)
     return (int16_t)(world_w - P3_TILE_SIZE);
 }
 
+static int game_has_loaded_level(const P3Game *game)
+{
+    return game->level != 0 && game->level->loaded != 0u;
+}
+
+static int16_t player_right_x(const P3Game *game)
+{
+    return (int16_t)(game->player_x + P3_PLAYER_COLLISION_W - 1);
+}
+
+static int span_overlaps_player_x(const P3LevelTileSpan *span, int16_t left_x, int16_t right_x)
+{
+    int16_t span_left = (int16_t)(span->x * P3_TILE_SIZE);
+    int16_t span_right = (int16_t)((span->x + span->len) * P3_TILE_SIZE - 1);
+
+    return right_x >= span_left && left_x <= span_right;
+}
+
+static int find_loaded_floor_top_y(
+    const P3Game *game,
+    int16_t min_foot_y,
+    int16_t max_foot_y,
+    int16_t *out_top_y
+)
+{
+    int16_t best_floor_y = 32767;
+    int found = 0;
+
+    if (!game_has_loaded_level(game) || out_top_y == 0) {
+        return 0;
+    }
+
+    for (uint16_t i = 0u; i < game->level->tile_span_count; i++) {
+        const P3LevelTileSpan *span = &game->level->tile_spans[i];
+        int16_t floor_y;
+
+        if (!p3_level_tile_is_solid(game->level, span->kind) ||
+            !span_overlaps_player_x(span, game->player_x, player_right_x(game))) {
+            continue;
+        }
+
+        floor_y = (int16_t)(span->y * P3_TILE_SIZE);
+        if (floor_y >= min_foot_y && floor_y <= max_foot_y && floor_y < best_floor_y) {
+            best_floor_y = floor_y;
+            found = 1;
+        }
+    }
+
+    if (!found) {
+        return 0;
+    }
+
+    *out_top_y = (int16_t)(best_floor_y - P3_PLAYER_COLLISION_H);
+    return 1;
+}
+
+static int player_has_loaded_floor(const P3Game *game, int16_t *out_top_y)
+{
+    int16_t foot_y = (int16_t)(game->player_y + P3_PLAYER_COLLISION_H);
+
+    return find_loaded_floor_top_y(game, foot_y, foot_y, out_top_y);
+}
+
 static void update_camera(P3Game *game)
 {
     int16_t world_w = level_world_width(game);
@@ -143,7 +206,7 @@ void p3_game_set_level(P3Game *game, const P3Level *level)
     game->player_y = (int16_t)(level->spawn_y * P3_TILE_SIZE);
     game->player_vx = 0;
     game->player_vy = 0;
-    game->player_on_ground = 1u;
+    game->player_on_ground = player_has_loaded_floor(game, &game->player_y) ? 1u : 0u;
     update_camera(game);
 }
 
@@ -169,13 +232,33 @@ void p3_game_step(P3Game *game, const P3Input *input)
         game->player_x = player_max_x(game);
     }
 
+    if (game_has_loaded_level(game) && game->player_on_ground != 0u) {
+        int16_t floor_top_y;
+        if (player_has_loaded_floor(game, &floor_top_y)) {
+            game->player_y = floor_top_y;
+        } else {
+            game->player_on_ground = 0u;
+            game->player_vy = 0;
+        }
+    }
+
     if (game->player_on_ground == 0u) {
+        int16_t previous_y = game->player_y;
         game->player_y = (int16_t)(game->player_y + game->player_vy);
         game->player_vy = (int16_t)(game->player_vy + P3_PLAYER_GRAVITY);
         if (game->player_vy > P3_PLAYER_MAX_FALL_SPEED) {
             game->player_vy = P3_PLAYER_MAX_FALL_SPEED;
         }
-        if (game->player_y >= P3_PLAYER_GROUND_Y) {
+        if (game_has_loaded_level(game) && game->player_y >= previous_y) {
+            int16_t floor_top_y;
+            int16_t previous_foot_y = (int16_t)(previous_y + P3_PLAYER_COLLISION_H);
+            int16_t current_foot_y = (int16_t)(game->player_y + P3_PLAYER_COLLISION_H);
+            if (find_loaded_floor_top_y(game, previous_foot_y, current_foot_y, &floor_top_y)) {
+                game->player_y = floor_top_y;
+                game->player_vy = 0;
+                game->player_on_ground = 1u;
+            }
+        } else if (!game_has_loaded_level(game) && game->player_y >= P3_PLAYER_GROUND_Y) {
             game->player_y = P3_PLAYER_GROUND_Y;
             game->player_vy = 0;
             game->player_on_ground = 1u;
