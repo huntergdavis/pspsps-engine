@@ -24,6 +24,10 @@ static void copy_game_audio(P3Shell *shell)
 {
     P3AudioList game_audio;
 
+    if (shell->save.settings.sound_muted != 0u) {
+        return;
+    }
+
     p3_game_build_audio_list(&shell->game, &game_audio);
     for (uint32_t i = 0u; i < game_audio.count; i++) {
         const P3AudioEvent *event = &game_audio.events[i];
@@ -39,6 +43,9 @@ static void copy_game_audio(P3Shell *shell)
 
 static void shell_play_sfx(P3Shell *shell, const char *id)
 {
+    if (shell->save.settings.sound_muted != 0u) {
+        return;
+    }
     (void)p3_audio_push_sfx(&shell->audio, id, P3_AUDIO_VOLUME_MAX, 0);
 }
 
@@ -272,8 +279,11 @@ static void step_options(P3Shell *shell, const P3Input *input)
         reset_idle(shell);
         return;
     }
-    if ((input->pressed & (P3_BUTTON_RIGHT | P3_BUTTON_DOWN | P3_BUTTON_CROSS)) != 0u) {
-        if (shell->options_menu_item != P3_OPTIONS_MENU_FIDELITY) {
+    if ((input->pressed & (P3_BUTTON_RIGHT | P3_BUTTON_CROSS)) != 0u) {
+        if (shell->options_menu_item == P3_OPTIONS_MENU_SOUND) {
+            shell->save.settings.sound_muted = shell->save.settings.sound_muted == 0u ? 1u : 0u;
+            shell_play_sfx(shell, P3_AUDIO_SFX_UI_CONFIRM);
+            reset_idle(shell);
             return;
         }
         cycle_fidelity(shell, 1);
@@ -281,8 +291,11 @@ static void step_options(P3Shell *shell, const P3Input *input)
         reset_idle(shell);
         return;
     }
-    if ((input->pressed & (P3_BUTTON_LEFT | P3_BUTTON_UP)) != 0u) {
-        if (shell->options_menu_item != P3_OPTIONS_MENU_FIDELITY) {
+    if ((input->pressed & P3_BUTTON_LEFT) != 0u) {
+        if (shell->options_menu_item == P3_OPTIONS_MENU_SOUND) {
+            shell->save.settings.sound_muted = shell->save.settings.sound_muted == 0u ? 1u : 0u;
+            shell_play_sfx(shell, P3_AUDIO_SFX_UI_CONFIRM);
+            reset_idle(shell);
             return;
         }
         cycle_fidelity(shell, -1);
