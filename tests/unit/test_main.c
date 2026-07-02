@@ -281,6 +281,25 @@ static void test_level_parse_chunks(void)
     EXPECT_TRUE(strcmp(p3_level_status_name(P3_LEVEL_BAD_REFERENCE), "bad_reference") == 0);
 }
 
+static void test_level_tile_solidity_metadata(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+
+    EXPECT_TRUE(p3_level_tile_kind_is_solid("ground"));
+    EXPECT_TRUE(p3_level_tile_kind_is_solid("brick"));
+    EXPECT_TRUE(p3_level_tile_kind_is_solid("pipe"));
+    EXPECT_TRUE(p3_level_tile_kind_is_solid("crumble"));
+    EXPECT_TRUE(!p3_level_tile_kind_is_solid("sky"));
+    EXPECT_TRUE(!p3_level_tile_kind_is_solid(0));
+    EXPECT_TRUE(p3_level_tile_is_solid(&level, 0u));
+    EXPECT_TRUE(p3_level_tile_is_solid(&level, 1u));
+    EXPECT_TRUE(!p3_level_tile_is_solid(&level, 99u));
+}
+
 static void test_level_rejects_bad_chunks(void)
 {
     TestLevelPayloads payloads;
@@ -1179,6 +1198,7 @@ int main(void)
     test_p2d_parse_header();
     test_p2d_rejects_bad_headers();
     test_level_parse_chunks();
+    test_level_tile_solidity_metadata();
     test_level_rejects_bad_chunks();
     test_shell_title_menu_gameplay_pause();
     test_shell_boot_loads_save_data();

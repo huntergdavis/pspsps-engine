@@ -390,3 +390,19 @@ const char *p3_level_entity_kind(const P3Level *level, uint16_t index)
     }
     return level->entity_kinds[index];
 }
+
+int p3_level_tile_kind_is_solid(const char *kind)
+{
+    if (kind == 0) {
+        return 0;
+    }
+    return strcmp(kind, "ground") == 0 ||
+           strcmp(kind, "brick") == 0 ||
+           strcmp(kind, "pipe") == 0 ||
+           strcmp(kind, "crumble") == 0;
+}
+
+int p3_level_tile_is_solid(const P3Level *level, uint16_t index)
+{
+    return p3_level_tile_kind_is_solid(p3_level_tile_kind(level, index));
+}

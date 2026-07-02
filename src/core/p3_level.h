@@ -103,5 +103,7 @@ P3LevelStatus p3_level_parse_chunks(P3Level *level, const P3LevelChunks *chunks)
 const char *p3_level_status_name(P3LevelStatus status);
 const char *p3_level_tile_kind(const P3Level *level, uint16_t index);
 const char *p3_level_entity_kind(const P3Level *level, uint16_t index);
+int p3_level_tile_kind_is_solid(const char *kind);
+int p3_level_tile_is_solid(const P3Level *level, uint16_t index);
 
 #endif
