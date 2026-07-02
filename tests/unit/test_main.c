@@ -1092,6 +1092,101 @@ static void test_shell_ui_audio_pause_resume(void)
     EXPECT_TRUE(audio_contains_event(&audio, P3_AUDIO_SFX_UI_CONFIRM));
 }
 
+static void test_shell_audio_read_clear_and_held_edges(void)
+{
+    P3Shell shell;
+    P3Input input = {0u, 0u, 0u};
+    P3AudioList first;
+    P3AudioList second;
+
+    p3_shell_init(&shell);
+    shell.state = P3_SHELL_MAIN_MENU;
+
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_DOWN));
+    p3_shell_build_audio_list(&shell, &first);
+    p3_shell_build_audio_list(&shell, &second);
+    p3_shell_build_audio_list(&shell, 0);
+    EXPECT_TRUE(first.count == 1u);
+    EXPECT_TRUE(p3_audio_list_hash(&first) == p3_audio_list_hash(&second));
+    EXPECT_TRUE(audio_contains_event(&first, P3_AUDIO_SFX_UI_MOVE));
+
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_DOWN));
+    p3_shell_build_audio_list(&shell, &first);
+    EXPECT_TRUE(first.count == 0u);
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    p3_shell_build_audio_list(&shell, &first);
+    EXPECT_TRUE(first.count == 0u);
+
+    p3_shell_build_audio_list(0, &first);
+    EXPECT_TRUE(first.count == 0u);
+}
+
+static void test_shell_audio_does_not_affect_render_or_game_hash(void)
+{
+    P3Shell shell;
+    P3RenderList before_render;
+    P3RenderList after_render;
+    uint32_t before_game_hash;
+    uint32_t after_game_hash;
+
+    p3_shell_init(&shell);
+    shell.state = P3_SHELL_GAMEPLAY;
+    shell.game.frame = 7u;
+
+    p3_shell_build_render_list(&shell, &before_render);
+    before_game_hash = p3_game_state_hash(&shell.game);
+    EXPECT_TRUE(p3_audio_push_sfx(&shell.audio, "manual", 100u, 4));
+    p3_shell_build_render_list(&shell, &after_render);
+    after_game_hash = p3_game_state_hash(&shell.game);
+
+    EXPECT_TRUE(p3_render_list_hash(&before_render) == p3_render_list_hash(&after_render));
+    EXPECT_TRUE(before_game_hash == after_game_hash);
+}
+
+static void test_shell_audio_debug_overlay_toggle_stays_silent(void)
+{
+    P3Shell shell;
+    P3Input input = {0u, 0u, 0u};
+    P3AudioList audio;
+
+    p3_shell_init(&shell);
+    shell.state = P3_SHELL_GAMEPLAY;
+
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_SELECT));
+    p3_shell_build_audio_list(&shell, &audio);
+
+    EXPECT_TRUE(shell.debug_overlay_enabled == 1u);
+    EXPECT_TRUE(audio.count == 0u);
+}
+
+static void test_shell_audio_storage_failure_path_is_cosmetic(void)
+{
+    P3StorageFake fake;
+    P3Storage storage;
+    P3Shell shell;
+    P3Input input = {0u, 0u, 0u};
+    P3AudioList audio;
+    P3RenderList render;
+
+    p3_storage_fake_init(&fake);
+    fake.fail_save = 1;
+    storage = p3_storage_fake_as_storage(&fake);
+
+    p3_shell_init_with_storage(&shell, &storage);
+    shell.state = P3_SHELL_SAVE_LOAD;
+
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CROSS));
+    p3_shell_build_audio_list(&shell, &audio);
+    p3_shell_build_render_list(&shell, &render);
+
+    EXPECT_TRUE(shell.state == P3_SHELL_SAVE_LOAD);
+    EXPECT_TRUE(p3_shell_last_storage_status(&shell) == P3_STORAGE_FAILED);
+    EXPECT_TRUE(audio.count == 1u);
+    EXPECT_TRUE(audio_contains_event(&audio, P3_AUDIO_SFX_UI_CONFIRM));
+    EXPECT_TRUE(render_contains_text(&render, "failed"));
+}
+
 static void test_shell_vertical_slice_flow(void)
 {
     P3Shell shell;
@@ -4101,6 +4196,10 @@ int main(void)
     test_shell_ui_audio_menu_move_confirm_back_and_idle();
     test_shell_ui_audio_save_load_action_and_options();
     test_shell_ui_audio_pause_resume();
+    test_shell_audio_read_clear_and_held_edges();
+    test_shell_audio_does_not_affect_render_or_game_hash();
+    test_shell_audio_debug_overlay_toggle_stays_silent();
+    test_shell_audio_storage_failure_path_is_cosmetic();
     test_shell_vertical_slice_flow();
     test_scores_higher_better_stable_ties();
     test_scores_capacity_and_lower_better();
