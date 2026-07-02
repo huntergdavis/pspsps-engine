@@ -1,15 +1,15 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-37 implemented and headless-verified.
+Status: Milestones 0-37 implemented and headless-verified; Milestone 38 in progress.
 
 Current pass scope:
 
-- Shell states expose deterministic audio events to the runtime boundary.
+- PS1 runtime consumes shell audio events through a resident SPU SFX backend.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: completed.
+Result: in progress.
 
 Latest headless verification:
 
@@ -1780,3 +1780,50 @@ Implemented runtime behavior:
   render/state independence, debug-overlay silence, and storage failure audio.
 - Full headless validation passed with host tests, Docker PS1 build, CD image
   generation, and artifact validation; DuckStation was not launched.
+
+## Milestone 38: PS1 Resident SFX Backend
+
+Goal: make the PS1 runtime consume the deterministic shell audio stream through
+a small resident SPU sound-effects backend, proving the runtime path from core
+event to SPU voice without adding CD audio streaming or DuckStation dependency.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 38.1 | Milestone plan and red-team notes | Reviewable doc commit | `docs: plan ps1 resident sfx backend` |
+| 38.2 | Deterministic mapping from shared audio ids to resident SFX slots | Host tests cover every gameplay/UI id and unknown-id rejection | `core: map audio ids to resident sfx` |
+| 38.3 | `P3Ps1Audio` initializes SPU, uploads a tiny resident ADPCM bank, and plays mapped events on round-robin voices | Docker PS1 build links audio init/upload/play symbols | `ps1: add resident sfx backend` |
+| 38.4 | PS1 main loop reads shell audio after each shell step and submits it to the backend | Artifact validator checks shell audio and PS1 audio symbols | `ps1: route shell audio to spu backend` |
+| 38.5 | Backend budgets and failure behavior are hardened | Host tests cover mapping stability; validator checks SPU bank budget and no streaming symbols | `ps1: harden resident sfx backend` |
+| 38.6 | Full headless validation evidence recorded | `./scripts/build-all.sh` | `docs: record ps1 resident sfx backend` |
+
+Red-team notes and resolutions:
+
+- Concern: generated placeholder sounds could be mistaken for final audio
+  content. Resolution: this milestone explicitly uses a tiny resident synthetic
+  ADPCM bank to prove runtime plumbing; final authored SFX conversion remains a
+  later asset-pipeline milestone.
+- Concern: SPU playback could affect gameplay determinism. Resolution: the
+  backend only consumes already-emitted audio commands after `p3_shell_step`;
+  playback success/failure cannot feed back into core state.
+- Concern: PS1 audio DMA could trample reserved SPU RAM or future banks.
+  Resolution: the backend uploads after the PSn00bSDK reserved/dummy region at
+  `0x1010`, 64-byte aligns every sample, and exposes compile-time byte budgets
+  checked by artifact validation.
+- Concern: short samples could be silent on hardware or emulator if ADSR ramps
+  too slowly. Resolution: port Johnny's proven direct register pattern:
+  key-off before reuse, direct channel pitch/address/volume writes, and
+  `ADSR1=0x00FF`, `ADSR2=0x0000` for instant attack.
+- Concern: event bursts could exceed available SPU voices. Resolution: use a
+  fixed round-robin voice pool and process the bounded `P3AudioList`; overflow
+  remains reported by the core list but cannot allocate memory.
+- Concern: unsupported event ids could trigger undefined audio state.
+  Resolution: shared mapping returns an invalid slot for unknown ids and the
+  PS1 backend ignores them.
+- Concern: adding CD-loaded SFX or XA now could create seek/timing problems.
+  Resolution: no CD audio loading, XA, IRQ streaming, or dynamic bank swapping
+  is introduced in this slice.
+- Concern: emulator proof would conflict with the Johnny long-run test.
+  Resolution: verification remains host/Docker/headless only; DuckStation is
+  not launched.
