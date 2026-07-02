@@ -1,9 +1,11 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-55 implemented and headless-verified.
+Status: Milestones 0-55 implemented and headless-verified; Milestone 56 in
+progress.
 
 Current pass scope:
 
+- Committed host replay scripts and golden hashes are being added.
 - Save data now includes compact level progress metadata.
 - Difficulty now acts as runtime tuning instead of only a saved preference.
 - High-score initials entry now runs between completion and the run-complete
@@ -14,7 +16,7 @@ Current pass scope:
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: completed.
+Result: Milestone 56 plan committed; implementation pending.
 
 Latest headless verification:
 
@@ -2856,3 +2858,39 @@ Implemented runtime behavior:
   progress persistence tests.
 - Full headless validation passed with host tests, Docker PS1 build, CD image
   generation, and artifact validation; DuckStation was not launched.
+
+## Milestone 56: Committed Host Replay Harness
+
+Goal: replace the placeholder `tests/replays` directory with a real committed
+replay script, replay golden hashes, and a host replay executable that runs as
+part of the headless gate.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 56.1 | Milestone plan and red-team notes | Reviewable doc commit | `docs: plan committed host replay harness` |
+| 56.2 | `tests/replays/no_level_jump.replay` captures the existing no-level controller arc as data | Replay script is committed, sequential, and documents the pad-mask format | `tests: add no level jump replay script` |
+| 56.3 | `p3_replay_tests` parses replay/golden files and checks final plus aggregate state/render hashes | CTest runs replay harness from committed data/goldens | `tests: add host replay harness` |
+| 56.4 | Artifact validation and evidence recorded | `./scripts/build-all.sh` | `docs: record committed host replay harness` |
+
+Red-team notes and resolutions:
+
+- Concern: existing unit tests could be mistaken for a replay harness.
+  Resolution: this milestone adds a separate CTest executable that reads
+  committed replay files and committed golden hash files from disk.
+- Concern: hard-coded replay input in C would not satisfy the design's
+  committed replay-script requirement. Resolution: the harness parses
+  `tests/replays/*.replay` files using the documented `frame pad_mask` format.
+- Concern: checking only the last frame could miss a mid-replay render or state
+  regression. Resolution: goldens include both final hashes and aggregate
+  per-frame state/render hashes.
+- Concern: stale goldens could be updated accidentally without reviewing the
+  input script. Resolution: artifact validation guards the replay script,
+  golden, harness target, and CTest registration.
+- Concern: replay support could accidentally depend on generated PS1 assets.
+  Resolution: the first replay uses the no-level tiny scene so it runs in the
+  host harness without asset-build ordering dependencies.
+- Concern: emulator proof would conflict with the Johnny long-run test.
+  Resolution: verification remains host/Docker/headless only; DuckStation is
+  not launched.
