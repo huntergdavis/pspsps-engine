@@ -79,6 +79,12 @@ require_text "pause_save_attempted" src/core/p3_shell.h
 require_text "test_shell_pause_save_action_persists_without_resuming" tests/unit/test_main.c
 require_text "test_shell_pause_save_action_failure_paths" tests/unit/test_main.c
 require_text "test_shell_pause_save_prompt_clears_on_reentry" tests/unit/test_main.c
+require_text "P3_SHELL_NAME_ENTRY" src/core/p3_shell.h
+require_text "ENTER INITIALS" src/core/p3_shell.c
+require_text "finish_name_entry" src/core/p3_shell.c
+require_text "preview_completed_rank" src/core/p3_shell.c
+require_text "test_shell_name_entry_controls_confirm_score" tests/unit/test_main.c
+require_text "test_shell_name_entry_circle_skip_uses_default_initials" tests/unit/test_main.c
 require_text "P3_SAVE_MENU_RETRY" src/core/p3_shell.h
 require_text "> RETRY" src/core/p3_shell.c
 require_text "save_retry_menu_item" src/core/p3_shell.h
