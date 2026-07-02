@@ -73,6 +73,7 @@ typedef struct P3Shell {
     uint8_t completed_ranked;
     uint32_t completed_rank;
     uint8_t completion_save_attempted;
+    uint8_t pause_save_attempted;
     P3Game game;
     P3AudioList audio;
     const P3Level *level;

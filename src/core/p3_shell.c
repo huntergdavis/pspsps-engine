@@ -146,6 +146,7 @@ static void start_gameplay(P3Shell *shell)
     shell->completed_ranked = 0u;
     shell->completed_rank = 0u;
     shell->completion_save_attempted = 0u;
+    shell->pause_save_attempted = 0u;
     shell->state = P3_SHELL_GAMEPLAY;
     reset_idle(shell);
 }
@@ -201,6 +202,7 @@ void p3_shell_init_with_storage(P3Shell *shell, P3Storage *storage)
     shell->completed_ranked = 0u;
     shell->completed_rank = 0u;
     shell->completion_save_attempted = 0u;
+    shell->pause_save_attempted = 0u;
     p3_game_init(&shell->game);
     p3_audio_list_init(&shell->audio);
     shell->level = 0;
@@ -650,6 +652,7 @@ void p3_shell_step(P3Shell *shell, const P3Input *input)
 
         if ((input->pressed & P3_BUTTON_START) != 0u) {
             shell->state = P3_SHELL_PAUSE;
+            shell->pause_save_attempted = 0u;
             shell_play_sfx(shell, P3_AUDIO_SFX_UI_CONFIRM);
             reset_idle(shell);
             return;
@@ -887,12 +890,18 @@ void p3_shell_build_render_list(const P3Shell *shell, P3RenderList *out)
         break;
     case P3_SHELL_PAUSE:
         p3_game_build_render_list(&shell->game, out);
-        p3_render_push_rect(out, 72, 76, 176, 96, 0x0000u);
-        p3_render_push_text(out, 112, 84, "PAUSED", 0x7FFFu);
-        p3_render_push_text(out, 88, 100, "START RESUME", 0x7FFFu);
-        p3_render_push_text(out, 88, 116, "CROSS RESTART", 0x7FFFu);
-        p3_render_push_text(out, 88, 132, "TRIANGLE OPTIONS", 0x7FFFu);
+        p3_render_push_rect(out, 72, 60, 176, 128, 0x0000u);
+        p3_render_push_text(out, 112, 68, "PAUSED", 0x7FFFu);
+        p3_render_push_text(out, 88, 84, "START RESUME", 0x7FFFu);
+        p3_render_push_text(out, 88, 100, "CROSS RESTART", 0x7FFFu);
+        p3_render_push_text(out, 88, 116, "TRIANGLE OPTIONS", 0x7FFFu);
+        p3_render_push_text(out, 88, 132, "SQUARE SAVE", 0x7FFFu);
         p3_render_push_text(out, 88, 148, "CIRCLE TITLE", 0x7FFFu);
+        if (shell->pause_save_attempted != 0u) {
+            char row[32];
+            snprintf(row, sizeof(row), "SAVE %s", p3_storage_status_name(shell->storage_status));
+            p3_render_push_text(out, 88, 164, row, 0x4210u);
+        }
         break;
     }
 

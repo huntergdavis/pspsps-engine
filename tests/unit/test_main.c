@@ -2284,6 +2284,35 @@ static void test_shell_pause_options_return_path(void)
     EXPECT_TRUE(counting.saves == 0u);
     EXPECT_TRUE(audio_contains_event(&audio, P3_AUDIO_SFX_UI_BACK));
     EXPECT_TRUE(render_contains_text(&render, "TRIANGLE OPTIONS"));
+    EXPECT_TRUE(render_contains_text(&render, "SQUARE SAVE"));
+}
+
+static void test_shell_pause_save_prompt_rendering(void)
+{
+    P3Shell shell;
+    P3RenderList render;
+
+    p3_shell_init(&shell);
+    shell.state = P3_SHELL_PAUSE;
+
+    p3_shell_build_render_list(&shell, &render);
+    EXPECT_TRUE(render_contains_text(&render, "PAUSED"));
+    EXPECT_TRUE(render_contains_text(&render, "START RESUME"));
+    EXPECT_TRUE(render_contains_text(&render, "CROSS RESTART"));
+    EXPECT_TRUE(render_contains_text(&render, "TRIANGLE OPTIONS"));
+    EXPECT_TRUE(render_contains_text(&render, "SQUARE SAVE"));
+    EXPECT_TRUE(render_contains_text(&render, "CIRCLE TITLE"));
+    EXPECT_TRUE(!render_contains_text(&render, "SAVE ok"));
+    EXPECT_TRUE(!render_contains_text(&render, "SAVE failed"));
+
+    shell.pause_save_attempted = 1u;
+    shell.storage_status = P3_STORAGE_OK;
+    p3_shell_build_render_list(&shell, &render);
+    EXPECT_TRUE(render_contains_text(&render, "SAVE ok"));
+
+    shell.storage_status = P3_STORAGE_FAILED;
+    p3_shell_build_render_list(&shell, &render);
+    EXPECT_TRUE(render_contains_text(&render, "SAVE failed"));
 }
 
 static void test_shell_audio_read_clear_and_held_edges(void)
@@ -2412,13 +2441,14 @@ static void test_shell_vertical_slice_flow(void)
     EXPECT_TRUE(shell.state == P3_SHELL_PAUSE);
     EXPECT_TRUE(shell.game.frame == 3u);
     p3_shell_build_render_list(&shell, &render);
-    EXPECT_TRUE(render.count == 38u);
+    EXPECT_TRUE(render.count == 39u);
     EXPECT_TRUE(render.commands[render.count - 1u].type == P3_RENDER_TEXT);
     EXPECT_TRUE(strcmp(render.commands[render.count - 1u].id, "CIRCLE TITLE") == 0);
     EXPECT_TRUE(render_contains_text(&render, "PAUSED"));
     EXPECT_TRUE(render_contains_text(&render, "START RESUME"));
     EXPECT_TRUE(render_contains_text(&render, "CROSS RESTART"));
     EXPECT_TRUE(render_contains_text(&render, "TRIANGLE OPTIONS"));
+    EXPECT_TRUE(render_contains_text(&render, "SQUARE SAVE"));
     EXPECT_TRUE(render_contains_text(&render, "CIRCLE TITLE"));
 
     p3_shell_step(&shell, input_frame(&input, 0u));
@@ -5526,6 +5556,7 @@ int main(void)
     test_shell_ui_audio_pause_resume();
     test_shell_pause_restart_action();
     test_shell_pause_options_return_path();
+    test_shell_pause_save_prompt_rendering();
     test_shell_audio_read_clear_and_held_edges();
     test_shell_audio_does_not_affect_render_or_game_hash();
     test_shell_audio_debug_overlay_toggle_stays_silent();
