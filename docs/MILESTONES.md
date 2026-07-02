@@ -1,16 +1,16 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-42 implemented and headless-verified.
+Status: Milestones 0-42 implemented and headless-verified; Milestone 43 in
+progress.
 
 Current pass scope:
 
-- Completion screen now exposes an explicit Square save action with memory-card
-  status feedback and no autosave.
+- Add one-shot title-screen feedback for the boot memory-card load result.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: completed.
+Result: in progress.
 
 Latest headless verification:
 
@@ -2124,3 +2124,36 @@ Implemented runtime behavior:
   flag, and explicit storage save call in shared shell sources.
 - Full headless validation passed with host tests, Docker PS1 build, CD image
   generation, and artifact validation; DuckStation was not launched.
+
+## Milestone 43: Boot Load Status Banner
+
+Goal: make the automatic boot memory-card load visible on the title screen
+without leaving stale card status text after the player moves through menus,
+attract mode, or later save actions.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 43.1 | Milestone plan and red-team notes | Reviewable doc commit | `docs: plan boot load status banner` |
+| 43.2 | Title screen renders a one-shot boot load status after `P3_SHELL_BOOT` | Host tests cover OK, no-save, and corrupt boot statuses | `core: render boot load status` |
+| 43.3 | Menu, attract, and return-to-title paths clear stale boot status | Host tests cover clear-on-input and attract exit behavior | `core: harden boot status lifetime` |
+| 43.4 | Full headless validation evidence recorded | `./scripts/build-all.sh` | `docs: record boot load status banner` |
+
+Red-team notes and resolutions:
+
+- Concern: the title could imply a new card read happens every frame.
+  Resolution: the banner is set only by the boot load step and rendered as
+  `BOOT LOAD <status>`.
+- Concern: later manual save/load failures could be mistaken for boot status.
+  Resolution: menu save/load status remains in the save/load screen; returning
+  to title through normal navigation clears the boot banner.
+- Concern: no-card or no-save conditions could look fatal.
+  Resolution: boot still falls back to default save data and title; the banner
+  is informational only.
+- Concern: the banner could leak into attract mode screenshots.
+  Resolution: attract mode uses the gameplay render path and exits through
+  `go_title`, which clears the boot banner.
+- Concern: emulator proof would conflict with the Johnny long-run test.
+  Resolution: verification remains host/Docker/headless only; DuckStation is
+  not launched.
