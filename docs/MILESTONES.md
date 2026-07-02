@@ -1,16 +1,16 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-11 implemented and headless-verified.
+Status: Milestones 0-11 implemented and headless-verified; Milestone 12 in
+progress.
 
 Current pass scope:
 
-- PS1 memory-card backend is wired behind `P3Storage` using the Johnny SPI
-  lesson instead of BIOS card-file APIs.
-- Headless validation now proves the PS1 storage and queued SPI symbols are
-  linked into the runtime.
+- Build deterministic attract-mode replay so the title/menu idle path shows a
+  real gameplay demo instead of a static placeholder.
+- Prove attract mode cannot mutate save/high-score state.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: completed.
+Result: in progress.
 
 Latest headless verification:
 
@@ -310,3 +310,33 @@ Implemented runtime behavior:
   normal controller poll rate afterward.
 - Artifact validation now fails if the linked PS1 map lacks storage/SPI backend
   symbols.
+
+## Milestone 12: Deterministic Attract Replay
+
+Goal: make attract mode a deterministic, host-tested gameplay replay that starts
+after menu idle, exits on any input, loops by explicit policy, and never writes
+persistent data.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 12.1 | Milestone plan and red-team notes | Reviewable doc commit | `docs: plan attract replay slice` |
+| 12.2 | Attract state initializes a demo `P3Game` and feeds deterministic replay input | Host test proves game frame/player state advances | `core: run attract replay` |
+| 12.3 | Attract loop/exit rules preserve save data and return to title on any button | Host tests compare save snapshots and exit state | `core: harden attract replay tests` |
+| 12.4 | Full headless validation evidence recorded | `./scripts/build-all.sh` | `docs: record attract replay milestone` |
+
+Red-team notes and resolutions:
+
+- Concern: autonomous demo input could update high scores or save data.
+  Resolution: attract uses only a local `P3Input` fed into `P3Game`; it never
+  calls storage or score insertion.
+- Concern: attract could become nondeterministic if it depends on live input
+  state or random timing. Resolution: replay buttons are derived from
+  `attract_frames` and use fixed frame windows.
+- Concern: render hashes could hide an attract placeholder. Resolution: host
+  tests assert that attract advances the gameplay frame and emits gameplay
+  render commands plus an attract label.
+- Concern: a never-ending demo could drift into strange state. Resolution: the
+  replay loops at a fixed frame count by reinitializing the demo game and
+  reapplying saved fidelity settings.
