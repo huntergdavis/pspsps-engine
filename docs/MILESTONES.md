@@ -1,16 +1,16 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-44 implemented and headless-verified.
+Status: Milestones 0-44 implemented and headless-verified; Milestone 45 in
+progress.
 
 Current pass scope:
 
-- Completion now records and displays high-score rank feedback without changing
-  the save format or autosaving.
+- Add explicit pause-screen action text and a deterministic in-run restart.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: completed.
+Result: in progress.
 
 Latest headless verification:
 
@@ -2229,3 +2229,38 @@ Implemented runtime behavior:
   unranked completion rendering, and save prompt coexistence.
 - Full headless validation passed with host tests, Docker PS1 build, CD image
   generation, and artifact validation; DuckStation was not launched.
+
+## Milestone 45: Pause Restart Actions
+
+Goal: make pause behave like a real runtime menu slice by rendering explicit
+actions and adding a restart-current-run command, while keeping memory-card IO
+out of paused gameplay.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 45.1 | Milestone plan and red-team notes | Reviewable doc commit | `docs: plan pause restart actions` |
+| 45.2 | Pause render shows Start Resume, Cross Restart, and Circle Title | Host tests cover render text inside the pause overlay | `core: render pause action text` |
+| 45.3 | Cross from pause restarts the installed level through the same gameplay init path | Host tests cover reset state, audio, storage isolation, and level retention | `core: wire pause restart action` |
+| 45.4 | Full headless validation evidence recorded | `./scripts/build-all.sh` | `docs: record pause restart actions` |
+
+Red-team notes and resolutions:
+
+- Concern: restart could duplicate or fork gameplay initialization.
+  Resolution: pause restart uses the same `start_gameplay` helper as menu start
+  and completion retry.
+- Concern: pause could become a hidden memory-card save path.
+  Resolution: this slice adds no storage calls; pause remains resume, restart,
+  or title only.
+- Concern: restart could lose the currently installed CD-loaded level pointer.
+  Resolution: `start_gameplay` reapplies `shell->level` after reinitializing the
+  game.
+- Concern: restart could leave stale completion/rank/save-prompt state.
+  Resolution: `start_gameplay` already clears completion save and rank runtime
+  state.
+- Concern: pause text could crowd gameplay or leave the 320x240 safe area.
+  Resolution: rows are rendered inside the existing pause overlay area.
+- Concern: emulator proof would conflict with the Johnny long-run test.
+  Resolution: verification remains host/Docker/headless only; DuckStation is
+  not launched.
