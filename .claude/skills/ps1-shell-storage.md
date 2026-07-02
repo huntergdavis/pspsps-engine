@@ -81,6 +81,24 @@ service:
 - Synchronous saves are allowed only from menu states in phase 1.
 - Gameplay must not block unpredictably on card IO.
 
+Concrete PS1 backend rules:
+
+- Do not call `InitCARD`, `StartCARD`, `_bu_init`, or BIOS file APIs while the
+  custom SPI pad poller is installed.
+- Use one queued SPI/SIO service for controller polls and memory-card sector
+  requests.
+- The SPI request buffer must hold 140 bytes: pad polls are small, card reads
+  need 140 bytes and card writes need 138 bytes.
+- Reduce SPI poll rate before each card read/write batch and restore the normal
+  controller poll rate afterward.
+- Store one 8 KB memory-card block initially. Directory sector `1` describes
+  block `1`; data sectors are `64..127`.
+- Use a standard `SC` frame with a title/icon header so the BIOS card manager
+  can see the save. Store engine save bytes at a fixed offset inside that
+  frame.
+- Keep `P3SV` versioning and CRC as the actual payload validator; the card frame
+  is transport/UI packaging, not the schema.
+
 ## Test Matrix
 
 Host tests should cover:
@@ -94,4 +112,3 @@ Host tests should cover:
 - Title idle timeout to attract mode.
 - Any-button attract exit.
 - Attract does not mutate persistent data.
-
