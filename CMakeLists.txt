@@ -18,6 +18,7 @@ option(PSPSPS_BUILD_TESTS "Build pspsps host tests" ON)
 option(PSPSPS_BUILD_PS1 "Build pspsps PS1 target" OFF)
 
 add_library(pspsps_core
+    src/core/p3_game.c
     src/core/p3_input.c
     src/core/p3_render.c
     src/core/p3_save.c

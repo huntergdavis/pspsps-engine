@@ -1,3 +1,4 @@
+#include "p3_game.h"
 #include "p3_input.h"
 #include "p3_render.h"
 #include "p3_save.h"
@@ -300,6 +301,28 @@ static void test_render_list_hash_and_capacity(void)
     EXPECT_TRUE(a.overflowed == 1u);
 }
 
+static void test_game_render_tiny_scene_commands(void)
+{
+    P3Game game;
+    P3RenderList render;
+
+    p3_game_init(&game);
+    p3_game_build_render_list(&game, &render);
+
+    EXPECT_TRUE(render.overflowed == 0u);
+    EXPECT_TRUE(render.count == 32u);
+    EXPECT_TRUE(render.commands[0].type == P3_RENDER_CLEAR);
+    EXPECT_TRUE(render.commands[1].type == P3_RENDER_RECT);
+    EXPECT_TRUE(render.commands[1].x == 0);
+    EXPECT_TRUE(render.commands[1].y == 0);
+    EXPECT_TRUE(render.commands[1].w == P3_SCREEN_W);
+    EXPECT_TRUE(render.commands[1].h == P3_HUD_H);
+    EXPECT_TRUE(render.commands[render.count - 1u].type == P3_RENDER_SPRITE);
+    EXPECT_TRUE(strcmp(render.commands[render.count - 1u].id, "munchii") == 0);
+    EXPECT_TRUE(p3_render_list_hash(&render) == 1342831782u);
+    EXPECT_TRUE(p3_game_state_hash(&game) == 3478615236u);
+}
+
 int main(void)
 {
     test_version_string();
@@ -314,6 +337,7 @@ int main(void)
     test_save_rejects_bad_inputs();
     test_storage_fake_statuses();
     test_render_list_hash_and_capacity();
+    test_game_render_tiny_scene_commands();
 
     if (failures != 0) {
         fprintf(stderr, "%d test failure(s)\n", failures);

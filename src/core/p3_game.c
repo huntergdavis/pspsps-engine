@@ -1,0 +1,120 @@
+#include "p3_game.h"
+
+#include <stdio.h>
+#include <string.h>
+
+typedef struct P3SceneTile {
+    int16_t x;
+    int16_t y;
+    const char *id;
+} P3SceneTile;
+
+typedef struct P3SceneSprite {
+    int16_t x;
+    int16_t y;
+    const char *id;
+} P3SceneSprite;
+
+static const P3SceneTile TINY_SCENE_TILES[] = {
+    {0, 224, "ground"},
+    {16, 224, "ground"},
+    {32, 224, "ground"},
+    {48, 224, "ground"},
+    {64, 224, "ground"},
+    {80, 224, "ground"},
+    {96, 224, "ground"},
+    {112, 224, "ground"},
+    {128, 224, "ground"},
+    {144, 224, "ground"},
+    {160, 224, "ground"},
+    {176, 224, "ground"},
+    {192, 224, "ground"},
+    {208, 224, "ground"},
+    {224, 224, "ground"},
+    {240, 224, "ground"},
+    {256, 224, "ground"},
+    {272, 224, "ground"},
+    {288, 224, "ground"},
+    {304, 224, "ground"},
+    {144, 176, "brick"},
+    {160, 176, "brick"},
+    {176, 176, "brick"},
+    {272, 192, "crumble"},
+    {288, 192, "crumble"},
+};
+
+static const P3SceneSprite TINY_SCENE_SPRITES[] = {
+    {184, 208, "prickle"},
+    {240, 208, "steak"},
+    {264, 128, "swooper"},
+};
+
+static uint32_t hash_byte(uint32_t hash, uint8_t byte)
+{
+    hash ^= byte;
+    hash *= 16777619u;
+    return hash;
+}
+
+static uint32_t hash_u16(uint32_t hash, uint16_t value)
+{
+    hash = hash_byte(hash, (uint8_t)(value & 0xFFu));
+    hash = hash_byte(hash, (uint8_t)((value >> 8u) & 0xFFu));
+    return hash;
+}
+
+static uint32_t hash_u32(uint32_t hash, uint32_t value)
+{
+    hash = hash_u16(hash, (uint16_t)(value & 0xFFFFu));
+    hash = hash_u16(hash, (uint16_t)((value >> 16u) & 0xFFFFu));
+    return hash;
+}
+
+void p3_game_init(P3Game *game)
+{
+    memset(game, 0, sizeof(*game));
+    game->player_x = 32;
+    game->player_y = 192;
+    game->player_on_ground = 1u;
+}
+
+void p3_game_step(P3Game *game, const P3Input *input)
+{
+    (void)input;
+    game->frame++;
+}
+
+void p3_game_build_render_list(const P3Game *game, P3RenderList *out)
+{
+    char hud[32];
+
+    p3_render_list_init(out);
+    p3_render_push_clear(out, 0x4A7Fu);
+    p3_render_push_rect(out, 0, 0, P3_SCREEN_W, P3_HUD_H, 0x0000u);
+    snprintf(hud, sizeof(hud), "SC %06u TR %02u", (unsigned)game->score, (unsigned)game->treats);
+    p3_render_push_text(out, 8, 4, hud, 0x7FFFu);
+
+    for (uint32_t i = 0u; i < (uint32_t)(sizeof(TINY_SCENE_TILES) / sizeof(TINY_SCENE_TILES[0])); i++) {
+        p3_render_push_tile(out, TINY_SCENE_TILES[i].x, TINY_SCENE_TILES[i].y, TINY_SCENE_TILES[i].id, 0u);
+    }
+
+    for (uint32_t i = 0u; i < (uint32_t)(sizeof(TINY_SCENE_SPRITES) / sizeof(TINY_SCENE_SPRITES[0])); i++) {
+        p3_render_push_sprite(out, TINY_SCENE_SPRITES[i].x, TINY_SCENE_SPRITES[i].y, TINY_SCENE_SPRITES[i].id, 0u);
+    }
+
+    p3_render_push_sprite(out, game->player_x, game->player_y, "munchii", 0u);
+}
+
+uint32_t p3_game_state_hash(const P3Game *game)
+{
+    uint32_t hash = 2166136261u;
+    hash = hash_u32(hash, game->frame);
+    hash = hash_u32(hash, game->score);
+    hash = hash_u16(hash, game->treats);
+    hash = hash_u16(hash, (uint16_t)game->player_x);
+    hash = hash_u16(hash, (uint16_t)game->player_y);
+    hash = hash_u16(hash, (uint16_t)game->player_vx);
+    hash = hash_u16(hash, (uint16_t)game->player_vy);
+    hash = hash_byte(hash, game->player_on_ground);
+    return hash;
+}
