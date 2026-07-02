@@ -2520,6 +2520,98 @@ static void test_game_render_loaded_moving_hazard_entities(void)
     }
 }
 
+static void test_game_loaded_level_stomps_ground_hazard(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3Input input = {0u, 0u, 0u};
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    configure_moving_hazard_level(&level, "boneling");
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    game.frame = (P3_HAZARD_PATROL_PERIOD_FRAMES / 2u) - 1u;
+    game.player_x = 32;
+    game.player_y = 8;
+    game.player_vy = 9;
+    game.player_on_ground = 0u;
+
+    p3_game_step(&game, input_frame(&input, 0u));
+
+    EXPECT_TRUE(game.respawn_count == 0u);
+    EXPECT_TRUE(game.defeated_entities_mask == 1u);
+    EXPECT_TRUE(game.score == P3_ENEMY_STOMP_SCORE);
+    EXPECT_TRUE(game.player_x == 32);
+    EXPECT_TRUE(game.player_y == 16);
+    EXPECT_TRUE(game.player_vy == P3_ENEMY_STOMP_BOUNCE_VELOCITY);
+    EXPECT_TRUE(game.player_on_ground == 0u);
+}
+
+static void test_game_loaded_level_stomps_springer_hop(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3Input input = {0u, 0u, 0u};
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    configure_moving_hazard_level(&level, "springer");
+    level.tile_span_count = 0u;
+    level.tile_cell_count = 0u;
+    level.entities[0].x = 1u;
+    level.entities[0].y = 4u;
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    game.frame = (P3_SPRINGER_HOP_PERIOD_FRAMES / 2u) - 1u;
+    game.player_x = 16;
+    game.player_y = 16;
+    game.player_vy = 9;
+    game.player_on_ground = 0u;
+
+    p3_game_step(&game, input_frame(&input, 0u));
+
+    EXPECT_TRUE(game.respawn_count == 0u);
+    EXPECT_TRUE(game.defeated_entities_mask == 1u);
+    EXPECT_TRUE(game.score == P3_ENEMY_STOMP_SCORE);
+    EXPECT_TRUE(game.player_y == 24);
+    EXPECT_TRUE(game.player_vy == P3_ENEMY_STOMP_BOUNCE_VELOCITY);
+}
+
+static void test_game_loaded_level_stomps_swooper_weave(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3Input input = {0u, 0u, 0u};
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    configure_moving_hazard_level(&level, "swooper");
+    level.tile_span_count = 0u;
+    level.tile_cell_count = 0u;
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    game.frame = (P3_SWOOPER_WEAVE_PERIOD_FRAMES / 2u) - 1u;
+    game.player_x = 32;
+    game.player_y = 24;
+    game.player_vy = 9;
+    game.player_on_ground = 0u;
+
+    p3_game_step(&game, input_frame(&input, 0u));
+
+    EXPECT_TRUE(game.respawn_count == 0u);
+    EXPECT_TRUE(game.defeated_entities_mask == 1u);
+    EXPECT_TRUE(game.score == P3_ENEMY_STOMP_SCORE);
+    EXPECT_TRUE(game.player_y == 32);
+    EXPECT_TRUE(game.player_vy == P3_ENEMY_STOMP_BOUNCE_VELOCITY);
+}
+
 static void test_game_loaded_level_hazard_respawns_at_checkpoint_preserving_state(void)
 {
     TestLevelPayloads payloads;
@@ -3064,6 +3156,9 @@ int main(void)
     test_game_loaded_level_swooper_weave_contact();
     test_game_loaded_level_star_suppresses_moving_hazard();
     test_game_render_loaded_moving_hazard_entities();
+    test_game_loaded_level_stomps_ground_hazard();
+    test_game_loaded_level_stomps_springer_hop();
+    test_game_loaded_level_stomps_swooper_weave();
     test_game_loaded_level_hazard_respawns_at_checkpoint_preserving_state();
     test_game_loaded_level_non_hazard_overlap_does_not_respawn();
     test_game_loaded_level_star_bone_suppresses_hazards_until_expiry();

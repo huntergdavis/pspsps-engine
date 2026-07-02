@@ -139,6 +139,21 @@ static void mark_entity_activated(P3Game *game, uint16_t index)
     }
 }
 
+static int entity_is_defeated(const P3Game *game, uint16_t index)
+{
+    if (index >= 64u) {
+        return 0;
+    }
+    return (game->defeated_entities_mask & (UINT64_C(1) << index)) != 0u;
+}
+
+static void mark_entity_defeated(P3Game *game, uint16_t index)
+{
+    if (index < 64u) {
+        game->defeated_entities_mask |= (UINT64_C(1) << index);
+    }
+}
+
 static int16_t player_right_x(const P3Game *game)
 {
     return (int16_t)(game->player_x + P3_PLAYER_COLLISION_W - 1);
@@ -212,6 +227,11 @@ static int entity_kind_is_hazard(const char *kind)
            strcmp(kind, "springer") == 0 ||
            strcmp(kind, "rollo") == 0 ||
            strcmp(kind, "swooper") == 0;
+}
+
+static int entity_kind_is_stompable_hazard(const char *kind)
+{
+    return entity_kind_is_hazard(kind) && strcmp(kind, "prickle") != 0;
 }
 
 static int entity_kind_uses_ground_patrol(const char *kind)
@@ -346,21 +366,6 @@ static int positioned_entity_overlaps_player(const P3Game *game, int16_t entity_
            game->player_x <= entity_right &&
            player_bottom_y(game) >= entity_top &&
            game->player_y <= entity_bottom;
-}
-
-static int loaded_entity_overlaps_player_at(
-    const P3Game *game,
-    const P3LevelEntity *entity,
-    const char *kind,
-    uint16_t index,
-    uint32_t frame
-)
-{
-    int16_t entity_x;
-    int16_t entity_y;
-
-    loaded_entity_position_at(game, entity, kind, index, frame, &entity_x, &entity_y);
-    return positioned_entity_overlaps_player(game, entity_x, entity_y);
 }
 
 static int goal_overlaps_player(const P3Game *game)
@@ -506,8 +511,11 @@ static void respawn_loaded_player(P3Game *game)
     update_camera(game);
 }
 
-static int respawn_if_loaded_hazard_overlap(P3Game *game)
+static int respawn_if_loaded_hazard_overlap(P3Game *game, int16_t previous_player_y)
 {
+    int16_t previous_foot_y;
+    int16_t current_foot_y;
+
     if (!game_has_loaded_level(game)) {
         return 0;
     }
@@ -515,13 +523,35 @@ static int respawn_if_loaded_hazard_overlap(P3Game *game)
         return 0;
     }
 
+    previous_foot_y = (int16_t)(previous_player_y + P3_PLAYER_COLLISION_H);
+    current_foot_y = (int16_t)(game->player_y + P3_PLAYER_COLLISION_H);
+
     for (uint16_t i = 0u; i < game->level->entity_count; i++) {
         const P3LevelEntity *entity = &game->level->entities[i];
         const char *kind = p3_level_entity_kind(game->level, entity->kind);
+        int16_t entity_x;
+        int16_t entity_y;
 
         if (!entity_kind_is_hazard(kind) ||
-            !loaded_entity_overlaps_player_at(game, entity, kind, i, game->frame + 1u)) {
+            entity_is_defeated(game, i)) {
             continue;
+        }
+
+        loaded_entity_position_at(game, entity, kind, i, game->frame + 1u, &entity_x, &entity_y);
+        if (!positioned_entity_overlaps_player(game, entity_x, entity_y)) {
+            continue;
+        }
+
+        if (entity_kind_is_stompable_hazard(kind) &&
+            current_foot_y > previous_foot_y &&
+            previous_foot_y <= entity_y &&
+            current_foot_y >= entity_y) {
+            mark_entity_defeated(game, i);
+            add_pickup_reward(game, P3_ENEMY_STOMP_SCORE, 0u);
+            game->player_y = (int16_t)(entity_y - P3_PLAYER_COLLISION_H);
+            game->player_vy = P3_ENEMY_STOMP_BOUNCE_VELOCITY;
+            game->player_on_ground = 0u;
+            return 0;
         }
 
         respawn_loaded_player(game);
@@ -995,6 +1025,7 @@ void p3_game_set_level(P3Game *game, const P3Level *level)
         game->level = 0;
         game->collected_entities_mask = 0u;
         game->activated_entities_mask = 0u;
+        game->defeated_entities_mask = 0u;
         game->goal_reached = 0u;
         game->completion_frame = 0u;
         game->respawn_count = 0u;
@@ -1010,6 +1041,7 @@ void p3_game_set_level(P3Game *game, const P3Level *level)
     game->level = level;
     game->collected_entities_mask = 0u;
     game->activated_entities_mask = 0u;
+    game->defeated_entities_mask = 0u;
     game->goal_reached = 0u;
     game->completion_frame = 0u;
     game->respawn_count = 0u;
@@ -1027,6 +1059,8 @@ void p3_game_set_level(P3Game *game, const P3Level *level)
 
 void p3_game_step(P3Game *game, const P3Input *input)
 {
+    int16_t previous_player_y = game->player_y;
+
     if (game_has_loaded_level(game) && game->star_frames > 0u) {
         game->star_frames--;
     }
@@ -1125,7 +1159,7 @@ void p3_game_step(P3Game *game, const P3Input *input)
     update_camera(game);
     update_loaded_checkpoint(game);
     collect_loaded_items(game);
-    if (!respawn_if_loaded_hazard_overlap(game)) {
+    if (!respawn_if_loaded_hazard_overlap(game, previous_player_y)) {
         update_loaded_goal(game);
     }
     respawn_if_below_loaded_level(game);
@@ -1275,6 +1309,7 @@ uint32_t p3_game_state_hash(const P3Game *game)
     if (game_has_loaded_level(game)) {
         hash = hash_u64(hash, game->collected_entities_mask);
         hash = hash_u64(hash, game->activated_entities_mask);
+        hash = hash_u64(hash, game->defeated_entities_mask);
         hash = hash_byte(hash, game->goal_reached);
         hash = hash_byte(hash, game->flutter_unlocked);
         hash = hash_u32(hash, game->completion_frame);
