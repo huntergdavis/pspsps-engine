@@ -116,6 +116,15 @@ static void go_options(P3Shell *shell)
     reset_idle(shell);
 }
 
+static void start_gameplay(P3Shell *shell)
+{
+    p3_game_init(&shell->game);
+    apply_save_settings(shell);
+    apply_level(shell);
+    shell->state = P3_SHELL_GAMEPLAY;
+    reset_idle(shell);
+}
+
 static void enter_attract(P3Shell *shell)
 {
     shell->state = P3_SHELL_ATTRACT;
@@ -413,11 +422,8 @@ void p3_shell_step(P3Shell *shell, const P3Input *input)
             shell_play_sfx(shell, P3_AUDIO_SFX_UI_CONFIRM);
             switch (shell->menu_item) {
             case P3_MENU_START_GAME:
-                p3_game_init(&shell->game);
-                apply_save_settings(shell);
-                apply_level(shell);
-                shell->state = P3_SHELL_GAMEPLAY;
-                break;
+                start_gameplay(shell);
+                return;
             case P3_MENU_LOAD_GAME:
                 go_save_load(shell);
                 return;
@@ -457,6 +463,22 @@ void p3_shell_step(P3Shell *shell, const P3Input *input)
         return;
 
     case P3_SHELL_RUN_COMPLETE:
+        if ((input->pressed & P3_BUTTON_CROSS) != 0u) {
+            shell->state = P3_SHELL_HIGH_SCORES;
+            shell_play_sfx(shell, P3_AUDIO_SFX_UI_CONFIRM);
+            reset_idle(shell);
+            return;
+        }
+        if ((input->pressed & P3_BUTTON_START) != 0u) {
+            shell_play_sfx(shell, P3_AUDIO_SFX_UI_CONFIRM);
+            start_gameplay(shell);
+            return;
+        }
+        if ((input->pressed & P3_BUTTON_CIRCLE) != 0u) {
+            shell_play_sfx(shell, P3_AUDIO_SFX_UI_BACK);
+            go_title(shell);
+            return;
+        }
         reset_idle(shell);
         return;
 

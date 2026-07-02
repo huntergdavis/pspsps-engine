@@ -1102,6 +1102,72 @@ static void test_shell_goal_completion_clamps_score(void)
     }
 }
 
+static void test_shell_completion_actions_route_and_audio(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Shell scores_shell;
+    P3Shell retry_shell;
+    P3Shell title_shell;
+    P3Shell muted_shell;
+    P3Input input = {0u, 0u, 0u};
+    P3AudioList audio;
+    CountingStorage counting = {0u, 0u};
+    P3Storage storage = {&counting, counting_load, counting_save};
+
+    make_goal_at_spawn_level(&payloads, &level);
+
+    p3_shell_init_with_storage(&scores_shell, &storage);
+    scores_shell.state = P3_SHELL_RUN_COMPLETE;
+    p3_shell_step(&scores_shell, input_frame(&input, P3_BUTTON_CROSS));
+    p3_shell_build_audio_list(&scores_shell, &audio);
+    EXPECT_TRUE(scores_shell.state == P3_SHELL_HIGH_SCORES);
+    EXPECT_TRUE(audio_contains_event(&audio, P3_AUDIO_SFX_UI_CONFIRM));
+    EXPECT_TRUE(counting.loads == 0u);
+    EXPECT_TRUE(counting.saves == 0u);
+
+    input_frame(&input, 0u);
+    p3_shell_init_with_storage(&retry_shell, &storage);
+    p3_shell_set_level(&retry_shell, &level);
+    retry_shell.state = P3_SHELL_RUN_COMPLETE;
+    retry_shell.game.frame = 77u;
+    retry_shell.game.score = 4321u;
+    retry_shell.game.goal_reached = 1u;
+    p3_shell_step(&retry_shell, input_frame(&input, P3_BUTTON_START));
+    p3_shell_build_audio_list(&retry_shell, &audio);
+    EXPECT_TRUE(retry_shell.state == P3_SHELL_GAMEPLAY);
+    EXPECT_TRUE(retry_shell.game.level == &level);
+    EXPECT_TRUE(retry_shell.game.frame == 0u);
+    EXPECT_TRUE(retry_shell.game.score == 0u);
+    EXPECT_TRUE(retry_shell.game.goal_reached == 0u);
+    EXPECT_TRUE(retry_shell.game.player_x == 16);
+    EXPECT_TRUE(retry_shell.game.player_y == 32);
+    EXPECT_TRUE(audio_contains_event(&audio, P3_AUDIO_SFX_UI_CONFIRM));
+    EXPECT_TRUE(counting.loads == 0u);
+    EXPECT_TRUE(counting.saves == 0u);
+
+    input_frame(&input, 0u);
+    p3_shell_init_with_storage(&title_shell, &storage);
+    title_shell.state = P3_SHELL_RUN_COMPLETE;
+    title_shell.menu_item = P3_MENU_OPTIONS;
+    p3_shell_step(&title_shell, input_frame(&input, P3_BUTTON_CIRCLE));
+    p3_shell_build_audio_list(&title_shell, &audio);
+    EXPECT_TRUE(title_shell.state == P3_SHELL_TITLE);
+    EXPECT_TRUE(title_shell.menu_item == P3_MENU_START_GAME);
+    EXPECT_TRUE(audio_contains_event(&audio, P3_AUDIO_SFX_UI_BACK));
+    EXPECT_TRUE(counting.loads == 0u);
+    EXPECT_TRUE(counting.saves == 0u);
+
+    input_frame(&input, 0u);
+    p3_shell_init(&muted_shell);
+    muted_shell.state = P3_SHELL_RUN_COMPLETE;
+    muted_shell.save.settings.sound_muted = 1u;
+    p3_shell_step(&muted_shell, input_frame(&input, P3_BUTTON_CROSS));
+    p3_shell_build_audio_list(&muted_shell, &audio);
+    EXPECT_TRUE(muted_shell.state == P3_SHELL_HIGH_SCORES);
+    EXPECT_TRUE(audio.count == 0u);
+}
+
 static void test_shell_attract_goal_does_not_insert_score(void)
 {
     TestLevelPayloads payloads;
@@ -4400,6 +4466,7 @@ int main(void)
     test_shell_start_game_uses_installed_level();
     test_shell_goal_completion_routes_to_run_complete();
     test_shell_goal_completion_clamps_score();
+    test_shell_completion_actions_route_and_audio();
     test_shell_attract_goal_does_not_insert_score();
     test_shell_audio_forwards_gameplay_jump();
     test_shell_audio_forwards_goal_before_completion();
