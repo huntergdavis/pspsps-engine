@@ -1,16 +1,16 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-17 implemented and headless-verified.
+Status: Milestones 0-17 implemented and headless-verified; Milestone 18 in progress.
 
 Current pass scope:
 
-- Gameplay now treats loaded levels as world-space data wider than one screen,
-  with player bounds and a deterministic horizontal camera.
-- The existing tiny hardcoded scene remains a no-camera fallback if the level
-  bundle is missing or fails validation.
+- Core shell will own a Select-toggle debug overlay whose text commands are part
+  of deterministic render-list hashing.
+- Platform-specific memory/VRAM/fatal data will enter through explicit debug
+  stats fields instead of being invented by gameplay code.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: completed.
+Result: in progress.
 
 Latest headless verification:
 
@@ -602,3 +602,37 @@ Implemented runtime behavior:
   visible viewport commands are pushed.
 - Host tests cover narrow-level fallback camera zero, wide-level camera clamp,
   scrolled tile/entity/player screen positions, and no render-list overflow.
+
+## Milestone 18: Core Debug Overlay
+
+Goal: add a deterministic, host-tested debug overlay that can be toggled with
+Select, appears in render-list hashes, and gives PS1/runtime diagnostics a
+visual path without per-frame logging.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 18.1 | Milestone plan and red-team notes | Reviewable doc commit | `docs: plan core debug overlay` |
+| 18.2 | `P3Shell` owns overlay enabled state plus platform-fed debug stats | Host unit tests prove Select toggles overlay independently of gameplay | `core: add debug overlay state` |
+| 18.3 | Render-list builder appends overlay text for frame, tier, command count, memory high-water, VRAM pages, and fatal code | Host render/hash tests prove overlay commands appear and change hashes | `core: render debug overlay` |
+| 18.4 | Full headless validation evidence recorded | `./scripts/build-all.sh` | `docs: record core debug overlay` |
+
+Red-team notes and resolutions:
+
+- Concern: overlay state could perturb gameplay simulation. Resolution: overlay
+  toggle lives in shell state, not `P3Game`, and only affects render-list
+  emission.
+- Concern: platform-only values like memory high-water and VRAM page use could
+  be faked in core. Resolution: core stores explicit debug stats provided by the
+  platform; default values are zero and host tests set known values.
+- Concern: overlay command count could recursively depend on itself. Resolution:
+  command count reports the count before overlay rows are appended.
+- Concern: Select already exits attract mode as "any button". Resolution: Select
+  toggles overlay first, and attract still exits on the same input after the
+  toggle path is recorded.
+- Concern: noisy logs could creep back in. Resolution: this slice adds visual
+  render commands only; no per-frame `printf` path is introduced.
+- Concern: emulator proof would conflict with the Johnny long-run test.
+  Resolution: verification remains host/Docker/headless only; DuckStation is not
+  launched.
