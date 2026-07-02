@@ -1,5 +1,35 @@
 #include "p3_shell.h"
 
+static P3FidelityTier shell_saved_tier(const P3SaveData *save)
+{
+    if (save->settings.default_tier >= (uint8_t)P3_FIDELITY_COUNT) {
+        return P3_FIDELITY_INDEXED;
+    }
+    return (P3FidelityTier)save->settings.default_tier;
+}
+
+static void apply_save_settings(P3Shell *shell)
+{
+    p3_game_set_fidelity_tier(&shell->game, shell_saved_tier(&shell->save));
+}
+
+static void boot_load_save(P3Shell *shell)
+{
+    P3SaveData loaded;
+
+    p3_save_defaults(&shell->save);
+    shell->storage_status = P3_STORAGE_NO_SAVE;
+
+    if (shell->storage != 0) {
+        shell->storage_status = p3_storage_load(shell->storage, &loaded);
+        if (shell->storage_status == P3_STORAGE_OK) {
+            shell->save = loaded;
+        }
+    }
+
+    apply_save_settings(shell);
+}
+
 static int state_can_idle_to_attract(P3ShellState state)
 {
     return state == P3_SHELL_TITLE ||
@@ -51,17 +81,26 @@ static void step_idle_timer(P3Shell *shell, const P3Input *input)
 
 void p3_shell_init(P3Shell *shell)
 {
+    p3_shell_init_with_storage(shell, 0);
+}
+
+void p3_shell_init_with_storage(P3Shell *shell, P3Storage *storage)
+{
     shell->state = P3_SHELL_BOOT;
     shell->menu_item = P3_MENU_START_GAME;
     shell->idle_frames = 0u;
     shell->attract_frames = 0u;
     p3_game_init(&shell->game);
+    p3_save_defaults(&shell->save);
+    shell->storage = storage;
+    shell->storage_status = P3_STORAGE_NO_SAVE;
 }
 
 void p3_shell_step(P3Shell *shell, const P3Input *input)
 {
     switch (shell->state) {
     case P3_SHELL_BOOT:
+        boot_load_save(shell);
         go_title(shell);
         return;
 
@@ -93,6 +132,7 @@ void p3_shell_step(P3Shell *shell, const P3Input *input)
             switch (shell->menu_item) {
             case P3_MENU_START_GAME:
                 p3_game_init(&shell->game);
+                apply_save_settings(shell);
                 shell->state = P3_SHELL_GAMEPLAY;
                 break;
             case P3_MENU_LOAD_GAME:
@@ -152,6 +192,11 @@ void p3_shell_step(P3Shell *shell, const P3Input *input)
     }
 
     step_idle_timer(shell, input);
+}
+
+P3StorageStatus p3_shell_last_storage_status(const P3Shell *shell)
+{
+    return shell->storage_status;
 }
 
 const char *p3_shell_state_name(P3ShellState state)

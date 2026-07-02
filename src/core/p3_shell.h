@@ -4,6 +4,8 @@
 #include "p3_game.h"
 #include "p3_input.h"
 #include "p3_render.h"
+#include "p3_save.h"
+#include "p3_storage.h"
 
 #include <stdint.h>
 
@@ -36,11 +38,16 @@ typedef struct P3Shell {
     uint32_t idle_frames;
     uint32_t attract_frames;
     P3Game game;
+    P3SaveData save;
+    P3Storage *storage;
+    P3StorageStatus storage_status;
 } P3Shell;
 
 void p3_shell_init(P3Shell *shell);
+void p3_shell_init_with_storage(P3Shell *shell, P3Storage *storage);
 void p3_shell_step(P3Shell *shell, const P3Input *input);
 void p3_shell_build_render_list(const P3Shell *shell, P3RenderList *out);
 const char *p3_shell_state_name(P3ShellState state);
+P3StorageStatus p3_shell_last_storage_status(const P3Shell *shell);
 
 #endif

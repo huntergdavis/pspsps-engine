@@ -94,6 +94,70 @@ static void test_shell_title_menu_gameplay_pause(void)
     EXPECT_TRUE(shell.state == P3_SHELL_TITLE);
 }
 
+static void test_shell_boot_loads_save_data(void)
+{
+    P3StorageFake fake;
+    P3Storage storage;
+    P3SaveData save;
+    P3Shell shell;
+    P3Input input = {0u, 0u, 0u};
+
+    p3_storage_fake_init(&fake);
+    storage = p3_storage_fake_as_storage(&fake);
+    p3_save_defaults(&save);
+    save.settings.default_tier = (uint8_t)P3_FIDELITY_MONO;
+    save.settings.difficulty = 7u;
+    EXPECT_TRUE(p3_scores_insert(&save.scores, 1200, "AAA"));
+    EXPECT_TRUE(p3_storage_save(&storage, &save) == P3_STORAGE_OK);
+
+    p3_shell_init_with_storage(&shell, &storage);
+    p3_shell_step(&shell, input_frame(&input, 0u));
+
+    EXPECT_TRUE(shell.state == P3_SHELL_TITLE);
+    EXPECT_TRUE(p3_shell_last_storage_status(&shell) == P3_STORAGE_OK);
+    EXPECT_TRUE(shell.save.settings.default_tier == (uint8_t)P3_FIDELITY_MONO);
+    EXPECT_TRUE(shell.save.settings.difficulty == 7u);
+    EXPECT_TRUE(shell.save.scores.count == 1u);
+    EXPECT_TRUE(shell.game.fidelity_tier == P3_FIDELITY_MONO);
+}
+
+static void test_shell_boot_load_statuses_keep_defaults(void)
+{
+    P3StorageFake fake;
+    P3Storage storage;
+    P3SaveData save;
+    P3Shell shell;
+    P3Input input = {0u, 0u, 0u};
+
+    p3_shell_init(&shell);
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    EXPECT_TRUE(p3_shell_last_storage_status(&shell) == P3_STORAGE_NO_SAVE);
+    EXPECT_TRUE(shell.game.fidelity_tier == P3_FIDELITY_INDEXED);
+
+    p3_storage_fake_init(&fake);
+    storage = p3_storage_fake_as_storage(&fake);
+    p3_shell_init_with_storage(&shell, &storage);
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    EXPECT_TRUE(p3_shell_last_storage_status(&shell) == P3_STORAGE_NO_SAVE);
+    EXPECT_TRUE(shell.save.scores.count == 0u);
+    EXPECT_TRUE(shell.game.fidelity_tier == P3_FIDELITY_INDEXED);
+
+    p3_save_defaults(&save);
+    EXPECT_TRUE(p3_scores_insert(&save.scores, 900, "BAD"));
+    EXPECT_TRUE(p3_storage_save(&storage, &save) == P3_STORAGE_OK);
+    p3_storage_fake_corrupt(&fake);
+    p3_shell_init_with_storage(&shell, &storage);
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    EXPECT_TRUE(p3_shell_last_storage_status(&shell) == P3_STORAGE_CORRUPT);
+    EXPECT_TRUE(shell.save.scores.count == 0u);
+
+    fake.fail_load = 1;
+    p3_shell_init_with_storage(&shell, &storage);
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    EXPECT_TRUE(p3_shell_last_storage_status(&shell) == P3_STORAGE_FAILED);
+    EXPECT_TRUE(shell.save.scores.count == 0u);
+}
+
 static void test_shell_menu_routes(void)
 {
     P3Shell shell;
@@ -438,6 +502,8 @@ int main(void)
     test_version_string();
     test_input_edges();
     test_shell_title_menu_gameplay_pause();
+    test_shell_boot_loads_save_data();
+    test_shell_boot_load_statuses_keep_defaults();
     test_shell_menu_routes();
     test_shell_attract_timeout_and_exit();
     test_shell_render_hashes();
