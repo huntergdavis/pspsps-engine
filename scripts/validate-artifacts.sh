@@ -24,6 +24,15 @@ require_text() {
     fi
 }
 
+reject_text() {
+    local pattern="$1"
+    local path="$2"
+    if grep -q "$pattern" "$path"; then
+        echo "unexpected '$pattern' in $path" >&2
+        exit 1
+    fi
+}
+
 require_max() {
     local label="$1"
     local value="$2"
@@ -63,15 +72,17 @@ if [ -f build-ps1/pspsps.map ]; then
     require_text "p3_shell_step" build-ps1/pspsps.map
     require_text "p3_game_step" build-ps1/pspsps.map
     require_text "p3_ps1_assets_upload" build-ps1/pspsps.map
+    require_text "p3_ps1_assets_load_from_cd" build-ps1/pspsps.map
     require_text "p3_p2d_parse_header" build-ps1/pspsps.map
     require_text "p3_ps1_cd_probe_bundles" build-ps1/pspsps.map
     require_text "p3_ps1_cd_probe_init" build-ps1/pspsps.map
+    require_text "p3_ps1_cd_read_common_chunk" build-ps1/pspsps.map
     require_text "p3_ps1_storage_as_storage" build-ps1/pspsps.map
     require_text "p3_ps1_storage_init" build-ps1/pspsps.map
     require_text "p3_ps1_spi_create_request" build-ps1/pspsps.map
     require_text "p3_ps1_spi_set_poll_rate" build-ps1/pspsps.map
-    require_text "p3_ps1_sprite_atlas_words" build-ps1/pspsps.map
-    require_text "p3_ps1_sprite_clut_words" build-ps1/pspsps.map
+    reject_text "p3_ps1_sprite_atlas_words" build-ps1/pspsps.map
+    reject_text "p3_ps1_sprite_clut_words" build-ps1/pspsps.map
 fi
 
 python3 - <<'PY'
