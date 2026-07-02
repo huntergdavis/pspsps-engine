@@ -1,7 +1,6 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-27 implemented and headless-verified; Milestone 28 in
-progress.
+Status: Milestones 0-28 implemented and headless-verified.
 
 Current pass scope:
 
@@ -11,7 +10,7 @@ Current pass scope:
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: in progress.
+Result: completed.
 
 Latest headless verification:
 
@@ -30,7 +29,7 @@ Passed:
   storage/SPI symbols, tile collision helper symbols, sprite VRAM budget, and
   text/data/bss budget, plus `P2D` bundle headers/chunks/CRCs/budgets and PS1
   CD probe symbols.
-- Latest PS1 ELF size: text 55780, data 30, bss 66736, total 122546 bytes.
+- Latest PS1 ELF size: text 56352, data 30, bss 66736, total 123118 bytes.
 - Latest sprite asset budget: 4 sprites, 46 frames, 23808-byte atlas, 128-byte
   CLUTs, 23936 bytes total VRAM.
 - Latest P2D bundle budget: `COMMON.P2D` 32768 bytes / 4 chunks,
@@ -1183,3 +1182,26 @@ Red-team notes and resolutions:
 - Concern: emulator proof would conflict with the Johnny long-run test.
   Resolution: verification remains host/Docker/headless only; DuckStation is
   not launched.
+
+Implemented runtime behavior:
+
+- Loaded-level gameplay now classifies `prickle`, `boneling`, `chaser`,
+  `springer`, `rollo`, and `swooper` as static contact hazards.
+- Hazard overlap uses the same 16x16 entity/player AABB convention as pickups,
+  checkpoints, and goals.
+- Hazard contact reuses the existing loaded-level respawn path, increments the
+  respawn counter, resets player position/velocity/floor state/camera, and
+  preserves score, treats, collected pickups, activated questions, active
+  checkpoint, and goal state.
+- Checkpoint activation runs before hazard contact, so a same-frame
+  checkpoint/hazard overlap respawns at the newly activated checkpoint.
+- Hazard contact runs before goal completion, so a same-frame hazard/goal
+  overlap cannot complete the run.
+- Non-hazard overlap remains non-punitive for pickups, questions, trampolines,
+  lifts, and powerup-like entity ids.
+- No-level gameplay skips hazard contact and keeps the existing no-level replay
+  hash assertions.
+- Host tests cover all imported hazard ids, checkpoint-before-hazard ordering,
+  state preservation after hazard respawn, and non-hazard overlap.
+- Full headless validation passed with host tests, Docker PS1 build, CD image
+  generation, and artifact validation; DuckStation was not launched.
