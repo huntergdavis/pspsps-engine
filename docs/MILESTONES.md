@@ -1,6 +1,6 @@
 # pspsps engine implementation milestones
 
-Status: active implementation ledger.
+Status: Milestones 0-7 implemented and headless-verified.
 
 Current pass scope:
 
@@ -10,6 +10,23 @@ Current pass scope:
   state, render commands, player control, fidelity tier switching, and shell
   flow.
 - Keep validation headless-only; do not launch DuckStation during this pass.
+
+Result: completed.
+
+Latest headless verification:
+
+```sh
+./scripts/build-all.sh
+```
+
+Passed:
+
+- Host CTest suite: `p3_unit_tests` and `assetc_initial_sprites`.
+- Docker PS1 build: `build-ps1/pspsps.exe`.
+- Docker CD image generation: `pspsps.bin` and `pspsps.cue`.
+- Artifact validator: executable/image layout checks.
+
+DuckStation was not launched.
 
 Policy:
 
