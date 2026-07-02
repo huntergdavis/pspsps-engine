@@ -1,16 +1,17 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-10 implemented and headless-verified.
+Status: Milestones 0-10 implemented and headless-verified; Milestone 11 in
+progress.
 
 Current pass scope:
 
-- Core shell persistence wiring is complete: boot-load, save/load menu actions,
-  high-score display, and fidelity options all run through tested core services.
-- PS1 memory-card IO remains the next backend slice; the PS1 runtime still uses
-  a `NULL` storage backend and defaults safely.
+- Build the PS1 memory-card backend behind `P3Storage`, using the Johnny SPI
+  lesson instead of BIOS card-file APIs.
+- Keep all verification headless: compile, link, map-symbol, and artifact gates
+  only.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: completed.
+Result: in progress.
 
 Latest headless verification:
 
@@ -252,3 +253,42 @@ Implemented runtime behavior:
   persists the selected tier in save settings.
 - Headless validation still builds the PS1 executable and CD image without
   launching DuckStation.
+
+## Milestone 11: PS1 Memory-Card Backend
+
+Goal: make the core save/load shell use a real PS1 memory-card backend while
+preserving deterministic core logic and avoiding the controller/card SPI
+conflict Johnny exposed.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 11.1 | Milestone plan and red-team notes | Reviewable doc commit | `docs: plan ps1 memory card backend` |
+| 11.2 | Ported SPI/memcard lessons in repo skill docs | Skill doc names queue, slow poll, sector/frame rules | `skills: document ps1 memcard backend` |
+| 11.3 | Queued PS1 SPI service with 140-byte request capacity | Docker PS1 build compiles service | `ps1: add queued spi service` |
+| 11.4 | Controller input refactored onto queued SPI service | Docker PS1 build still links input symbols | `ps1: route input through spi service` |
+| 11.5 | PS1 `P3Storage` backend reads/writes one memory-card block | Docker PS1 build links backend symbols | `ps1: add memory card storage backend` |
+| 11.6 | PS1 runtime passes storage backend into `P3Shell` | Artifact validator checks storage symbols | `ps1: wire memory card storage` |
+| 11.7 | Full headless validation evidence recorded | `./scripts/build-all.sh` | `docs: record ps1 memory card milestone` |
+
+Red-team notes and resolutions:
+
+- Concern: BIOS memory-card APIs can install handlers that fight the custom
+  controller poller. Resolution: do not use `InitCARD`, `_bu_init`, or BIOS file
+  APIs; use a queued SIO/SPI service for both pads and card sectors.
+- Concern: current controller SPI path only supports 36-byte pad packets.
+  Resolution: first promote it to a 140-byte queued SPI service before any card
+  calls exist.
+- Concern: memory-card transfers are longer than a controller poll tick.
+  Resolution: bracket each card operation with a reduced poll rate, then restore
+  the normal pad poll rate.
+- Concern: card save data could depend on compiler struct layout. Resolution:
+  the card frame stores the existing explicit `P3SV` byte stream at a fixed
+  offset inside a standard one-block `SC` memory-card frame.
+- Concern: no-card, no-save, corrupt, and write-failure paths could trap the
+  player. Resolution: backend maps them to `P3StorageStatus`; the already-wired
+  Save/Load menu renders the status and offers Continue.
+- Concern: emulator-only proof would conflict with the Johnny long-run test on
+  this machine. Resolution: validation remains Docker/headless only; no
+  DuckStation launch.
