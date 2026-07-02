@@ -11,6 +11,9 @@
 #define P3_AUDIO_SFX_PICKUP "pickup"
 #define P3_AUDIO_SFX_RESPAWN "respawn"
 #define P3_AUDIO_SFX_STOMP "stomp"
+#define P3_AUDIO_SFX_UI_BACK "ui_back"
+#define P3_AUDIO_SFX_UI_CONFIRM "ui_confirm"
+#define P3_AUDIO_SFX_UI_MOVE "ui_move"
 
 typedef enum P3AudioEventType {
     P3_AUDIO_SFX = 0

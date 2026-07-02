@@ -1003,6 +1003,95 @@ static void test_shell_audio_forwards_attract_replay_jump(void)
     EXPECT_TRUE(audio_contains_event(&audio, P3_AUDIO_SFX_JUMP));
 }
 
+static void test_shell_ui_audio_menu_move_confirm_back_and_idle(void)
+{
+    P3Shell shell;
+    P3Input input = {0u, 0u, 0u};
+    P3AudioList audio;
+
+    p3_shell_init(&shell);
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    p3_shell_build_audio_list(&shell, &audio);
+    EXPECT_TRUE(audio.count == 0u);
+
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CROSS));
+    p3_shell_build_audio_list(&shell, &audio);
+    EXPECT_TRUE(shell.state == P3_SHELL_MAIN_MENU);
+    EXPECT_TRUE(audio.count == 1u);
+    EXPECT_TRUE(audio_contains_event(&audio, P3_AUDIO_SFX_UI_CONFIRM));
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    p3_shell_build_audio_list(&shell, &audio);
+    EXPECT_TRUE(audio.count == 0u);
+
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_DOWN));
+    p3_shell_build_audio_list(&shell, &audio);
+    EXPECT_TRUE(shell.menu_item == P3_MENU_LOAD_GAME);
+    EXPECT_TRUE(audio.count == 1u);
+    EXPECT_TRUE(audio_contains_event(&audio, P3_AUDIO_SFX_UI_MOVE));
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CIRCLE));
+    p3_shell_build_audio_list(&shell, &audio);
+    EXPECT_TRUE(shell.state == P3_SHELL_TITLE);
+    EXPECT_TRUE(audio.count == 1u);
+    EXPECT_TRUE(audio_contains_event(&audio, P3_AUDIO_SFX_UI_BACK));
+}
+
+static void test_shell_ui_audio_save_load_action_and_options(void)
+{
+    P3Shell shell;
+    P3Input input = {0u, 0u, 0u};
+    P3AudioList audio;
+
+    p3_shell_init(&shell);
+    shell.state = P3_SHELL_SAVE_LOAD;
+
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CROSS));
+    p3_shell_build_audio_list(&shell, &audio);
+    EXPECT_TRUE(p3_shell_last_storage_status(&shell) == P3_STORAGE_FAILED);
+    EXPECT_TRUE(audio.count == 1u);
+    EXPECT_TRUE(audio_contains_event(&audio, P3_AUDIO_SFX_UI_CONFIRM));
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_DOWN));
+    p3_shell_build_audio_list(&shell, &audio);
+    EXPECT_TRUE(shell.save_menu_item == P3_SAVE_MENU_LOAD);
+    EXPECT_TRUE(audio.count == 1u);
+    EXPECT_TRUE(audio_contains_event(&audio, P3_AUDIO_SFX_UI_MOVE));
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    shell.state = P3_SHELL_OPTIONS;
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CIRCLE));
+    p3_shell_build_audio_list(&shell, &audio);
+    EXPECT_TRUE(shell.state == P3_SHELL_MAIN_MENU);
+    EXPECT_TRUE(audio.count == 1u);
+    EXPECT_TRUE(audio_contains_event(&audio, P3_AUDIO_SFX_UI_BACK));
+}
+
+static void test_shell_ui_audio_pause_resume(void)
+{
+    P3Shell shell;
+    P3Input input = {0u, 0u, 0u};
+    P3AudioList audio;
+
+    p3_shell_init(&shell);
+    shell.state = P3_SHELL_GAMEPLAY;
+
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_START));
+    p3_shell_build_audio_list(&shell, &audio);
+    EXPECT_TRUE(shell.state == P3_SHELL_PAUSE);
+    EXPECT_TRUE(audio.count == 1u);
+    EXPECT_TRUE(audio_contains_event(&audio, P3_AUDIO_SFX_UI_CONFIRM));
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_START));
+    p3_shell_build_audio_list(&shell, &audio);
+    EXPECT_TRUE(shell.state == P3_SHELL_GAMEPLAY);
+    EXPECT_TRUE(audio.count == 1u);
+    EXPECT_TRUE(audio_contains_event(&audio, P3_AUDIO_SFX_UI_CONFIRM));
+}
+
 static void test_shell_vertical_slice_flow(void)
 {
     P3Shell shell;
@@ -4009,6 +4098,9 @@ int main(void)
     test_shell_audio_forwards_gameplay_jump();
     test_shell_audio_forwards_goal_before_completion();
     test_shell_audio_forwards_attract_replay_jump();
+    test_shell_ui_audio_menu_move_confirm_back_and_idle();
+    test_shell_ui_audio_save_load_action_and_options();
+    test_shell_ui_audio_pause_resume();
     test_shell_vertical_slice_flow();
     test_scores_higher_better_stable_ties();
     test_scores_capacity_and_lower_better();

@@ -37,6 +37,11 @@ static void copy_game_audio(P3Shell *shell)
     }
 }
 
+static void shell_play_sfx(P3Shell *shell, const char *id)
+{
+    (void)p3_audio_push_sfx(&shell->audio, id, P3_AUDIO_VOLUME_MAX, 0);
+}
+
 static void reset_attract_game(P3Shell *shell)
 {
     p3_game_init(&shell->game);
@@ -187,19 +192,23 @@ static void step_save_load(P3Shell *shell, const P3Input *input)
 {
     if ((input->pressed & P3_BUTTON_DOWN) != 0u) {
         shell->save_menu_item = (P3SaveMenuItem)((shell->save_menu_item + 1) % P3_SAVE_MENU_COUNT);
+        shell_play_sfx(shell, P3_AUDIO_SFX_UI_MOVE);
         reset_idle(shell);
         return;
     }
     if ((input->pressed & P3_BUTTON_UP) != 0u) {
         shell->save_menu_item = (P3SaveMenuItem)((shell->save_menu_item + P3_SAVE_MENU_COUNT - 1) % P3_SAVE_MENU_COUNT);
+        shell_play_sfx(shell, P3_AUDIO_SFX_UI_MOVE);
         reset_idle(shell);
         return;
     }
     if ((input->pressed & P3_BUTTON_CIRCLE) != 0u) {
+        shell_play_sfx(shell, P3_AUDIO_SFX_UI_BACK);
         go_main_menu(shell);
         return;
     }
     if ((input->pressed & P3_BUTTON_CROSS) != 0u) {
+        shell_play_sfx(shell, P3_AUDIO_SFX_UI_CONFIRM);
         switch (shell->save_menu_item) {
         case P3_SAVE_MENU_SAVE:
             shell->storage_status = p3_storage_save(shell->storage, &shell->save);
@@ -239,16 +248,19 @@ static void cycle_fidelity(P3Shell *shell, int direction)
 static void step_options(P3Shell *shell, const P3Input *input)
 {
     if ((input->pressed & P3_BUTTON_CIRCLE) != 0u) {
+        shell_play_sfx(shell, P3_AUDIO_SFX_UI_BACK);
         go_main_menu(shell);
         return;
     }
     if ((input->pressed & (P3_BUTTON_RIGHT | P3_BUTTON_DOWN | P3_BUTTON_CROSS)) != 0u) {
         cycle_fidelity(shell, 1);
+        shell_play_sfx(shell, P3_AUDIO_SFX_UI_MOVE);
         reset_idle(shell);
         return;
     }
     if ((input->pressed & (P3_BUTTON_LEFT | P3_BUTTON_UP)) != 0u) {
         cycle_fidelity(shell, -1);
+        shell_play_sfx(shell, P3_AUDIO_SFX_UI_MOVE);
         reset_idle(shell);
         return;
     }
@@ -279,6 +291,7 @@ static void step_attract(P3Shell *shell, const P3Input *input)
     P3Input replay;
 
     if (p3_input_any_pressed(input)) {
+        shell_play_sfx(shell, P3_AUDIO_SFX_UI_BACK);
         go_title(shell);
         return;
     }
@@ -329,6 +342,7 @@ void p3_shell_step(P3Shell *shell, const P3Input *input)
         if ((input->pressed & (P3_BUTTON_CROSS | P3_BUTTON_START)) != 0u) {
             shell->state = P3_SHELL_MAIN_MENU;
             shell->menu_item = P3_MENU_START_GAME;
+            shell_play_sfx(shell, P3_AUDIO_SFX_UI_CONFIRM);
             reset_idle(shell);
             return;
         }
@@ -337,19 +351,23 @@ void p3_shell_step(P3Shell *shell, const P3Input *input)
     case P3_SHELL_MAIN_MENU:
         if ((input->pressed & P3_BUTTON_DOWN) != 0u) {
             shell->menu_item = (P3MenuItem)((shell->menu_item + 1) % P3_MENU_COUNT);
+            shell_play_sfx(shell, P3_AUDIO_SFX_UI_MOVE);
             reset_idle(shell);
             return;
         }
         if ((input->pressed & P3_BUTTON_UP) != 0u) {
             shell->menu_item = (P3MenuItem)((shell->menu_item + P3_MENU_COUNT - 1) % P3_MENU_COUNT);
+            shell_play_sfx(shell, P3_AUDIO_SFX_UI_MOVE);
             reset_idle(shell);
             return;
         }
         if ((input->pressed & P3_BUTTON_CIRCLE) != 0u) {
+            shell_play_sfx(shell, P3_AUDIO_SFX_UI_BACK);
             go_title(shell);
             return;
         }
         if ((input->pressed & P3_BUTTON_CROSS) != 0u) {
+            shell_play_sfx(shell, P3_AUDIO_SFX_UI_CONFIRM);
             switch (shell->menu_item) {
             case P3_MENU_START_GAME:
                 p3_game_init(&shell->game);
@@ -381,6 +399,7 @@ void p3_shell_step(P3Shell *shell, const P3Input *input)
 
     case P3_SHELL_HIGH_SCORES:
         if ((input->pressed & P3_BUTTON_CIRCLE) != 0u) {
+            shell_play_sfx(shell, P3_AUDIO_SFX_UI_BACK);
             go_main_menu(shell);
             return;
         }
@@ -397,6 +416,7 @@ void p3_shell_step(P3Shell *shell, const P3Input *input)
     case P3_SHELL_GAMEPLAY:
         if ((input->pressed & P3_BUTTON_START) != 0u) {
             shell->state = P3_SHELL_PAUSE;
+            shell_play_sfx(shell, P3_AUDIO_SFX_UI_CONFIRM);
             reset_idle(shell);
             return;
         }
@@ -412,7 +432,9 @@ void p3_shell_step(P3Shell *shell, const P3Input *input)
     case P3_SHELL_PAUSE:
         if ((input->pressed & P3_BUTTON_START) != 0u) {
             shell->state = P3_SHELL_GAMEPLAY;
+            shell_play_sfx(shell, P3_AUDIO_SFX_UI_CONFIRM);
         } else if ((input->pressed & P3_BUTTON_CIRCLE) != 0u) {
+            shell_play_sfx(shell, P3_AUDIO_SFX_UI_BACK);
             go_title(shell);
             return;
         }
