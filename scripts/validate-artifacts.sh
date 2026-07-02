@@ -75,6 +75,9 @@ require_text "p3_storage_save(shell->storage, &shell->save)" src/core/p3_shell.c
 require_text "TRIANGLE OPTIONS" src/core/p3_shell.c
 require_text "options_return_state" src/core/p3_shell.h
 require_text "go_options(shell, P3_SHELL_PAUSE)" src/core/p3_shell.c
+require_text "P3_OPTIONS_MENU_DIFFICULTY" src/core/p3_shell.h
+require_text "DIFF HARD" src/core/p3_shell.c
+require_text "cycle_difficulty" src/core/p3_shell.c
 
 if [ -f build-ps1/pspsps.elf ]; then
     require_file build-ps1/pspsps.elf
