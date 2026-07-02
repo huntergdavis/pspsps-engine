@@ -37,9 +37,13 @@ require_max() {
 require_file build-ps1/pspsps.exe
 require_file pspsps.bin
 require_file pspsps.cue
+require_file src/ps1/generated/p3_ps1_sprite_assets.c
+require_file src/ps1/generated/p3_ps1_sprite_assets.h
+require_file tests/goldens/ps1_sprite_assets_manifest.json
 
 require_text "PSPSPS.EXE" config/ps1/SYSTEM.CNF
 require_text "PSPSPS.EXE" config/ps1/cd_layout.xml
+require_text "pspsps-ps1-sprite-assets-v1" tests/goldens/ps1_sprite_assets_manifest.json
 
 if [ -f build-ps1/pspsps.elf ]; then
     require_file build-ps1/pspsps.elf
@@ -51,7 +55,31 @@ if [ -f build-ps1/pspsps.map ]; then
     require_text "p3_ps1_input_read" build-ps1/pspsps.map
     require_text "p3_shell_step" build-ps1/pspsps.map
     require_text "p3_game_step" build-ps1/pspsps.map
+    require_text "p3_ps1_assets_upload" build-ps1/pspsps.map
+    require_text "p3_ps1_sprite_atlas_words" build-ps1/pspsps.map
+    require_text "p3_ps1_sprite_clut_words" build-ps1/pspsps.map
 fi
+
+python3 - <<'PY'
+import json
+from pathlib import Path
+
+manifest = json.loads(Path("tests/goldens/ps1_sprite_assets_manifest.json").read_text(encoding="utf-8"))
+stats = manifest["stats"]
+budgets = manifest["budgets"]
+if stats["vram_bytes"] > budgets["max_vram_bytes"]:
+    raise SystemExit(f"sprite VRAM budget exceeded: {stats['vram_bytes']} > {budgets['max_vram_bytes']}")
+if manifest["texture_vram"]["h"] > budgets["max_atlas_height"]:
+    raise SystemExit("sprite atlas height budget exceeded")
+if stats["frames"] > budgets["max_frames"]:
+    raise SystemExit("sprite frame budget exceeded")
+print(
+    "ps1 sprite assets: "
+    f"sprites={stats['sprites']} frames={stats['frames']} "
+    f"atlas={stats['atlas_bytes']}B clut={stats['clut_bytes']}B "
+    f"vram={stats['vram_bytes']}B"
+)
+PY
 
 if [ -f build-ps1/pspsps.elf ]; then
     # shellcheck source=./docker-common.sh
