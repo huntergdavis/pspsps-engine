@@ -42,7 +42,7 @@ wrong for PS1 hardware.
 | Math | Signed fixed-point, initially 16.16 for world values |
 | Rendering | PS1 GPU sprite/tile/primitive command packets |
 | Asset loading | Offline-converted PS1-ready bundles; no runtime PNG decoding |
-| Tests | Host replay harness first, emulator smoke second |
+| Tests | Docker-run host replay harness first; emulator smoke deferred/manual |
 | Memory policy | Region allocators; no general-purpose heap after boot |
 | Input baseline | Standard digital PlayStation controller |
 | Fidelity concept | Runtime-selectable render/asset tiers, not swappable terminal backends |
@@ -58,17 +58,38 @@ wrong for PS1 hardware.
 | What language? | C99 for runtime and shared core. |
 | What SDK? | PSn00bSDK, initially pinned to v0.24 in Docker. |
 | What build environment? | Docker, `linux/amd64`, Ubuntu 22.04, CMake, PSn00bSDK toolchain. |
-| What test strategy? | Host headless replay harness first; emulator smoke second. |
+| What test strategy? | Docker-run host headless replay harness first; emulator smoke deferred/manual. |
 | How do we avoid host/PS1 divergence? | Shared C99 core, fixed-point math, serialized hashes, no raw struct hashing. |
 | How are graphics degraded? | By swapping renderable asset tiers and optional cosmetic primitives. |
 | Does fidelity affect gameplay? | No. Collision, physics, input, RNG, and camera are tier-independent. |
 | What memory model? | Region allocators with map-file gates and runtime high-water checks. |
 | How are assets loaded? | Offline-built PS1-ready `P2D` bundles, preloaded for phase 1. |
+| Can we reuse scamper assets? | Yes. Scamper levels, sprite registry, Munchii frames, tile art, palettes, and scratch captures are bootstrap inputs to `assetc`. |
+| Does the engine include a title/menu shell? | Yes. Title screen, start menu, high scores, save/load prompts, and attract mode are engine services. |
+| What triggers attract mode? | 30 seconds of no input on the title/start menu. |
+| How are saves handled? | Through a platform memory-card service with host fakes and PS1 card implementation later. |
 | Is CD streaming required at launch? | No. Streaming is deferred until preload and deterministic play are proven. |
 | What controls are assumed? | Standard digital PS1 controller. |
 | Is audio in scope? | Small resident SFX banks in phase 1; long music/XA later. |
 | What is the first proof? | Bootable PS1 executable plus matching host replay for one tiny scene. |
 | Are there open design blockers? | No. Remaining questions are implementation measurements behind explicit gates. |
+
+## Current Test Constraint
+
+Do not launch DuckStation from this project while the Johnny PS1 headless
+long-run is active on this machine.
+
+For now, acceptance uses the headless Docker methodology:
+
+- Build the PS1 toolchain image.
+- Run host unit and replay tests inside Docker.
+- Build the PS-EXE inside Docker.
+- Build the CD image inside Docker.
+- Validate produced artifacts, map budgets, replay hashes, and generated logs
+  without opening an emulator.
+
+DuckStation remains useful later, but it is not part of the immediate gate and
+must stay manual until the Johnny run is clear.
 
 ## Goals
 
@@ -195,8 +216,9 @@ Planned scripts:
 | `scripts/build-ps1.sh [clean]` | Configures and builds PS-EXE in Docker |
 | `scripts/make-cd-image.sh` | Uses `mkpsxiso` with `config/ps1/cd_layout.xml` |
 | `scripts/run-host-tests.sh` | Builds and runs host unit and replay tests |
-| `scripts/run-emulator-smoke.sh` | Boots the CD image in DuckStation when available |
-| `scripts/build-all.sh` | Runs host tests, PS1 build, and CD image creation |
+| `scripts/validate-artifacts.sh` | Checks PS-EXE, CD image, map budgets, and expected generated outputs without launching an emulator |
+| `scripts/run-emulator-smoke.sh` | Later/manual: boots the CD image in DuckStation when available |
+| `scripts/build-all.sh` | Runs Docker host tests, PS1 build, CD image creation, and artifact validation |
 
 Docker policy:
 
@@ -377,7 +399,8 @@ Initial command budgets:
 | Active animation clips | 64 |
 
 These are conservative starting budgets. They should be raised only after map
-file checks and emulator/hardware measurements prove headroom.
+file checks, host replay metrics, and later emulator/hardware measurements prove
+headroom.
 
 ## Fidelity Tiers
 
@@ -415,6 +438,23 @@ choose whether the mechanic is exposed to players.
 
 Source assets live in `assets/raw/`. The PS1 never decodes those directly.
 
+Scamper-engine is the initial bootstrap source for content. The conversion path
+should ingest:
+
+- `engine/src/sprite.rs`: sprite registry, roles, dimensions, animation ids,
+  and glyph-frame data for critters/items.
+- `engine/src/munchii.rs`: Munchii player animation frames and palette mapping.
+- `engine/src/level/art.rs`: tile kind list, theme palettes, and procedural
+  16x16 tile patterns.
+- `games/supermunchii/levels/*.lvl`: authored level fixtures.
+- `games/supermunchii/slices.pack`: existing slice corpus for conversion tests.
+- `imported/lvl/**/*.lvl`: imported level fixtures for parser coverage, not
+  default shipping content.
+- `scratch/*.png`: visual references only; useful for checking scale and pose.
+
+These are source/reference inputs. The PS1 runtime still consumes only converted
+bundles, not Rust code, text level files, terminal glyph backends, or PNGs.
+
 The offline compiler in `tools/assetc/` produces:
 
 - Texture atlases in PS1-ready indexed formats.
@@ -424,6 +464,26 @@ The offline compiler in `tools/assetc/` produces:
 - Collision maps.
 - Audio banks.
 - A small table of contents for CD lookup.
+
+Scamper sprite conversion:
+
+- Parse or export the registry into an intermediate `sprites.json`.
+- Normalize every glyph frame to declared width/height.
+- Convert each glyph to opaque/transparent pixels using the sprite palette.
+- Build one or more 4bpp CLUT atlases for tier 4 and tier 3.
+- Build silhouette/block variants for tier 2 and tier 1 from the same frames.
+- Preserve sprite ids and animation names so existing level entity names remain
+  useful.
+- Fail conversion if any sprite exceeds declared dimensions, palette limits,
+  atlas budgets, or animation frame budgets.
+
+Scamper tile conversion:
+
+- Reimplement the final tile pattern output in `assetc` or export rendered 16x16
+  tiles from scamper during conversion.
+- Quantize each theme to PS1 CLUTs.
+- Preserve tile kind names used by `.lvl` files.
+- Produce collision metadata from tile kind, not from pixels.
 
 On-disc files use ISO-friendly uppercase 8.3 names:
 
@@ -518,6 +578,94 @@ Input data model:
 - Treat analog controllers as digital-compatible until a game explicitly opts
   into analog reads.
 
+## Game Shell
+
+The engine includes a reusable shell before gameplay. This is not game-specific
+glue. PS1 games need a stable no-mouse front end for boot, save, scores, and
+idle behavior.
+
+Shell states:
+
+| State | Purpose |
+| --- | --- |
+| Boot | Initialize platform, load common assets, attempt save load if enabled |
+| Title | Draw title treatment and prompt |
+| Main Menu | Start Game, Load Game, High Scores, Options |
+| Save Load | Memory card status, save, load, retry, continue without saving |
+| High Scores | Local score table, best times, or game-defined records |
+| Options | Sound, controls, difficulty, fidelity tier in dev builds |
+| Attract | Deterministic demo playback after title/menu idle timeout |
+| Gameplay | Active game scene |
+| Pause | Resume, restart, options, save if the game allows it, quit to title |
+
+Default flow:
+
+1. Boot common assets.
+2. Try to load saved settings and high scores from memory card.
+3. Show title.
+4. Cross opens Main Menu.
+5. Start Game begins a new session.
+6. No title/menu input for 30 seconds starts attract mode.
+7. Any button during attract mode returns to title.
+
+Attract mode:
+
+- Uses committed replay input, not live AI.
+- Runs through the normal core and renderer.
+- Must not mutate persistent high scores or save data.
+- Resets RNG seed at attract start.
+- Exits on any button press.
+- Returns to title after the replay ends or loops by explicit policy.
+
+Menu implementation rules:
+
+- Menus are fixed-timestep states, not blocking modal loops inside platform code.
+- Menus consume `pressed` edge input, not raw held input, except for deliberate
+  repeat handling.
+- Menus emit render commands like gameplay.
+- Text rendering uses the common font atlas.
+- Host replay tests cover state transitions and idle timeout.
+
+## Persistence, Memory Card, and High Scores
+
+Persistence is a platform service with a host fake and a PS1 implementation.
+
+Saved data initially includes:
+
+- Version and magic.
+- Settings: sound, default fidelity tier, difficulty, accessibility toggles.
+- High scores or best times.
+- Last selected level or campaign progress once games need it.
+- CRC over the payload.
+
+Save file policy:
+
+- One block initially, 8 KB budget.
+- Small fixed schema with explicit version migration.
+- No raw struct serialization across compiler targets.
+- Little-endian field encoding.
+- Corrupt save loads as "no valid save", not fatal.
+- No-card and full-card paths are user-visible menu statuses, not crashes.
+
+Memory-card implementation policy:
+
+- Host tests use an in-memory or file-backed fake.
+- PS1 implementation is isolated behind `P3Storage`.
+- Do not call card APIs directly from menu/gameplay state.
+- PS1 card access can temporarily adjust controller/SPI polling if needed,
+  following the Johnny lesson that card IO can interfere with pad polling.
+- Card operations report pending/success/failure status to the shell.
+- Gameplay does not block on save IO; phase 1 may perform synchronous saves only
+  from menu states where the UI can show a status.
+
+High scores:
+
+- Engine provides a fixed table type.
+- Games decide score semantics: points, time, distance, medals, or mixed records.
+- Insertions are deterministic and stable on ties.
+- Host tests cover sorting, tie behavior, serialization, corruption handling,
+  no-save fallback, and menu navigation.
+
 ## Headless Test Harness
 
 The primary headless harness is a host executable, not an emulator.
@@ -570,10 +718,20 @@ Hashing:
 
 ## Emulator and Hardware Verification
 
-The emulator path is a secondary gate that proves the PS1 build boots and the
-backend honors the core's command stream.
+The emulator path proves the PS1 build boots and the backend honors the core's
+command stream, but it is deferred while this machine is occupied by Johnny
+headless testing.
 
-DuckStation smoke test:
+Current gate:
+
+- Do not launch DuckStation.
+- Build PS-EXE and CD image in Docker.
+- Validate artifact existence, size, map budgets, CD layout, and embedded
+  milestone strings from scripts.
+- Trust host replay hashes for deterministic gameplay until emulator access is
+  available.
+
+Later/manual DuckStation smoke test:
 
 - Build PS-EXE.
 - Build CD image.
@@ -645,15 +803,22 @@ let platform code invade gameplay state.
 
 ## Build Acceptance Gates
 
-Before the first playable demo is considered done:
+Current no-emulator gate before the first playable demo is considered ready for
+manual emulator/hardware review:
 
 - `scripts/run-host-tests.sh` passes.
 - `scripts/build-ps1.sh clean` passes in Docker.
 - `scripts/make-cd-image.sh` produces a cue/bin pair.
-- Emulator smoke boots to first frame.
+- `scripts/validate-artifacts.sh` passes without launching an emulator.
 - Map parser reports memory under budget.
-- Host replay and PS1 replay use the same input script.
-- Debug overlay shows frame, tier, command count, and memory high-water.
+- Host replay and PS1 replay assets use the same input script.
+- Debug overlay commands appear in the render-list hash path.
+
+Deferred manual gate:
+
+- Emulator or hardware boots to first frame.
+- Debug overlay visibly shows frame, tier, command count, and memory high-water.
+- No per-frame logging is needed to diagnose the boot path.
 
 ## Milestones
 
@@ -665,14 +830,15 @@ Done when:
 - This design is committed.
 - Source, asset, tools, scripts, tests, config, and docs directories exist.
 
-### Milestone 1: Toolchain Boot
+### Milestone 1: Toolchain Build
 
 Done when:
 
 - Docker image builds.
 - Empty PS1 program builds.
-- CD image boots in DuckStation.
-- Fatal screen and one gated TTY token work.
+- CD image is generated and artifact validation passes without DuckStation.
+- Fatal-screen and gated-TTY code paths compile.
+- Host-side fatal callback test passes.
 
 ### Milestone 2: Shared Core
 
@@ -682,7 +848,20 @@ Done when:
 - Host unit tests cover fixed math and input edge detection.
 - Core can step a player controller with gravity and jump arcs.
 
-### Milestone 3: First Render Packet
+### Milestone 3: Shell Core
+
+Done when:
+
+- Title and main-menu state transitions are host-tested.
+- 30-second idle timeout enters attract mode.
+- Any button exits attract mode back to title.
+- High-score table insertion, tie handling, serialization, and corruption
+  fallback are host-tested.
+- Storage fake covers load success, no save, corrupt save, save failure, and
+  continue-without-save.
+- Shell emits render commands for title/menu/score/status screens.
+
+### Milestone 4: First Render Packet
 
 Done when:
 
@@ -690,7 +869,17 @@ Done when:
 - Host harness hashes render commands.
 - PS1 backend draws tile floor, HUD row, and one sprite at 320x240.
 
-### Milestone 4: Asset Pack
+### Milestone 5: Scamper Asset Import
+
+Done when:
+
+- `assetc` exports or parses scamper sprite registry data.
+- Munchii, prickle, steak, and swooper frames convert into PS1-ready sprite
+  metadata and atlases.
+- One scamper `.lvl` file converts to the engine level bundle.
+- Budget checker rejects oversized sprite, palette, atlas, and level packs.
+
+### Milestone 6: Asset Pack
 
 Done when:
 
@@ -698,15 +887,17 @@ Done when:
 - PS1 loads bundle from CD image.
 - Budget checker rejects oversized packs.
 
-### Milestone 5: Vertical Slice
+### Milestone 7: Vertical Slice
 
 Done when:
 
 - One tiny playable scene runs.
 - D-pad and Cross feel correct.
 - Fidelity tiers 4 through 1 can be cycled in dev mode.
+- Title, start menu, high-score menu, save/load menu, and attract mode route to
+  and from gameplay correctly.
 - Host replay reproduces the same state and render-list hashes.
-- Emulator smoke passes without per-frame logging.
+- Headless Docker validation passes without per-frame logging.
 
 ## Red-Team Pass
 
@@ -718,8 +909,8 @@ implementation.
 | Branching scamper will import the wrong abstractions | High | New repo; borrow concepts only | Closed |
 | "Backend swapping" does not map cleanly to PS1 | High | Reframed as asset/render fidelity tiers | Closed |
 | Toolchain drift could break reproducibility | Medium | Docker pins PSn00bSDK v0.24 and toolchain bundle | Closed |
-| Headless tests could pass while PS1 rendering fails | High | Host harness is primary for logic; emulator smoke proves backend boot/render | Closed |
-| Emulator tests could be flaky or unavailable | Medium | Host tests are mandatory; emulator smoke is separate and capability-detected | Closed |
+| Headless tests could pass while PS1 rendering fails | High | Host harness is primary for logic; artifact validation is immediate; emulator smoke is a later/manual backend proof | Closed |
+| Emulator tests could be flaky, unavailable, or occupied by Johnny runs | Medium | Host tests and Docker artifact validation are mandatory; emulator smoke is not an immediate gate | Closed |
 | Host and PS1 behavior could diverge | High | Shared C99 core, fixed-point math, serialized hashes, no raw struct hashing | Closed |
 | C undefined behavior could poison determinism | High | Ban risky patterns in core; warnings and focused tests around fixed math | Closed |
 | 2 MB main RAM budget could be optimistic | High | Region budgets, map-file gate, high-water overlay, free guard floor | Closed |
@@ -732,7 +923,14 @@ implementation.
 | Debugging could rely on noisy logs | Medium | Visual overlay and fatal screens first; gated TTY only | Closed |
 | Lower fidelity tiers might accidentally change gameplay | High | Tier may affect only renderable asset selections and cosmetic commands | Closed |
 | Legal/tooling risk from proprietary SDK assumptions | High | PSn00bSDK only; no BIOS or proprietary assets committed | Closed |
-| Overdesign could delay the first sprite | Medium | Five small milestones, with Milestone 1 boot and Milestone 3 first render packet | Closed |
+| Overdesign could delay the first sprite | Medium | Milestones split toolchain, core, shell, render, import, pack, and vertical slice work | Closed |
+| Reusing scamper assets could couple runtime to Rust/terminal formats | High | Scamper data is conversion input only; runtime consumes `P2D` bundles | Closed |
+| Scamper sprite glyphs may exceed PS1 palette/atlas budgets | Medium | `assetc` must normalize dimensions and fail on palette/atlas budget overflow | Closed |
+| Menus could become blocking platform loops that cannot be headless-tested | High | Shell states are fixed-timestep core states with render commands and input snapshots | Closed |
+| Attract mode could mutate save/high-score data | High | Attract uses replay input, fixed seed, and persistent writes are disabled | Closed |
+| Memory-card IO could interfere with controller polling | High | Card access is isolated behind `P3Storage`; PS1 backend can bracket polling rate like Johnny | Closed |
+| No-card/full-card/corrupt-card states could crash or trap the player | High | Shell exposes retry/continue/status paths; corrupt save falls back to no valid save | Closed |
+| High-score tie handling could become nondeterministic across host/PS1 | Medium | Fixed table, explicit stable insertion, serialized fields only | Closed |
 
 ## Red-Team Iteration Notes
 
@@ -762,6 +960,25 @@ Changes made:
 
 Iteration 3 found no blockers. It requested clearer implementation boundaries,
 which are now captured in the layer split, API sketch, and milestones.
+
+Double red-team pass for the expanded shell found six likely PS1 failure modes:
+
+- Blocking menu/card IO would be hard to test and could fight pad polling.
+- Save corruption could turn into a boot failure.
+- Attract mode could accidentally submit scores or advance progress.
+- High-score sorting could diverge if it depends on unstable ordering.
+- Scamper glyph sprites could silently overflow PS1 palette limits.
+- Title/menu requirements could bloat Milestone 1 and delay the toolchain proof.
+
+Changes made:
+
+- Shell is a core state machine with host replay coverage.
+- Storage is an injected platform service with host fake and PS1 backend later.
+- Persistent writes are explicitly disabled in attract mode.
+- Save data uses a versioned schema, CRC, and no raw struct serialization.
+- `assetc` owns scamper sprite normalization and budget failures.
+- Milestones split shell logic from PS1 card IO so the first build can stay
+  headless and small.
 
 Consensus:
 
