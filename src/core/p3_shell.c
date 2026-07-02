@@ -460,6 +460,31 @@ static void complete_gameplay_run(P3Shell *shell)
     reset_idle(shell);
 }
 
+static P3Input gameplay_input_for_settings(const P3Shell *shell, const P3Input *input)
+{
+    P3Input mapped = *input;
+
+    if (shell->save.settings.control_scheme != (uint8_t)P3_CONTROL_SCHEME_SQUARE_JUMP) {
+        return mapped;
+    }
+
+    mapped.held &= ~(uint32_t)(P3_BUTTON_CROSS | P3_BUTTON_SQUARE);
+    mapped.pressed &= ~(uint32_t)(P3_BUTTON_CROSS | P3_BUTTON_SQUARE);
+    mapped.released &= ~(uint32_t)(P3_BUTTON_CROSS | P3_BUTTON_SQUARE);
+
+    if ((input->held & P3_BUTTON_SQUARE) != 0u) {
+        mapped.held |= P3_BUTTON_CROSS;
+    }
+    if ((input->pressed & P3_BUTTON_SQUARE) != 0u) {
+        mapped.pressed |= P3_BUTTON_CROSS;
+    }
+    if ((input->released & P3_BUTTON_SQUARE) != 0u) {
+        mapped.released |= P3_BUTTON_CROSS;
+    }
+
+    return mapped;
+}
+
 void p3_shell_step(P3Shell *shell, const P3Input *input)
 {
     p3_audio_list_init(&shell->audio);
@@ -579,14 +604,17 @@ void p3_shell_step(P3Shell *shell, const P3Input *input)
         reset_idle(shell);
         return;
 
-    case P3_SHELL_GAMEPLAY:
+    case P3_SHELL_GAMEPLAY: {
+        P3Input game_input;
+
         if ((input->pressed & P3_BUTTON_START) != 0u) {
             shell->state = P3_SHELL_PAUSE;
             shell_play_sfx(shell, P3_AUDIO_SFX_UI_CONFIRM);
             reset_idle(shell);
             return;
         }
-        p3_game_step(&shell->game, input);
+        game_input = gameplay_input_for_settings(shell, input);
+        p3_game_step(&shell->game, &game_input);
         copy_game_audio(shell);
         if (shell->game.goal_reached != 0u) {
             complete_gameplay_run(shell);
@@ -594,6 +622,7 @@ void p3_shell_step(P3Shell *shell, const P3Input *input)
         }
         reset_idle(shell);
         return;
+    }
 
     case P3_SHELL_PAUSE:
         if ((input->pressed & P3_BUTTON_START) != 0u) {

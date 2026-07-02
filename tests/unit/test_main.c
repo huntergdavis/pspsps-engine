@@ -1212,6 +1212,43 @@ static void test_shell_control_scheme_save_load_persistence(void)
     EXPECT_TRUE(render_contains_text(&render, "JUMP SQUARE"));
 }
 
+static void test_shell_control_scheme_maps_gameplay_jump(void)
+{
+    P3Shell shell;
+    P3Input input = {0u, 0u, 0u};
+    P3AudioList audio;
+
+    p3_shell_init(&shell);
+    shell.state = P3_SHELL_GAMEPLAY;
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_SQUARE));
+    p3_shell_build_audio_list(&shell, &audio);
+    EXPECT_TRUE(shell.game.player_on_ground == 1u);
+    EXPECT_TRUE(shell.game.player_y == P3_PLAYER_GROUND_Y);
+    EXPECT_TRUE(audio.count == 0u);
+
+    p3_shell_init(&shell);
+    shell.state = P3_SHELL_GAMEPLAY;
+    shell.save.settings.control_scheme = (uint8_t)P3_CONTROL_SCHEME_SQUARE_JUMP;
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CROSS));
+    p3_shell_build_audio_list(&shell, &audio);
+    EXPECT_TRUE(shell.game.player_on_ground == 1u);
+    EXPECT_TRUE(shell.game.player_y == P3_PLAYER_GROUND_Y);
+    EXPECT_TRUE(audio.count == 0u);
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_SQUARE));
+    p3_shell_build_audio_list(&shell, &audio);
+    EXPECT_TRUE(shell.game.player_on_ground == 0u);
+    EXPECT_TRUE(shell.game.player_y < P3_PLAYER_GROUND_Y);
+    EXPECT_TRUE(audio_contains_event(&audio, P3_AUDIO_SFX_JUMP));
+
+    p3_shell_init(&shell);
+    shell.state = P3_SHELL_TITLE;
+    shell.save.settings.control_scheme = (uint8_t)P3_CONTROL_SCHEME_SQUARE_JUMP;
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CROSS));
+    EXPECT_TRUE(shell.state == P3_SHELL_MAIN_MENU);
+}
+
 static void test_shell_sound_mute_does_not_affect_gameplay_or_render_hash(void)
 {
     P3Shell audible;
@@ -5190,6 +5227,7 @@ int main(void)
     test_shell_sound_mute_save_load_persistence();
     test_shell_difficulty_save_load_persistence();
     test_shell_control_scheme_save_load_persistence();
+    test_shell_control_scheme_maps_gameplay_jump();
     test_shell_sound_mute_does_not_affect_gameplay_or_render_hash();
     test_shell_difficulty_does_not_affect_gameplay_hash();
     test_shell_debug_overlay_toggle_does_not_stop_gameplay();
