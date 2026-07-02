@@ -1,16 +1,16 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-20 implemented and headless-verified.
+Status: Milestones 0-20 implemented and headless-verified; Milestone 21 in progress.
 
 Current pass scope:
 
-- Loaded level solid tile spans now block horizontal player movement and upward
-  head movement, extending the existing floor-only collision.
+- Loaded level direct pickup entities will update the HUD score/treat counters
+  once and disappear from the render list after collection.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: completed.
+Result: in progress.
 
 Latest headless verification:
 
@@ -761,3 +761,39 @@ Implemented runtime behavior:
   floor/fall/no-level fallback cases.
 - Full headless validation passed with host tests, Docker PS1 build, CD image
   generation, and artifact validation; DuckStation was not launched.
+
+## Milestone 21: Loaded-Level Pickup Entities
+
+Goal: make loaded-level direct pickup entities affect gameplay state by updating
+score/treat counters once and suppressing collected pickup sprites from future
+render lists.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 21.1 | Milestone plan and red-team notes | Reviewable doc commit | `docs: plan pickup entity slice` |
+| 21.2 | Core collection state and direct pickup classification | Host tests cover direct pickup score/treat effects and one-shot behavior | `core: collect loaded level pickups` |
+| 21.3 | Render path skips collected pickup entities while keeping non-pickups visible | Host tests compare render commands before/after collection | `core: hide collected pickups` |
+| 21.4 | Full headless validation evidence recorded | `./scripts/build-all.sh` | `docs: record pickup entity slice` |
+
+Red-team notes and resolutions:
+
+- Concern: this could overclaim full entity gameplay. Resolution: this slice
+  only handles direct static pickups (`kibble`, `big_kibble`,
+  `zoomies_treat`); enemies, question-block contents, powerups, checkpoints,
+  goals, and hazards remain explicit later milestones.
+- Concern: collected state could depend on mutable level data. Resolution:
+  collection lives in `P3Game` as an entity-index bitset and resets on game
+  init or loaded-level install; parsed `P3Level` data remains immutable.
+- Concern: repeated overlap could farm score every frame. Resolution: pickups
+  check the collected bit before applying score/treat rewards and rendering.
+- Concern: hiding collected entities could hide non-pickup actors. Resolution:
+  render suppression is gated by both collected bit and direct pickup
+  classification.
+- Concern: extending the state hash could regress no-level replay checks.
+  Resolution: loaded-level collection state is hashed only for installed
+  loaded levels; the no-level fallback hash remains asserted.
+- Concern: emulator proof would conflict with the Johnny long-run test.
+  Resolution: verification remains host/Docker/headless only; DuckStation is not
+  launched.
