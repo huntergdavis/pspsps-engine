@@ -2,6 +2,8 @@
 
 #include <stdio.h>
 
+#define P3_SHELL_PRIMARY_LEVEL_SLOT 0u
+
 static P3FidelityTier shell_saved_tier(const P3SaveData *save)
 {
     if (save->settings.default_tier >= (uint8_t)P3_FIDELITY_COUNT) {
@@ -104,6 +106,17 @@ static void reset_name_entry(P3Shell *shell)
     shell->name_entry_cursor = 0u;
 }
 
+static void record_selected_level_progress(P3Shell *shell)
+{
+    shell->save.progress.last_level_slot = P3_SHELL_PRIMARY_LEVEL_SLOT;
+}
+
+static void record_completed_level_progress(P3Shell *shell)
+{
+    record_selected_level_progress(shell);
+    shell->save.progress.completed_level_mask |= (UINT32_C(1) << P3_SHELL_PRIMARY_LEVEL_SLOT);
+}
+
 static int preview_completed_rank(const P3Shell *shell, int32_t score, uint32_t *out_rank)
 {
     P3ScoreTable preview = shell->save.scores;
@@ -171,6 +184,7 @@ static void return_from_options(P3Shell *shell)
 
 static void start_gameplay(P3Shell *shell)
 {
+    record_selected_level_progress(shell);
     p3_game_init(&shell->game);
     apply_save_settings(shell);
     apply_level(shell);
@@ -611,6 +625,7 @@ static void complete_gameplay_run(P3Shell *shell)
     shell->completed_score = score;
     shell->completed_frame = shell->game.completion_frame;
     shell->completion_save_attempted = 0u;
+    record_completed_level_progress(shell);
     if (shell->completed_ranked != 0u) {
         reset_name_entry(shell);
         shell->state = P3_SHELL_NAME_ENTRY;

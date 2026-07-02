@@ -1857,6 +1857,81 @@ static void test_shell_name_entry_cursor_and_letter_wrap(void)
     EXPECT_TRUE(strcmp(shell.name_entry, "RUA") == 0);
 }
 
+static void test_shell_progress_updates_on_start_and_completion(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    CountingStorage counting = {0u, 0u};
+    P3Storage storage = {&counting, counting_load, counting_save};
+    P3Shell shell;
+    P3Input input = {0u, 0u, 0u};
+
+    make_goal_at_spawn_level(&payloads, &level);
+
+    p3_shell_init_with_storage(&shell, &storage);
+    p3_shell_set_level(&shell, &level);
+    shell.state = P3_SHELL_MAIN_MENU;
+    shell.menu_item = P3_MENU_START_GAME;
+    shell.save.progress.last_level_slot = 7u;
+    shell.save.progress.highest_unlocked_level = 0u;
+    shell.save.progress.completed_level_mask = 0u;
+
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CROSS));
+    EXPECT_TRUE(shell.state == P3_SHELL_GAMEPLAY);
+    EXPECT_TRUE(shell.save.progress.last_level_slot == 0u);
+    EXPECT_TRUE(shell.save.progress.highest_unlocked_level == 0u);
+    EXPECT_TRUE(shell.save.progress.completed_level_mask == 0u);
+    EXPECT_TRUE(counting.loads == 0u);
+    EXPECT_TRUE(counting.saves == 0u);
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    EXPECT_TRUE(shell.state == P3_SHELL_NAME_ENTRY);
+    EXPECT_TRUE(shell.save.progress.last_level_slot == 0u);
+    EXPECT_TRUE(shell.save.progress.highest_unlocked_level == 0u);
+    EXPECT_TRUE(shell.save.progress.completed_level_mask == 1u);
+    EXPECT_TRUE(counting.loads == 0u);
+    EXPECT_TRUE(counting.saves == 0u);
+}
+
+static void test_shell_progress_persists_through_explicit_save_load(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3StorageFake fake;
+    P3Storage storage;
+    P3Shell shell;
+    P3Shell loaded_shell;
+    P3Input input = {0u, 0u, 0u};
+
+    make_goal_at_spawn_level(&payloads, &level);
+    p3_storage_fake_init(&fake);
+    storage = p3_storage_fake_as_storage(&fake);
+
+    p3_shell_init_with_storage(&shell, &storage);
+    p3_shell_set_level(&shell, &level);
+    shell.state = P3_SHELL_GAMEPLAY;
+    shell.game.score = 555u;
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    EXPECT_TRUE(shell.state == P3_SHELL_NAME_ENTRY);
+    EXPECT_TRUE(shell.save.progress.completed_level_mask == 1u);
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_CROSS));
+    EXPECT_TRUE(shell.state == P3_SHELL_RUN_COMPLETE);
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    p3_shell_step(&shell, input_frame(&input, P3_BUTTON_SQUARE));
+    EXPECT_TRUE(p3_shell_last_storage_status(&shell) == P3_STORAGE_OK);
+    EXPECT_TRUE(fake.has_save);
+
+    p3_shell_init_with_storage(&loaded_shell, &storage);
+    p3_shell_step(&loaded_shell, input_frame(&input, 0u));
+    EXPECT_TRUE(loaded_shell.state == P3_SHELL_TITLE);
+    EXPECT_TRUE(p3_shell_last_storage_status(&loaded_shell) == P3_STORAGE_OK);
+    EXPECT_TRUE(loaded_shell.save.progress.last_level_slot == 0u);
+    EXPECT_TRUE(loaded_shell.save.progress.highest_unlocked_level == 0u);
+    EXPECT_TRUE(loaded_shell.save.progress.completed_level_mask == 1u);
+    EXPECT_TRUE(loaded_shell.save.scores.count == 1u);
+}
+
 static void test_shell_goal_completion_clamps_score(void)
 {
     TestLevelPayloads payloads;
@@ -2237,12 +2312,18 @@ static void test_shell_attract_goal_does_not_insert_score(void)
     shell.state = P3_SHELL_ATTRACT;
     shell.attract_frames = 0u;
     shell.game.score = 999u;
+    shell.save.progress.last_level_slot = 4u;
+    shell.save.progress.highest_unlocked_level = 6u;
+    shell.save.progress.completed_level_mask = 0x10u;
 
     p3_shell_step(&shell, input_frame(&input, 0u));
 
     EXPECT_TRUE(shell.state == P3_SHELL_ATTRACT);
     EXPECT_TRUE(shell.game.goal_reached == 1u);
     EXPECT_TRUE(shell.save.scores.count == 0u);
+    EXPECT_TRUE(shell.save.progress.last_level_slot == 4u);
+    EXPECT_TRUE(shell.save.progress.highest_unlocked_level == 6u);
+    EXPECT_TRUE(shell.save.progress.completed_level_mask == 0x10u);
 }
 
 static void test_shell_audio_forwards_gameplay_jump(void)
@@ -6079,6 +6160,8 @@ int main(void)
     test_shell_name_entry_controls_confirm_score();
     test_shell_name_entry_circle_skip_uses_default_initials();
     test_shell_name_entry_cursor_and_letter_wrap();
+    test_shell_progress_updates_on_start_and_completion();
+    test_shell_progress_persists_through_explicit_save_load();
     test_shell_goal_completion_clamps_score();
     test_shell_completion_actions_route_and_audio();
     test_shell_completion_save_prompt_rendering();
