@@ -1070,10 +1070,13 @@ static void test_shell_goal_completion_routes_to_run_complete(void)
     EXPECT_TRUE(render_contains_text(&render, "RUN COMPLETE"));
     EXPECT_TRUE(render_contains_text(&render, "SCORE 001234"));
     EXPECT_TRUE(render_contains_text(&render, "FRAME 000000"));
+    EXPECT_TRUE(render_contains_text(&render, "SQUARE SAVE"));
     EXPECT_TRUE(render_contains_text(&render, "CROSS SCORES"));
     EXPECT_TRUE(render_contains_text(&render, "START RETRY"));
     EXPECT_TRUE(render_contains_text(&render, "CIRCLE TITLE"));
     EXPECT_TRUE(!render_contains_text(&render, "HIGH SCORES"));
+    EXPECT_TRUE(!render_contains_text(&render, "SAVE ok"));
+    EXPECT_TRUE(!render_contains_text(&render, "SAVE failed"));
 }
 
 static void test_shell_goal_completion_clamps_score(void)
@@ -1166,6 +1169,31 @@ static void test_shell_completion_actions_route_and_audio(void)
     p3_shell_build_audio_list(&muted_shell, &audio);
     EXPECT_TRUE(muted_shell.state == P3_SHELL_HIGH_SCORES);
     EXPECT_TRUE(audio.count == 0u);
+}
+
+static void test_shell_completion_save_prompt_rendering(void)
+{
+    P3Shell shell;
+    P3RenderList render;
+
+    p3_shell_init(&shell);
+    shell.state = P3_SHELL_RUN_COMPLETE;
+    shell.completed_score = 321;
+    shell.completed_frame = 12u;
+    shell.storage_status = P3_STORAGE_OK;
+
+    p3_shell_build_render_list(&shell, &render);
+    EXPECT_TRUE(render_contains_text(&render, "RUN COMPLETE"));
+    EXPECT_TRUE(render_contains_text(&render, "SQUARE SAVE"));
+    EXPECT_TRUE(!render_contains_text(&render, "SAVE ok"));
+
+    shell.completion_save_attempted = 1u;
+    p3_shell_build_render_list(&shell, &render);
+    EXPECT_TRUE(render_contains_text(&render, "SAVE ok"));
+
+    shell.storage_status = P3_STORAGE_FAILED;
+    p3_shell_build_render_list(&shell, &render);
+    EXPECT_TRUE(render_contains_text(&render, "SAVE failed"));
 }
 
 static void test_shell_completion_determinism_and_idle(void)
@@ -4505,6 +4533,7 @@ int main(void)
     test_shell_goal_completion_routes_to_run_complete();
     test_shell_goal_completion_clamps_score();
     test_shell_completion_actions_route_and_audio();
+    test_shell_completion_save_prompt_rendering();
     test_shell_completion_determinism_and_idle();
     test_shell_attract_goal_does_not_insert_score();
     test_shell_audio_forwards_gameplay_jump();

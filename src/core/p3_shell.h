@@ -63,6 +63,7 @@ typedef struct P3Shell {
     uint32_t attract_frames;
     int32_t completed_score;
     uint32_t completed_frame;
+    uint8_t completion_save_attempted;
     P3Game game;
     P3AudioList audio;
     const P3Level *level;
