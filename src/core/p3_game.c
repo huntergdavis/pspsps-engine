@@ -187,6 +187,18 @@ static int pickup_reward(const char *kind, uint32_t *out_score, uint16_t *out_tr
     return 0;
 }
 
+static int entity_kind_is_collectible(const char *kind)
+{
+    uint32_t score = 0u;
+    uint16_t treats = 0u;
+
+    if (kind == 0) {
+        return 0;
+    }
+    return pickup_reward(kind, &score, &treats) ||
+           strcmp(kind, "star_bone") == 0;
+}
+
 static int entity_kind_is_hazard(const char *kind)
 {
     if (kind == 0) {
@@ -283,7 +295,26 @@ static void add_pickup_reward(P3Game *game, uint32_t score, uint16_t treats)
     }
 }
 
-static void collect_loaded_pickups(P3Game *game)
+static int apply_collectible_effect(P3Game *game, const char *kind)
+{
+    uint32_t score = 0u;
+    uint16_t treats = 0u;
+
+    if (kind == 0) {
+        return 0;
+    }
+    if (pickup_reward(kind, &score, &treats)) {
+        add_pickup_reward(game, score, treats);
+        return 1;
+    }
+    if (strcmp(kind, "star_bone") == 0) {
+        game->star_frames = P3_STAR_BONE_FRAMES;
+        return 1;
+    }
+    return 0;
+}
+
+static void collect_loaded_items(P3Game *game)
 {
     if (!game_has_loaded_level(game)) {
         return;
@@ -292,17 +323,14 @@ static void collect_loaded_pickups(P3Game *game)
     for (uint16_t i = 0u; i < game->level->entity_count; i++) {
         const P3LevelEntity *entity = &game->level->entities[i];
         const char *kind = p3_level_entity_kind(game->level, entity->kind);
-        uint32_t score = 0u;
-        uint16_t treats = 0u;
 
-        if (entity_is_collected(game, i) ||
-            !pickup_reward(kind, &score, &treats) ||
-            !entity_overlaps_player(game, entity)) {
+        if (entity_is_collected(game, i) || !entity_overlaps_player(game, entity)) {
             continue;
         }
 
-        add_pickup_reward(game, score, treats);
-        mark_entity_collected(game, i);
+        if (apply_collectible_effect(game, kind)) {
+            mark_entity_collected(game, i);
+        }
     }
 }
 
@@ -359,6 +387,9 @@ static void respawn_loaded_player(P3Game *game)
 static int respawn_if_loaded_hazard_overlap(P3Game *game)
 {
     if (!game_has_loaded_level(game)) {
+        return 0;
+    }
+    if (game->star_frames > 0u) {
         return 0;
     }
 
@@ -696,11 +727,8 @@ static int hit_loaded_question_block(P3Game *game, int16_t previous_y)
 
     if (!entity_is_activated(game, best_index)) {
         const char *contents = entity_prop_value(game->level, best_index, "contains");
-        uint32_t score = 0u;
-        uint16_t treats = 0u;
 
-        if (pickup_reward(contents, &score, &treats)) {
-            add_pickup_reward(game, score, treats);
+        if (apply_collectible_effect(game, contents)) {
             mark_entity_activated(game, best_index);
         }
     }
@@ -756,6 +784,7 @@ void p3_game_set_level(P3Game *game, const P3Level *level)
         game->goal_reached = 0u;
         game->completion_frame = 0u;
         game->respawn_count = 0u;
+        game->star_frames = 0u;
         game->active_checkpoint = UINT16_MAX;
         game->respawn_x = game->player_x;
         game->respawn_y = game->player_y;
@@ -769,6 +798,7 @@ void p3_game_set_level(P3Game *game, const P3Level *level)
     game->goal_reached = 0u;
     game->completion_frame = 0u;
     game->respawn_count = 0u;
+    game->star_frames = 0u;
     game->active_checkpoint = UINT16_MAX;
     set_loaded_respawn(game, level->spawn_x, level->spawn_y);
     game->player_x = (int16_t)(level->spawn_x * P3_TILE_SIZE);
@@ -781,6 +811,10 @@ void p3_game_set_level(P3Game *game, const P3Level *level)
 
 void p3_game_step(P3Game *game, const P3Input *input)
 {
+    if (game_has_loaded_level(game) && game->star_frames > 0u) {
+        game->star_frames--;
+    }
+
     if ((input->held & P3_BUTTON_LEFT) != 0u && (input->held & P3_BUTTON_RIGHT) == 0u) {
         game->player_vx = -P3_PLAYER_RUN_SPEED;
     } else if ((input->held & P3_BUTTON_RIGHT) != 0u && (input->held & P3_BUTTON_LEFT) == 0u) {
@@ -848,7 +882,7 @@ void p3_game_step(P3Game *game, const P3Input *input)
 
     update_camera(game);
     update_loaded_checkpoint(game);
-    collect_loaded_pickups(game);
+    collect_loaded_items(game);
     if (!respawn_if_loaded_hazard_overlap(game)) {
         update_loaded_goal(game);
     }
@@ -932,12 +966,10 @@ static void push_loaded_level(const P3Game *game, P3RenderList *out, uint16_t ti
         const P3LevelEntity *entity = &level->entities[i];
         const char *kind = p3_level_entity_kind(level, entity->kind);
         const char *render_kind = kind;
-        uint32_t score = 0u;
-        uint16_t treats = 0u;
         int16_t x = (int16_t)(entity->x * P3_TILE_SIZE - camera_x);
         int16_t y = (int16_t)(entity->y * P3_TILE_SIZE);
 
-        if (entity_is_collected(game, i) && pickup_reward(kind, &score, &treats)) {
+        if (entity_is_collected(game, i) && entity_kind_is_collectible(kind)) {
             continue;
         }
         if (x >= P3_SCREEN_W || (int16_t)(x + P3_TILE_SIZE) <= 0 ||
@@ -997,6 +1029,7 @@ uint32_t p3_game_state_hash(const P3Game *game)
         hash = hash_u64(hash, game->activated_entities_mask);
         hash = hash_byte(hash, game->goal_reached);
         hash = hash_u32(hash, game->completion_frame);
+        hash = hash_u16(hash, game->star_frames);
         hash = hash_u16(hash, (uint16_t)game->respawn_x);
         hash = hash_u16(hash, (uint16_t)game->respawn_y);
         hash = hash_u16(hash, game->active_checkpoint);
