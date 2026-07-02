@@ -1,15 +1,17 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-51 implemented and headless-verified.
+Status: Milestones 0-51 implemented and headless-verified; Milestone 52 in
+progress.
 
 Current pass scope:
 
+- Pause now needs the explicit save path promised by the shell design.
 - Save/Load now has an explicit retry path.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: completed.
+Result: Milestone 52 plan committed; implementation pending.
 
 Latest headless verification:
 
@@ -2614,3 +2616,40 @@ Implemented runtime behavior:
   state, action helper, and retry behavior tests.
 - Full headless validation passed with host tests, Docker PS1 build, CD image
   generation, and artifact validation; DuckStation was not launched.
+
+## Milestone 52: Pause Explicit Save Action
+
+Goal: make Pause honor the shell design's `save if the game allows it` path by
+adding an explicit memory-card save command that stays in the paused runtime
+surface.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 52.1 | Milestone plan and red-team notes | Reviewable doc commit | `docs: plan pause explicit save action` |
+| 52.2 | Pause overlay renders a Save command and status line | Host render tests cover prompt/status text inside 320x240 | `core: render pause save action` |
+| 52.3 | Square from Pause saves the existing save data without resuming gameplay | Host storage/audio/frozen-game tests cover ok, failed, muted, and no hidden writes | `core: wire pause save action` |
+| 52.4 | Artifact validation and evidence recorded | `./scripts/build-all.sh` | `docs: record pause explicit save action` |
+
+Red-team notes and resolutions:
+
+- Concern: pause save could become a hidden autosave path. Resolution: this
+  slice only saves when Square is pressed from Pause; entering Pause, opening
+  Options, resume, restart, and title exit remain storage-free.
+- Concern: `save if the game allows it` could overclaim full gameplay-state
+  serialization. Resolution: this persists the existing `P3SaveData`
+  settings/scores blob only; runtime position, collected items, timers, and
+  checkpoint state are not serialized by this slice.
+- Concern: a failed memory-card write could resume or step gameplay.
+  Resolution: Pause stays active after save attempts, and tests assert frame,
+  score, and player position remain unchanged.
+- Concern: old boot/completion save statuses could leak into Pause.
+  Resolution: Pause owns a separate `pause_save_attempted` visibility flag and
+  clears it on new gameplay/pause entry.
+- Concern: the added rows could crowd the 320x240 pause overlay.
+  Resolution: enlarge the existing pause overlay and keep all action/status
+  rows within the safe area.
+- Concern: emulator proof would conflict with the Johnny long-run test.
+  Resolution: verification remains host/Docker/headless only; DuckStation is
+  not launched.
