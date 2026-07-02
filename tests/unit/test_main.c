@@ -1495,6 +1495,7 @@ static void test_game_loaded_level_blocks_left_wall(void)
     level.tile_spans[1].y = 2u;
     level.tile_spans[1].len = 1u;
     level.tile_spans[1].kind = 1u;
+    level.entity_count = 0u;
 
     p3_game_init(&game);
     p3_game_set_level(&game, &level);
@@ -1530,6 +1531,7 @@ static void test_game_loaded_level_wall_gap_allows_motion(void)
     level.tile_spans[1].y = 1u;
     level.tile_spans[1].len = 1u;
     level.tile_spans[1].kind = 1u;
+    level.entity_count = 0u;
 
     p3_game_init(&game);
     p3_game_set_level(&game, &level);
@@ -2058,6 +2060,116 @@ static void test_game_render_loaded_trampoline_entity_commands(void)
     }
 }
 
+static void configure_hazard_level(P3Level *level, const char *hazard_kind)
+{
+    level->height_tiles = 6u;
+    level->spawn_x = 1u;
+    level->spawn_y = 2u;
+    level->goal_x = 5u;
+    level->goal_y = 2u;
+    level->checkpoint_count = 0u;
+    level->tile_span_count = 1u;
+    level->tile_cell_count = 6u;
+    level->tile_spans[0].x = 0u;
+    level->tile_spans[0].y = 3u;
+    level->tile_spans[0].len = 6u;
+    level->tile_spans[0].kind = 0u;
+    strcpy(level->entity_kinds[0], hazard_kind);
+    level->entity_count = 1u;
+    level->entities[0].x = 1u;
+    level->entities[0].y = 2u;
+    level->entities[0].kind = 0u;
+    level->entities[0].prop_count = 0u;
+    level->prop_count = 0u;
+}
+
+static void test_game_loaded_level_hazard_ids_respawn_on_contact(void)
+{
+    const char *hazards[] = {"prickle", "boneling", "chaser", "springer", "rollo", "swooper"};
+
+    for (uint32_t i = 0u; i < (uint32_t)(sizeof(hazards) / sizeof(hazards[0])); i++) {
+        TestLevelPayloads payloads;
+        P3Level level;
+        P3Game game;
+        P3Input input = {0u, 0u, 0u};
+
+        build_test_level_payloads(&payloads);
+        EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+        configure_hazard_level(&level, hazards[i]);
+
+        p3_game_init(&game);
+        p3_game_set_level(&game, &level);
+        p3_game_step(&game, input_frame(&input, 0u));
+
+        EXPECT_TRUE(game.player_x == 16);
+        EXPECT_TRUE(game.player_y == 32);
+        EXPECT_TRUE(game.player_vx == 0);
+        EXPECT_TRUE(game.player_vy == 0);
+        EXPECT_TRUE(game.player_on_ground == 1u);
+        EXPECT_TRUE(game.respawn_count == 1u);
+    }
+}
+
+static void test_game_loaded_level_hazard_respawns_at_checkpoint_preserving_state(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    P3Input input = {0u, 0u, 0u};
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    configure_hazard_level(&level, "prickle");
+    level.checkpoint_count = 1u;
+    level.checkpoints[0].x = 2u;
+    level.checkpoints[0].y = 2u;
+    level.entities[0].x = 2u;
+    level.entities[0].y = 2u;
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    game.score = 700u;
+    game.treats = 3u;
+    game.collected_entities_mask = 8u;
+    game.activated_entities_mask = 4u;
+
+    p3_game_step(&game, input_frame(&input, P3_BUTTON_RIGHT));
+
+    EXPECT_TRUE(game.active_checkpoint == 0u);
+    EXPECT_TRUE(game.player_x == 32);
+    EXPECT_TRUE(game.player_y == 32);
+    EXPECT_TRUE(game.player_vx == 0);
+    EXPECT_TRUE(game.player_vy == 0);
+    EXPECT_TRUE(game.player_on_ground == 1u);
+    EXPECT_TRUE(game.respawn_count == 1u);
+    EXPECT_TRUE(game.score == 700u);
+    EXPECT_TRUE(game.treats == 3u);
+    EXPECT_TRUE(game.collected_entities_mask == 8u);
+    EXPECT_TRUE(game.activated_entities_mask == 4u);
+}
+
+static void test_game_loaded_level_non_hazard_overlap_does_not_respawn(void)
+{
+    const char *non_hazards[] = {"kibble", "question", "trampoline", "lift", "star_bone", "flutter_collar"};
+
+    for (uint32_t i = 0u; i < (uint32_t)(sizeof(non_hazards) / sizeof(non_hazards[0])); i++) {
+        TestLevelPayloads payloads;
+        P3Level level;
+        P3Game game;
+        P3Input input = {0u, 0u, 0u};
+
+        build_test_level_payloads(&payloads);
+        EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+        configure_hazard_level(&level, non_hazards[i]);
+
+        p3_game_init(&game);
+        p3_game_set_level(&game, &level);
+        p3_game_step(&game, input_frame(&input, 0u));
+
+        EXPECT_TRUE(game.respawn_count == 0u);
+    }
+}
+
 static void test_game_loaded_level_latches_goal_once(void)
 {
     TestLevelPayloads payloads;
@@ -2375,6 +2487,9 @@ int main(void)
     test_game_loaded_level_trampoline_uses_earliest_crossed_top();
     test_game_loaded_level_trampoline_requires_falling_overlap();
     test_game_render_loaded_trampoline_entity_commands();
+    test_game_loaded_level_hazard_ids_respawn_on_contact();
+    test_game_loaded_level_hazard_respawns_at_checkpoint_preserving_state();
+    test_game_loaded_level_non_hazard_overlap_does_not_respawn();
     test_game_loaded_level_latches_goal_once();
     test_game_loaded_level_initializes_spawn_respawn();
     test_game_loaded_level_activates_checkpoint();

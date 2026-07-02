@@ -187,6 +187,19 @@ static int pickup_reward(const char *kind, uint32_t *out_score, uint16_t *out_tr
     return 0;
 }
 
+static int entity_kind_is_hazard(const char *kind)
+{
+    if (kind == 0) {
+        return 0;
+    }
+    return strcmp(kind, "prickle") == 0 ||
+           strcmp(kind, "boneling") == 0 ||
+           strcmp(kind, "chaser") == 0 ||
+           strcmp(kind, "springer") == 0 ||
+           strcmp(kind, "rollo") == 0 ||
+           strcmp(kind, "swooper") == 0;
+}
+
 static const char *entity_prop_value(const P3Level *level, uint16_t entity_index, const char *key)
 {
     if (level == 0 || key == 0 || entity_index >= level->entity_count) {
@@ -341,6 +354,27 @@ static void respawn_loaded_player(P3Game *game)
     game->respawn_count++;
     snap_player_to_loaded_floor(game);
     update_camera(game);
+}
+
+static int respawn_if_loaded_hazard_overlap(P3Game *game)
+{
+    if (!game_has_loaded_level(game)) {
+        return 0;
+    }
+
+    for (uint16_t i = 0u; i < game->level->entity_count; i++) {
+        const P3LevelEntity *entity = &game->level->entities[i];
+        const char *kind = p3_level_entity_kind(game->level, entity->kind);
+
+        if (!entity_kind_is_hazard(kind) || !entity_overlaps_player(game, entity)) {
+            continue;
+        }
+
+        respawn_loaded_player(game);
+        return 1;
+    }
+
+    return 0;
 }
 
 static void respawn_if_below_loaded_level(P3Game *game)
@@ -815,7 +849,9 @@ void p3_game_step(P3Game *game, const P3Input *input)
     update_camera(game);
     update_loaded_checkpoint(game);
     collect_loaded_pickups(game);
-    update_loaded_goal(game);
+    if (!respawn_if_loaded_hazard_overlap(game)) {
+        update_loaded_goal(game);
+    }
     respawn_if_below_loaded_level(game);
     game->frame++;
 }
