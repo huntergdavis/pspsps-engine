@@ -279,6 +279,19 @@ static void step_attract(P3Shell *shell, const P3Input *input)
     }
 }
 
+static void complete_gameplay_run(P3Shell *shell)
+{
+    int32_t score = INT32_MAX;
+
+    if (shell->game.score <= (uint32_t)INT32_MAX) {
+        score = (int32_t)shell->game.score;
+    }
+
+    (void)p3_scores_insert(&shell->save.scores, score, "RUN");
+    shell->state = P3_SHELL_HIGH_SCORES;
+    reset_idle(shell);
+}
+
 void p3_shell_step(P3Shell *shell, const P3Input *input)
 {
     if ((input->pressed & P3_BUTTON_SELECT) != 0u) {
@@ -367,6 +380,10 @@ void p3_shell_step(P3Shell *shell, const P3Input *input)
             return;
         }
         p3_game_step(&shell->game, input);
+        if (shell->game.goal_reached != 0u) {
+            complete_gameplay_run(shell);
+            return;
+        }
         reset_idle(shell);
         return;
 

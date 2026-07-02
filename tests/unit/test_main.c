@@ -822,6 +822,109 @@ static void test_shell_start_game_uses_installed_level(void)
     EXPECT_TRUE(shell.game.level == 0);
 }
 
+static void make_goal_at_spawn_level(TestLevelPayloads *payloads, P3Level *level)
+{
+    build_test_level_payloads(payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(level, &payloads->chunks) == P3_LEVEL_OK);
+    level->spawn_x = 1u;
+    level->spawn_y = 2u;
+    level->goal_x = 1u;
+    level->goal_y = 2u;
+    level->entity_count = 0u;
+    level->tile_span_count = 1u;
+    level->tile_cell_count = 6u;
+    level->tile_spans[0].x = 0u;
+    level->tile_spans[0].y = 3u;
+    level->tile_spans[0].len = 6u;
+    level->tile_spans[0].kind = 0u;
+}
+
+static void test_shell_goal_completion_routes_to_high_scores(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Shell shell;
+    P3Input input = {0u, 0u, 0u};
+    P3RenderList render;
+    CountingStorage counting = {0u, 0u};
+    P3Storage storage = {&counting, counting_load, counting_save};
+    const P3ScoreEntry *entry;
+
+    make_goal_at_spawn_level(&payloads, &level);
+
+    p3_shell_init_with_storage(&shell, &storage);
+    p3_shell_set_level(&shell, &level);
+    shell.state = P3_SHELL_GAMEPLAY;
+    shell.game.score = 1234u;
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+
+    EXPECT_TRUE(shell.state == P3_SHELL_HIGH_SCORES);
+    EXPECT_TRUE(shell.save.scores.count == 1u);
+    entry = p3_scores_entry(&shell.save.scores, 0u);
+    EXPECT_TRUE(entry != 0);
+    if (entry != 0) {
+        EXPECT_TRUE(entry->value == 1234);
+        EXPECT_TRUE(strcmp(entry->name, "RUN") == 0);
+    }
+    EXPECT_TRUE(counting.loads == 0u);
+    EXPECT_TRUE(counting.saves == 0u);
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+    EXPECT_TRUE(shell.save.scores.count == 1u);
+
+    p3_shell_build_render_list(&shell, &render);
+    EXPECT_TRUE(render_contains_text(&render, "HIGH SCORES"));
+    EXPECT_TRUE(render_contains_text(&render, "1 RUN 001234"));
+}
+
+static void test_shell_goal_completion_clamps_score(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Shell shell;
+    P3Input input = {0u, 0u, 0u};
+    const P3ScoreEntry *entry;
+
+    make_goal_at_spawn_level(&payloads, &level);
+
+    p3_shell_init(&shell);
+    p3_shell_set_level(&shell, &level);
+    shell.state = P3_SHELL_GAMEPLAY;
+    shell.game.score = UINT32_MAX;
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+
+    EXPECT_TRUE(shell.state == P3_SHELL_HIGH_SCORES);
+    entry = p3_scores_entry(&shell.save.scores, 0u);
+    EXPECT_TRUE(entry != 0);
+    if (entry != 0) {
+        EXPECT_TRUE(entry->value == 2147483647);
+    }
+}
+
+static void test_shell_attract_goal_does_not_insert_score(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Shell shell;
+    P3Input input = {0u, 0u, 0u};
+
+    make_goal_at_spawn_level(&payloads, &level);
+
+    p3_shell_init(&shell);
+    p3_shell_set_level(&shell, &level);
+    shell.state = P3_SHELL_ATTRACT;
+    shell.attract_frames = 0u;
+    shell.game.score = 999u;
+
+    p3_shell_step(&shell, input_frame(&input, 0u));
+
+    EXPECT_TRUE(shell.state == P3_SHELL_ATTRACT);
+    EXPECT_TRUE(shell.game.goal_reached == 1u);
+    EXPECT_TRUE(shell.save.scores.count == 0u);
+}
+
 static void test_shell_vertical_slice_flow(void)
 {
     P3Shell shell;
@@ -1673,6 +1776,9 @@ int main(void)
     test_shell_debug_overlay_toggle_does_not_stop_gameplay();
     test_shell_debug_overlay_render_hash_path();
     test_shell_start_game_uses_installed_level();
+    test_shell_goal_completion_routes_to_high_scores();
+    test_shell_goal_completion_clamps_score();
+    test_shell_attract_goal_does_not_insert_score();
     test_shell_vertical_slice_flow();
     test_scores_higher_better_stable_ties();
     test_scores_capacity_and_lower_better();
