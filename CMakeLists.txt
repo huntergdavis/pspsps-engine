@@ -9,6 +9,7 @@ set(CMAKE_C_EXTENSIONS OFF)
 option(PSPSPS_BUILD_TESTS "Build pspsps host tests" ON)
 
 add_library(pspsps_core
+    src/core/p3_input.c
     src/core/p3_version.c
 )
 
@@ -39,4 +40,3 @@ if(PSPSPS_BUILD_TESTS)
 
     add_test(NAME p3_unit_tests COMMAND p3_unit_tests)
 endif()
-
