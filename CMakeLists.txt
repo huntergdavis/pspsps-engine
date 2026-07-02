@@ -13,6 +13,7 @@ add_library(pspsps_core
     src/core/p3_save.c
     src/core/p3_scores.c
     src/core/p3_shell.c
+    src/core/p3_storage.c
     src/core/p3_version.c
 )
 
@@ -31,9 +32,11 @@ if(PSPSPS_BUILD_TESTS)
     enable_testing()
 
     add_executable(p3_unit_tests
+        src/host/p3_storage_fake.c
         tests/unit/test_main.c
     )
     target_link_libraries(p3_unit_tests PRIVATE pspsps_core)
+    target_include_directories(p3_unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/host)
 
     if(MSVC)
         target_compile_options(p3_unit_tests PRIVATE /W4)

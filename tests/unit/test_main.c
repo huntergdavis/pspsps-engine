@@ -2,6 +2,8 @@
 #include "p3_save.h"
 #include "p3_scores.h"
 #include "p3_shell.h"
+#include "p3_storage.h"
+#include "p3_storage_fake.h"
 #include "p3_version.h"
 
 #include <stdio.h>
@@ -214,6 +216,35 @@ static void test_save_rejects_bad_inputs(void)
     EXPECT_TRUE(p3_save_decode(&save, bytes, size) == P3_SAVE_INVALID);
 }
 
+static void test_storage_fake_statuses(void)
+{
+    P3StorageFake fake;
+    P3Storage storage;
+    P3SaveData save;
+    P3SaveData loaded;
+
+    p3_storage_fake_init(&fake);
+    storage = p3_storage_fake_as_storage(&fake);
+    p3_save_defaults(&save);
+    save.settings.default_tier = 3u;
+
+    EXPECT_TRUE(p3_storage_load(&storage, &loaded) == P3_STORAGE_NO_SAVE);
+    EXPECT_TRUE(strcmp(p3_storage_status_name(P3_STORAGE_NO_SAVE), "no_save") == 0);
+
+    EXPECT_TRUE(p3_storage_save(&storage, &save) == P3_STORAGE_OK);
+    EXPECT_TRUE(p3_storage_load(&storage, &loaded) == P3_STORAGE_OK);
+    EXPECT_TRUE(loaded.settings.default_tier == 3u);
+
+    p3_storage_fake_corrupt(&fake);
+    EXPECT_TRUE(p3_storage_load(&storage, &loaded) == P3_STORAGE_CORRUPT);
+
+    fake.fail_load = 1;
+    EXPECT_TRUE(p3_storage_load(&storage, &loaded) == P3_STORAGE_FAILED);
+    fake.fail_load = 0;
+    fake.fail_save = 1;
+    EXPECT_TRUE(p3_storage_save(&storage, &save) == P3_STORAGE_FAILED);
+}
+
 int main(void)
 {
     test_version_string();
@@ -225,6 +256,7 @@ int main(void)
     test_scores_capacity_and_lower_better();
     test_save_roundtrip_and_crc();
     test_save_rejects_bad_inputs();
+    test_storage_fake_statuses();
 
     if (failures != 0) {
         fprintf(stderr, "%d test failure(s)\n", failures);
