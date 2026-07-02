@@ -1,9 +1,11 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-54 implemented and headless-verified.
+Status: Milestones 0-54 implemented and headless-verified; Milestone 55 in
+progress.
 
 Current pass scope:
 
+- Save data is being extended with compact level progress metadata.
 - Difficulty now acts as runtime tuning instead of only a saved preference.
 - High-score initials entry now runs between completion and the run-complete
   action screen.
@@ -13,7 +15,7 @@ Current pass scope:
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: completed.
+Result: Milestone 55 plan committed; implementation pending.
 
 Latest headless verification:
 
@@ -2801,3 +2803,37 @@ Implemented runtime behavior:
   helper, shell hash test, respawn penalty test, and jump-velocity test.
 - Full headless validation passed with host tests, Docker PS1 build, CD image
   generation, and artifact validation; DuckStation was not launched.
+
+## Milestone 55: Saved Level Progress Metadata
+
+Goal: persist minimal campaign progress data so future level-select/campaign
+work has a stable memory-card contract before multiple levels exist.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 55.1 | Milestone plan and red-team notes | Reviewable doc commit | `docs: plan saved level progress metadata` |
+| 55.2 | Save schema encodes/decodes progress metadata with old-save compatibility | Host save tests cover new roundtrip, old fixed payload decode, corrupt lengths, and 256-byte budget | `core: persist save progress metadata` |
+| 55.3 | Shell updates last-level/completed progress on start/completion without adding autosave | Host shell/storage tests cover start progress, completion bitmask, explicit save/load persistence, and no attract mutation | `core: update shell progress metadata` |
+| 55.4 | Artifact validation and evidence recorded | `./scripts/build-all.sh` | `docs: record saved level progress metadata` |
+
+Red-team notes and resolutions:
+
+- Concern: extending the save payload could invalidate existing memory-card
+  saves. Resolution: the decoder accepts both the old 8-byte fixed payload and
+  the new extended fixed payload under the same save version, defaulting old
+  progress fields to zero.
+- Concern: progress metadata could overclaim full campaign support. Resolution:
+  this slice stores only `last_level_slot`, `highest_unlocked_level`, and
+  `completed_level_mask`; no level-select UI or multi-level routing is added.
+- Concern: completion progress could autosave. Resolution: shell progress
+  mutates in memory only; explicit save actions remain required for memory-card
+  persistence.
+- Concern: attract mode could mark progress. Resolution: attract continues to
+  step only the demo game and does not call shell completion/progress helpers.
+- Concern: save size could creep toward the one-block budget. Resolution: tests
+  assert the full score table still encodes within `P3_SAVE_MAX_BYTES`.
+- Concern: emulator proof would conflict with the Johnny long-run test.
+  Resolution: verification remains host/Docker/headless only; DuckStation is
+  not launched.
