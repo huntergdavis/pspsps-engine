@@ -3387,6 +3387,68 @@ static void test_game_audio_suppressed_and_repeat_paths_stay_silent(void)
     EXPECT_TRUE(audio.count == 0u);
 }
 
+static void test_game_audio_read_does_not_clear_until_next_step(void)
+{
+    P3Game game;
+    P3Input input = {0u, 0u, 0u};
+    P3AudioList first;
+    P3AudioList second;
+
+    p3_game_init(&game);
+    p3_game_step(&game, input_frame(&input, P3_BUTTON_CROSS));
+    p3_game_build_audio_list(&game, &first);
+    p3_game_build_audio_list(&game, &second);
+
+    EXPECT_TRUE(first.count == 1u);
+    EXPECT_TRUE(second.count == 1u);
+    if (first.count == 1u && second.count == 1u) {
+        EXPECT_TRUE(strcmp(first.events[0].id, P3_AUDIO_SFX_JUMP) == 0);
+        EXPECT_TRUE(strcmp(second.events[0].id, P3_AUDIO_SFX_JUMP) == 0);
+    }
+
+    p3_game_step(&game, input_frame(&input, 0u));
+    p3_game_build_audio_list(&game, &first);
+    EXPECT_TRUE(first.count == 0u);
+}
+
+static void test_game_audio_does_not_affect_state_or_render_hash(void)
+{
+    P3Game game;
+    P3RenderList before_render;
+    P3RenderList after_render;
+    uint32_t before_state;
+    uint32_t before_render_hash;
+
+    p3_game_init(&game);
+    before_state = p3_game_state_hash(&game);
+    p3_game_build_render_list(&game, &before_render);
+    before_render_hash = p3_render_list_hash(&before_render);
+
+    EXPECT_TRUE(p3_audio_push_sfx(&game.audio, "manual", 100u, 3));
+    EXPECT_TRUE(p3_game_state_hash(&game) == before_state);
+    p3_game_build_render_list(&game, &after_render);
+    EXPECT_TRUE(p3_render_list_hash(&after_render) == before_render_hash);
+}
+
+static void test_game_loaded_audio_does_not_affect_state_hash(void)
+{
+    TestLevelPayloads payloads;
+    P3Level level;
+    P3Game game;
+    uint32_t before_state;
+
+    build_test_level_payloads(&payloads);
+    EXPECT_TRUE(p3_level_parse_chunks(&level, &payloads.chunks) == P3_LEVEL_OK);
+    configure_audio_pickup_level(&level);
+
+    p3_game_init(&game);
+    p3_game_set_level(&game, &level);
+    before_state = p3_game_state_hash(&game);
+
+    EXPECT_TRUE(p3_audio_push_sfx(&game.audio, "manual", 100u, -3));
+    EXPECT_TRUE(p3_game_state_hash(&game) == before_state);
+}
+
 static void test_game_loaded_level_hazard_respawns_at_checkpoint_preserving_state(void)
 {
     TestLevelPayloads payloads;
@@ -3953,6 +4015,9 @@ int main(void)
     test_game_audio_event_respawn();
     test_game_audio_event_goal();
     test_game_audio_suppressed_and_repeat_paths_stay_silent();
+    test_game_audio_read_does_not_clear_until_next_step();
+    test_game_audio_does_not_affect_state_or_render_hash();
+    test_game_loaded_audio_does_not_affect_state_hash();
     test_game_loaded_level_stomps_ground_hazard();
     test_game_loaded_level_stomps_springer_hop();
     test_game_loaded_level_stomps_swooper_weave();
