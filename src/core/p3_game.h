@@ -10,6 +10,13 @@
 #define P3_SCREEN_H 240
 #define P3_HUD_H 16
 #define P3_TILE_SIZE 16
+#define P3_PLAYER_GROUND_Y 192
+#define P3_PLAYER_MIN_X 0
+#define P3_PLAYER_MAX_X 300
+#define P3_PLAYER_RUN_SPEED 2
+#define P3_PLAYER_JUMP_VELOCITY -10
+#define P3_PLAYER_GRAVITY 1
+#define P3_PLAYER_MAX_FALL_SPEED 12
 
 typedef struct P3Game {
     uint32_t frame;

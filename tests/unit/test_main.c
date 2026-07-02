@@ -323,6 +323,43 @@ static void test_game_render_tiny_scene_commands(void)
     EXPECT_TRUE(p3_game_state_hash(&game) == 3478615236u);
 }
 
+static void test_game_player_controller_replay(void)
+{
+    P3Game game;
+    P3Input input = {0u, 0u, 0u};
+    int16_t peak_y;
+
+    p3_game_init(&game);
+    p3_game_step(&game, input_frame(&input, P3_BUTTON_RIGHT));
+    EXPECT_TRUE(game.player_x == 34);
+    EXPECT_TRUE(game.player_vx == P3_PLAYER_RUN_SPEED);
+    EXPECT_TRUE(game.player_on_ground == 1u);
+
+    p3_game_step(&game, input_frame(&input, P3_BUTTON_RIGHT | P3_BUTTON_CROSS));
+    EXPECT_TRUE(game.player_x == 36);
+    EXPECT_TRUE(game.player_y == 182);
+    EXPECT_TRUE(game.player_vy == -9);
+    EXPECT_TRUE(game.player_on_ground == 0u);
+
+    peak_y = game.player_y;
+    for (uint32_t i = 0u; i < 20u; i++) {
+        p3_game_step(&game, input_frame(&input, P3_BUTTON_RIGHT));
+        if (game.player_y < peak_y) {
+            peak_y = game.player_y;
+        }
+    }
+
+    EXPECT_TRUE(peak_y <= 137);
+
+    for (uint32_t i = 0u; i < 40u; i++) {
+        p3_game_step(&game, input_frame(&input, 0u));
+    }
+
+    EXPECT_TRUE(game.player_on_ground == 1u);
+    EXPECT_TRUE(game.player_y == P3_PLAYER_GROUND_Y);
+    EXPECT_TRUE(p3_game_state_hash(&game) == 519654426u);
+}
+
 int main(void)
 {
     test_version_string();
@@ -338,6 +375,7 @@ int main(void)
     test_storage_fake_statuses();
     test_render_list_hash_and_capacity();
     test_game_render_tiny_scene_commands();
+    test_game_player_controller_replay();
 
     if (failures != 0) {
         fprintf(stderr, "%d test failure(s)\n", failures);

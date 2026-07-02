@@ -74,13 +74,45 @@ void p3_game_init(P3Game *game)
 {
     memset(game, 0, sizeof(*game));
     game->player_x = 32;
-    game->player_y = 192;
+    game->player_y = P3_PLAYER_GROUND_Y;
     game->player_on_ground = 1u;
 }
 
 void p3_game_step(P3Game *game, const P3Input *input)
 {
-    (void)input;
+    if ((input->held & P3_BUTTON_LEFT) != 0u && (input->held & P3_BUTTON_RIGHT) == 0u) {
+        game->player_vx = -P3_PLAYER_RUN_SPEED;
+    } else if ((input->held & P3_BUTTON_RIGHT) != 0u && (input->held & P3_BUTTON_LEFT) == 0u) {
+        game->player_vx = P3_PLAYER_RUN_SPEED;
+    } else {
+        game->player_vx = 0;
+    }
+
+    if ((input->pressed & P3_BUTTON_CROSS) != 0u && game->player_on_ground != 0u) {
+        game->player_vy = P3_PLAYER_JUMP_VELOCITY;
+        game->player_on_ground = 0u;
+    }
+
+    game->player_x = (int16_t)(game->player_x + game->player_vx);
+    if (game->player_x < P3_PLAYER_MIN_X) {
+        game->player_x = P3_PLAYER_MIN_X;
+    } else if (game->player_x > P3_PLAYER_MAX_X) {
+        game->player_x = P3_PLAYER_MAX_X;
+    }
+
+    if (game->player_on_ground == 0u) {
+        game->player_y = (int16_t)(game->player_y + game->player_vy);
+        game->player_vy = (int16_t)(game->player_vy + P3_PLAYER_GRAVITY);
+        if (game->player_vy > P3_PLAYER_MAX_FALL_SPEED) {
+            game->player_vy = P3_PLAYER_MAX_FALL_SPEED;
+        }
+        if (game->player_y >= P3_PLAYER_GROUND_Y) {
+            game->player_y = P3_PLAYER_GROUND_Y;
+            game->player_vy = 0;
+            game->player_on_ground = 1u;
+        }
+    }
+
     game->frame++;
 }
 
