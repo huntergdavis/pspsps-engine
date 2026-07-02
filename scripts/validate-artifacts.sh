@@ -81,6 +81,12 @@ require_text "cycle_difficulty" src/core/p3_shell.c
 require_text "shell_can_idle_to_attract" src/core/p3_shell.c
 require_text "options_return_state != P3_SHELL_PAUSE" src/core/p3_shell.c
 require_text "test_shell_submenus_idle_to_attract" tests/unit/test_main.c
+require_text "P3_CONTROL_SCHEME_SQUARE_JUMP" src/core/p3_save.h
+require_text "control_scheme" src/core/p3_save.c
+require_text "P3_OPTIONS_MENU_CONTROLS" src/core/p3_shell.h
+require_text "JUMP SQUARE" src/core/p3_shell.c
+require_text "gameplay_input_for_settings" src/core/p3_shell.c
+require_text "test_shell_control_scheme_maps_gameplay_jump" tests/unit/test_main.c
 
 if [ -f build-ps1/pspsps.elf ]; then
     require_file build-ps1/pspsps.elf
