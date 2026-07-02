@@ -764,51 +764,6 @@ Implemented runtime behavior:
 - Full headless validation passed with host tests, Docker PS1 build, CD image
   generation, and artifact validation; DuckStation was not launched.
 
-## Milestone 40: Generated Resident SFX Bank
-
-Goal: move the PS1 resident sound effects out of hand-written backend code and
-into the offline asset pipeline, producing a small generated ADPCM-style bank
-and manifest that the PS1 SPU backend consumes without CD streaming.
-
-Steps:
-
-| Step | Artifact | Verification | Commit |
-| --- | --- | --- | --- |
-| 40.1 | Milestone plan and red-team notes | Reviewable doc commit | `docs: plan generated resident sfx bank` |
-| 40.2 | Source resident-SFX spec plus `assetc resident-sfx-bank` generator emits C/header/manifest | Host asset tests cover ids, byte sizes, rates, CRCs, and budgets | `tools: generate resident sfx bank` |
-| 40.3 | PS1 audio backend consumes generated resident bank instead of local sample arrays | Docker PS1 build links generated bank symbols | `ps1: use generated resident sfx bank` |
-| 40.4 | Build scripts and validator enforce generated bank/golden parity, SPU budget, no streaming/CD audio tokens, and bank symbol presence | `./scripts/build-all.sh` | `scripts: validate generated sfx bank` |
-| 40.5 | Full headless validation evidence recorded | `./scripts/build-all.sh` | `docs: record generated resident sfx bank` |
-
-Red-team notes and resolutions:
-
-- Concern: generated synthetic SFX could be mistaken for final authored audio.
-  Resolution: the source spec is named and documented as a phase-1 resident
-  placeholder bank; the important runtime change is that content now comes from
-  the asset pipeline instead of backend literals.
-- Concern: an asset generator could emit a bank whose slot order diverges from
-  core audio ids. Resolution: the generator owns a fixed ordered table matching
-  `P3_AUDIO_SFX_SLOT_*`, validates every expected id exactly once, and tests
-  compare the manifest to a committed golden.
-- Concern: sample sizes could stop being SPU DMA aligned. Resolution: generated
-  samples are fixed 64-byte ADPCM-style blocks and the manifest/validator both
-  reject size or bank budget drift.
-- Concern: moving sample structs to generated headers could create duplicate
-  type ownership or PS1 include fragility. Resolution: the generated header
-  owns only the resident-bank data contract; `p3_ps1_audio.h` maps runtime
-  constants to generated bank constants.
-- Concern: CD-loaded audio or XA could sneak in with the asset pipeline.
-  Resolution: this slice still links a resident C bank, keeps upload at boot,
-  and artifact validation continues to reject CD/audio streaming tokens in the
-  SPU backend.
-- Concern: asset generation after the PS1 build could leave stale committed
-  generated files. Resolution: generated C/header files are committed, host
-  asset tests regenerate into a temp directory, and validation compares runtime
-  build manifests against committed goldens.
-- Concern: emulator proof would conflict with the Johnny long-run test.
-  Resolution: verification remains host/Docker/headless only; DuckStation is
-  not launched.
-
 ## Milestone 21: Loaded-Level Pickup Entities
 
 Goal: make loaded-level direct pickup entities affect gameplay state by updating
@@ -1969,3 +1924,48 @@ Implemented runtime behavior:
   save/load persistence, and gameplay/render hash independence.
 - Full headless validation passed with host tests, Docker PS1 build, CD image
   generation, and artifact validation; DuckStation was not launched.
+
+## Milestone 40: Generated Resident SFX Bank
+
+Goal: move the PS1 resident sound effects out of hand-written backend code and
+into the offline asset pipeline, producing a small generated ADPCM-style bank
+and manifest that the PS1 SPU backend consumes without CD streaming.
+
+Steps:
+
+| Step | Artifact | Verification | Commit |
+| --- | --- | --- | --- |
+| 40.1 | Milestone plan and red-team notes | Reviewable doc commit | `docs: plan generated resident sfx bank` |
+| 40.2 | Source resident-SFX spec plus `assetc resident-sfx-bank` generator emits C/header/manifest | Host asset tests cover ids, byte sizes, rates, CRCs, and budgets | `tools: generate resident sfx bank` |
+| 40.3 | PS1 audio backend consumes generated resident bank instead of local sample arrays | Docker PS1 build links generated bank symbols | `ps1: use generated resident sfx bank` |
+| 40.4 | Build scripts and validator enforce generated bank/golden parity, SPU budget, no streaming/CD audio tokens, and bank symbol presence | `./scripts/build-all.sh` | `scripts: validate generated sfx bank` |
+| 40.5 | Full headless validation evidence recorded | `./scripts/build-all.sh` | `docs: record generated resident sfx bank` |
+
+Red-team notes and resolutions:
+
+- Concern: generated synthetic SFX could be mistaken for final authored audio.
+  Resolution: the source spec is named and documented as a phase-1 resident
+  placeholder bank; the important runtime change is that content now comes from
+  the asset pipeline instead of backend literals.
+- Concern: an asset generator could emit a bank whose slot order diverges from
+  core audio ids. Resolution: the generator owns a fixed ordered table matching
+  `P3_AUDIO_SFX_SLOT_*`, validates every expected id exactly once, and tests
+  compare the manifest to a committed golden.
+- Concern: sample sizes could stop being SPU DMA aligned. Resolution: generated
+  samples are fixed 64-byte ADPCM-style blocks and the manifest/validator both
+  reject size or bank budget drift.
+- Concern: moving sample structs to generated headers could create duplicate
+  type ownership or PS1 include fragility. Resolution: the generated header
+  owns only the resident-bank data contract; `p3_ps1_audio.h` maps runtime
+  constants to generated bank constants.
+- Concern: CD-loaded audio or XA could sneak in with the asset pipeline.
+  Resolution: this slice still links a resident C bank, keeps upload at boot,
+  and artifact validation continues to reject CD/audio streaming tokens in the
+  SPU backend.
+- Concern: asset generation after the PS1 build could leave stale committed
+  generated files. Resolution: generated C/header files are committed, host
+  asset tests regenerate into a temp directory, and validation compares runtime
+  build manifests against committed goldens.
+- Concern: emulator proof would conflict with the Johnny long-run test.
+  Resolution: verification remains host/Docker/headless only; DuckStation is
+  not launched.
