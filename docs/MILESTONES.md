@@ -1,16 +1,16 @@
 # pspsps engine implementation milestones
 
-Status: Milestones 0-39 implemented and headless-verified; Milestone 40 in progress.
+Status: Milestones 0-40 implemented and headless-verified.
 
 Current pass scope:
 
-- Replace the hand-written PS1 resident SFX placeholders with generated,
-  manifest-validated resident bank assets.
+- Generated resident SFX bank assets are built and validated through the
+  offline asset pipeline.
 - The no-level tiny scene keeps its legacy screen-bounds and flat-ground
   fallback until the static scene is retired.
 - Keep validation headless-only; do not launch DuckStation during this pass.
 
-Result: in progress.
+Result: completed.
 
 Latest headless verification:
 
@@ -29,9 +29,11 @@ Passed:
   storage/SPI symbols, tile collision helper symbols, shell/audio symbols, PS1
   resident audio symbols/budget, sprite VRAM budget, and text/data/bss budget,
   plus `P2D` bundle headers/chunks/CRCs/budgets and PS1 CD probe symbols.
-- Latest PS1 ELF size: text 64988, data 34, bss 68788, total 133810 bytes.
+- Latest PS1 ELF size: text 65400, data 34, bss 68788, total 134222 bytes.
 - Latest resident audio budget: SPU start `0x1010`, 8 voices, 64-byte samples,
   512-byte resident bank.
+- Latest resident SFX manifest: 8 slots, 512-byte bank, 64-byte samples,
+  committed golden parity.
 - Latest sprite asset budget: 15 sprites, 74 frames, 26112-byte atlas,
   480-byte CLUTs, 26592 bytes total VRAM.
 - Latest P2D bundle budget: `COMMON.P2D` 34816 bytes / 4 chunks,
@@ -1969,3 +1971,26 @@ Red-team notes and resolutions:
 - Concern: emulator proof would conflict with the Johnny long-run test.
   Resolution: verification remains host/Docker/headless only; DuckStation is
   not launched.
+
+Implemented runtime/tooling behavior:
+
+- Added `assets/raw/audio/resident_sfx.json` as the phase-1 source spec for
+  the eight resident UI/gameplay SFX ids.
+- Added `assetc resident-sfx-bank`, which validates the exact core SFX id set,
+  emits fixed 64-byte ADPCM-style sample blocks, writes generated C/header
+  files, and records slot/sample CRCs in a manifest.
+- Generated `src/ps1/generated/p3_ps1_audio_bank.c/.h` now own the resident
+  bank data and expose `p3_ps1_audio_resident_bank`.
+- The PS1 audio backend no longer owns hand-written sample arrays; it uploads
+  the generated bank and verifies each generated slot id against
+  `p3_audio_sfx_id_for_slot` before marking the bank uploaded.
+- `scripts/build-assets.sh` regenerates the resident SFX bank manifest alongside
+  the P2D bundles.
+- Host asset tests compare the generated resident SFX manifest to
+  `tests/goldens/ps1_resident_sfx_manifest.json` and assert id order, byte
+  sizes, sample rates, and budget fields.
+- Artifact validation now requires the generated bank files and map symbols,
+  compares generated/golden manifest parity, checks the 512-byte SPU budget,
+  and rejects old in-backend placeholder sample tokens.
+- Full headless validation passed with host tests, Docker PS1 build, CD image
+  generation, and artifact validation; DuckStation was not launched.
