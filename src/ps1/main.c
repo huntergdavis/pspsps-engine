@@ -12,8 +12,10 @@
 
 /*
  * pspsps boots straight into the zoomies runner: auto-run right, Cross to jump,
- * fidelity is the health bar. When a run ends, Cross starts a fresh course. The
- * sim advances one tick per rendered NTSC field (60 Hz), matching SIM_DT.
+ * fidelity is the health bar. It starts on the bespoke tutorial "level 1" (flat
+ * intro with power-downs then power-ups, then a short jumping section); Cross
+ * restarts it after a run ends. The sim advances one tick per rendered NTSC
+ * field (60 Hz), matching SIM_DT.
  */
 int main(void)
 {
@@ -23,7 +25,6 @@ int main(void)
     P3Input input = {0u, 0u, 0u};
     P3RenderList render_list;
     P3Runner runner;
-    uint64_t seed = 1u;
 
     printf("PSPSPS zoomies boot %s\n", p3_version_string());
 
@@ -37,7 +38,7 @@ int main(void)
     p3_ps1_assets_upload(&assets);
     p3_ps1_input_init();
 
-    p3_runner_init(&runner, seed, P3_RUN_STANDARD);
+    p3_runner_init_level1(&runner, P3_RUN_STANDARD);
 
     for (;;) {
         p3_ps1_input_read(&input);
@@ -49,8 +50,7 @@ int main(void)
             ri.down_held = (input.held & P3_BUTTON_DOWN) != 0u ? 1u : 0u;
             p3_runner_step(&runner, &ri);
         } else if ((input.pressed & P3_BUTTON_CROSS) != 0u) {
-            seed++;
-            p3_runner_init(&runner, seed, P3_RUN_STANDARD);
+            p3_runner_init_level1(&runner, P3_RUN_STANDARD);
         }
 
         p3_runner_build_render_list(&runner, &render_list, renderer.frame_counter);

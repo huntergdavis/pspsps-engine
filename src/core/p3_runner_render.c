@@ -58,13 +58,18 @@ static int visible_x(int32_t wx_px, int32_t cam)
     return wx_px > cam - TILE && wx_px < cam + SCREEN_W + TILE;
 }
 
+/* HUD Y and side margins kept inside the PS1 top/side overscan so nothing is
+ * clipped on a real TV or DuckStation's default crop. */
+#define HUD_Y 18
+#define HUD_MARGIN 16
+
 static void draw_fidelity_pips(P3RenderList *out, uint8_t fidelity)
 {
     int i;
-    int16_t x = SCREEN_W - 4 - 4 * 10;
+    int16_t x = (int16_t)(SCREEN_W - HUD_MARGIN - (int)P3_RUN_MAX_FIDELITY * 10);
     for (i = 0; i < (int)P3_RUN_MAX_FIDELITY; i++) {
         uint16_t col = ((uint8_t)i < fidelity) ? RGB15(120, 240, 140) : RGB15(60, 60, 68);
-        p3_render_push_rect(out, (int16_t)(x + i * 10), 4, 8, 8, col);
+        p3_render_push_rect(out, (int16_t)(x + i * 10), HUD_Y, 8, 8, col);
     }
 }
 
@@ -145,9 +150,10 @@ void p3_runner_build_render_list(const P3Runner *r, P3RenderList *out, uint32_t 
             tier);
     }
 
-    /* HUD: score (top-left) and fidelity pips (top-right), always full-colour. */
+    /* HUD: score (top-left) and fidelity pips (top-right), always full-colour,
+     * kept below the top overscan so they aren't clipped. */
     snprintf(hud, sizeof(hud), "SCORE %u", (unsigned)r->score);
-    p3_render_push_text(out, 6, 4, hud, RGB15(232, 232, 255));
+    p3_render_push_text(out, HUD_MARGIN, HUD_Y, hud, RGB15(232, 232, 255));
     draw_fidelity_pips(out, r->fidelity);
 
     /* End-of-run banner. */

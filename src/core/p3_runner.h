@@ -119,6 +119,8 @@ typedef struct P3Runner {
     uint16_t invuln;       /* i-frames left */
     uint8_t fidelity;      /* current tier, P3_RUN_MAX_FIDELITY..0 */
     uint8_t outcome;       /* P3RunOutcome */
+    uint8_t practice;      /* 1 = hazards never kill (clamp fidelity at 1); for
+                            * the bespoke tutorial level. Falls still end a run. */
     int32_t camera_x;      /* px, never backtracks */
     /* one-shot event flags for this tick (renderer/audio/fx consume them) */
     uint8_t event_hit;
@@ -137,6 +139,13 @@ typedef struct P3RunInput {
 
 /* Reset the runner, generate the course for (seed, difficulty), spawn the player. */
 void p3_runner_init(P3Runner *r, uint64_t seed, P3RunDifficulty difficulty);
+
+/* Reset the runner onto the bespoke tutorial "level 1": a flat, fall-free intro
+ * with 4 power-down hazards then 4 power-up steaks (all spaced past the i-frame
+ * window), then a short jumping section, then a solid finish. Non-lethal to
+ * hazards (practice mode) so all four fidelity tiers can be walked down and back
+ * up before any jump. Difficulty sets the auto-run speed ramp. */
+void p3_runner_init_level1(P3Runner *r, P3RunDifficulty difficulty);
 
 /* Advance one 60 Hz tick. No-op once outcome != RUNNING. */
 void p3_runner_step(P3Runner *r, const P3RunInput *input);

@@ -346,6 +346,59 @@ static void test_render_list(void)
     }
 }
 
+/* The bespoke tutorial level: fall-free intro, 4 power-downs then 4 power-ups,
+ * non-lethal, then a jumping section. */
+static void test_level1(void)
+{
+    P3Runner r;
+    P3RunInput in;
+    int c;
+    int all_solid = 1;
+    int has_gap = 0;
+    int reached_mono = 0;
+    int healed_back = 0;
+    int i;
+
+    p3_runner_init_level1(&r, P3_RUN_STANDARD);
+    EXPECT_TRUE(r.practice == 1u);
+    EXPECT_TRUE(r.course.obstacle_count == 4u); /* 4 power-downs */
+    EXPECT_TRUE(r.course.treat_count == 4u);    /* 4 power-ups */
+    EXPECT_TRUE(r.course.bird_count == 0u);
+
+    /* Intro (cols 0..215) is flat and fall-free; the jumping section past it has gaps. */
+    for (c = 0; c < 216; c++) {
+        if (r.course.roof[c] >= r.course.rows) {
+            all_solid = 0;
+        }
+    }
+    for (c = 216; c < (int)r.course.width_tiles; c++) {
+        if (r.course.roof[c] >= r.course.rows) {
+            has_gap = 1;
+        }
+    }
+    EXPECT_TRUE(all_solid);
+    EXPECT_TRUE(has_gap);
+
+    /* Auto-run the intro with no jump: the 4 hazards walk fidelity down to mono
+     * (never killing, since practice), then the 4 steaks heal it back to full. */
+    set_input(&in, 0, 0, 0);
+    for (i = 0; i < 4000 && r.outcome == P3_RUN_RUNNING; i++) {
+        p3_runner_step(&r, &in);
+        if (r.fidelity == 1u) {
+            reached_mono = 1;
+        }
+        if (reached_mono && r.fidelity >= P3_RUN_MAX_FIDELITY) {
+            healed_back = 1;
+        }
+        if (p3_fixed_floor(r.player.x) >= 216 * P3_RUN_TILE) {
+            break; /* stop at the jumping section (gaps would end a no-jump run) */
+        }
+    }
+    EXPECT_TRUE(reached_mono);                 /* power-downs degrade to tier 1 */
+    EXPECT_TRUE(r.outcome == P3_RUN_RUNNING);  /* but never kill in the intro */
+    EXPECT_TRUE(healed_back);                  /* power-ups restore to full */
+}
+
 /* A zero seed is valid (rng avoids the all-zero state). */
 static void test_zero_seed(void)
 {
@@ -369,6 +422,7 @@ int main(void)
     test_finish_no_softlock();
     test_post_end_is_noop();
     test_render_list();
+    test_level1();
     test_zero_seed();
 
     if (failures == 0) {

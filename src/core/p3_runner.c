@@ -496,13 +496,9 @@ static p3_fixed pristine_mult(uint32_t pristine)
 /* ------------------------------------------------------------------ *
  * Public API.
  * ------------------------------------------------------------------ */
-void p3_runner_init(P3Runner *r, uint64_t seed, P3RunDifficulty difficulty)
+/* Spawn the player onto the (already-built) course and reset run state. */
+static void reset_player_from_course(P3Runner *r)
 {
-    memset(r, 0, sizeof(*r));
-    r->seed = seed;
-    r->difficulty = (unsigned)difficulty < P3_RUN_DIFFICULTY_COUNT ? difficulty : P3_RUN_STANDARD;
-    generate_course(&r->course, seed, r->difficulty);
-
     r->player.x = r->course.spawn_x;
     r->player.y = r->course.spawn_y;
     r->player.vx = p3_runner_run_speed(r->difficulty, p3_fixed_floor(r->player.x));
@@ -516,6 +512,94 @@ void p3_runner_init(P3Runner *r, uint64_t seed, P3RunDifficulty difficulty)
     if (r->camera_x < 0) {
         r->camera_x = 0;
     }
+}
+
+void p3_runner_init(P3Runner *r, uint64_t seed, P3RunDifficulty difficulty)
+{
+    memset(r, 0, sizeof(*r));
+    r->seed = seed;
+    r->difficulty = (unsigned)difficulty < P3_RUN_DIFFICULTY_COUNT ? difficulty : P3_RUN_STANDARD;
+    generate_course(&r->course, seed, r->difficulty);
+    reset_player_from_course(r);
+}
+
+/* Add a static hazard / treat on a flat roof at tile column `col`. */
+static void add_hazard(P3RunCourse *course, int32_t col, int32_t roof)
+{
+    if (course->obstacle_count < P3_RUN_MAX_OBSTACLES) {
+        P3RunObstacle *o = &course->obstacles[course->obstacle_count++];
+        o->x = p3_fixed_from_int(col * P3_RUN_TILE + 2);
+        o->y = p3_fixed_from_int(roof * P3_RUN_TILE - 14);
+        o->w = 12;
+        o->h = 14;
+    }
+}
+
+static void add_treat(P3RunCourse *course, int32_t col, int32_t roof)
+{
+    if (course->treat_count < P3_RUN_MAX_TREATS) {
+        P3RunTreat *t = &course->treats[course->treat_count++];
+        t->x = p3_fixed_from_int(col * P3_RUN_TILE + 2);
+        t->y = p3_fixed_from_int(roof * P3_RUN_TILE - 14);
+        t->w = 12;
+        t->h = 14;
+        t->taken = 0;
+    }
+}
+
+/* The bespoke tutorial course (see p3_runner_init_level1). Hand-authored, no
+ * RNG: a flat fall-free intro carrying 4 spaced power-down hazards then 4 spaced
+ * power-up steaks, a short 3-gap jumping section, then a solid run-out finish.
+ * Hazard spacing (24 tiles) exceeds the distance covered during the 75-tick
+ * i-frame window at the intro's ramped speed, so each of the four registers. */
+static void build_practice_course(P3RunCourse *course)
+{
+    const int32_t roof = 8;
+    const int32_t rows = P3_RUN_ROWS;
+    const int32_t width = 360;
+    const int32_t hazards[4] = {28, 52, 76, 100};
+    const int32_t treats[4] = {132, 156, 180, 204};
+    /* jumping section: solid platforms (roof 8) separated by clearable gaps */
+    const int32_t plats[4][2] = {{216, 238}, {241, 263}, {266, 288}, {291, 360}};
+    int32_t i;
+    int32_t c;
+
+    memset(course, 0, sizeof(*course));
+    course->width_tiles = (uint16_t)width;
+    course->rows = (uint16_t)rows;
+    for (i = 0; i < width; i++) {
+        course->roof[i] = (uint8_t)rows; /* open gap by default */
+    }
+
+    /* Flat, fall-free intro out to the jumping section. */
+    for (c = 0; c < 216; c++) {
+        course->roof[c] = (uint8_t)roof;
+    }
+    for (i = 0; i < 4; i++) {
+        add_hazard(course, hazards[i], roof);
+    }
+    for (i = 0; i < 4; i++) {
+        add_treat(course, treats[i], roof);
+    }
+    /* Jumping section + solid finish run-out (last platform reaches the end). */
+    for (i = 0; i < 4; i++) {
+        for (c = plats[i][0]; c < plats[i][1] && c < width; c++) {
+            course->roof[c] = (uint8_t)roof;
+        }
+    }
+
+    course->spawn_x = p3_fixed_from_int(2 * P3_RUN_TILE);
+    course->spawn_y = p3_fixed_from_int(roof * P3_RUN_TILE - P3_RUN_TILE);
+}
+
+void p3_runner_init_level1(P3Runner *r, P3RunDifficulty difficulty)
+{
+    memset(r, 0, sizeof(*r));
+    r->seed = 0;
+    r->difficulty = (unsigned)difficulty < P3_RUN_DIFFICULTY_COUNT ? difficulty : P3_RUN_STANDARD;
+    build_practice_course(&r->course);
+    r->practice = 1u;
+    reset_player_from_course(r);
 }
 
 static void step_birds(P3Runner *r)
@@ -550,6 +634,14 @@ static void apply_hit(P3Runner *r)
     r->invuln = P3_RUN_HIT_GRACE;
     r->pristine = 0;
     r->event_hit = 1;
+    if (r->practice) {
+        /* Tutorial level: hazards degrade fidelity but never kill (floor at 1),
+         * so all four tiers can be shown without ending the run. */
+        if (r->fidelity > 1) {
+            r->fidelity--;
+        }
+        return;
+    }
     if (r->fidelity > 0) {
         r->fidelity--;
     }
@@ -817,7 +909,7 @@ uint32_t p3_runner_state_hash(const P3Runner *r)
     h = fnv_u32(h, (uint32_t)r->player.coyote |
                        ((uint32_t)r->player.buffer << 8) |
                        ((uint32_t)r->player.did_double << 16));
-    h = fnv_u32(h, (uint32_t)r->difficulty);
+    h = fnv_u32(h, (uint32_t)r->difficulty | ((uint32_t)r->practice << 8));
     {
         uint32_t taken = 0u;
         for (i = 0; i < r->course.treat_count; i++) {
