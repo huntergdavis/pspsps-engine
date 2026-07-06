@@ -16,8 +16,13 @@
 #define FEEL_RUN_ACCEL     340                       /* px/s^2 (int, base) */
 #define FEEL_AIR_ACCEL     p3_fixed_from_int(420)
 #define FEEL_DOWN_FASTFALL p3_fixed_from_int(1400)
-#define FEEL_COYOTE_TICKS  5u    /* round(0.09 * 60) */
-#define FEEL_BUFFER_TICKS  6u    /* round(0.10 * 60) */
+/* Coyote/buffer windows. scamper holds a fractional 0.09s / 0.10s and
+ * decrements-then-checks, giving an effective 5-tick coyote window and 6-tick
+ * buffer window. We decrement-then-check too, so we seed one higher than the
+ * naive round to reproduce the same usable window (0.09*60 = 5.4 -> 6 usable
+ * after the pre-check decrement; 0.10*60 = 6.0 -> 6). */
+#define FEEL_COYOTE_TICKS  6u
+#define FEEL_BUFFER_TICKS  6u
 #define FEEL_MAX_AIR_JUMPS 1u
 
 /* Course-planning feel ("base_feel" default) — deliberately more conservative
@@ -292,10 +297,18 @@ static void generate_course(P3RunCourse *course, uint64_t seed, P3RunDifficulty 
         fill_building(course, x, bw, next_roof);
 
         /* Decoration — a mutually exclusive chain; the && short-circuits, which
-         * matters because it consumes RNG draws conditionally. */
+         * matters because it consumes RNG draws conditionally. Every branch that
+         * fires draws its placement RNG BEFORE the cap check, so an exhausted
+         * decoration array (which the 640/640/256 caps make unreachable for a
+         * COURSE_TILES course, but a future density bump might not) drops the
+         * decoration without desyncing the shared RNG stream.
+         *
+         * Note: birds require bw >= 8, but Frantic's bw_max is 7, so Frantic
+         * intentionally never spawns birds (faithful to zoomies — its hazards
+         * come from the 70% obstacle rate). The bird_pct there is vestigial. */
         if (bw >= 6 && rng_range(&rng, 0, 99) < t->haz_pct) {
+            int32_t col = x + rng_range(&rng, 2, bw - 3);
             if (course->obstacle_count < P3_RUN_MAX_OBSTACLES) {
-                int32_t col = x + rng_range(&rng, 2, bw - 3);
                 P3RunObstacle *o = &course->obstacles[course->obstacle_count++];
                 o->x = p3_fixed_from_int(col * P3_RUN_TILE + 2);
                 o->y = p3_fixed_from_int(next_roof * P3_RUN_TILE - 14);
@@ -303,8 +316,8 @@ static void generate_course(P3RunCourse *course, uint64_t seed, P3RunDifficulty 
                 o->h = 14;
             }
         } else if (bw >= 5 && rng_range(&rng, 0, 99) < t->treat_pct) {
+            int32_t col = x + rng_range(&rng, 2, bw - 2);
             if (course->treat_count < P3_RUN_MAX_TREATS) {
-                int32_t col = x + rng_range(&rng, 2, bw - 2);
                 P3RunTreat *tr = &course->treats[course->treat_count++];
                 tr->x = p3_fixed_from_int(col * P3_RUN_TILE + 2);
                 tr->y = p3_fixed_from_int(next_roof * P3_RUN_TILE - 14);
@@ -313,9 +326,9 @@ static void generate_course(P3RunCourse *course, uint64_t seed, P3RunDifficulty 
                 tr->taken = 0;
             }
         } else if (bw >= 8 && rng_range(&rng, 0, 99) < t->bird_pct) {
+            int32_t center = (x * P3_RUN_TILE) + (bw * P3_RUN_TILE) / 2;
+            int32_t dive = rng_range(&rng, 0, 1);
             if (course->bird_count < P3_RUN_MAX_BIRDS) {
-                int32_t center = (x * P3_RUN_TILE) + (bw * P3_RUN_TILE) / 2;
-                int32_t dive = rng_range(&rng, 0, 1);
                 P3RunBird *b = &course->birds[course->bird_count++];
                 b->home_x = p3_fixed_from_int(center);
                 b->dive = (uint8_t)dive;
@@ -333,6 +346,21 @@ static void generate_course(P3RunCourse *course, uint64_t seed, P3RunDifficulty 
 
         x += bw;
         cur_roof = next_roof;
+    }
+
+    /* Guarantee a solid finish so P3_RUN_MAXED is actually reachable: without
+     * this the loop can break right after a gap, leaving the course ending in a
+     * bottomless gap the player falls into (FELL) before crossing the finish
+     * line. Fill a landing platform on the trailing columns at the last roof.
+     * Runs after the RNG loop, so it draws no RNG and cannot desync a seed. */
+    {
+        int32_t finish_w = 8;
+        int32_t start = (int32_t)course->width_tiles - finish_w;
+        int32_t roof = clamp_i32(cur_roof, roof_min, roof_max);
+        if (start < 0) {
+            start = 0;
+        }
+        fill_building(course, start, (int32_t)course->width_tiles - start, roof);
     }
 }
 
@@ -369,8 +397,14 @@ static int solid_in_rect(const P3RunCourse *course, p3_fixed x, p3_fixed y, int3
     return 0;
 }
 
-/* Move the player along one axis in <=1px sub-steps, stopping (and zeroing that
- * axis velocity) on a solid collision. Returns 1 if it blocked. */
+/* Move the player along ONE axis in <=1px sub-steps, stopping (and zeroing that
+ * axis velocity) on a solid collision. Returns 1 if it blocked.
+ *
+ * Single-axis contract: exactly one of dx/dy must be non-zero. It subtracts the
+ * step from the combined magnitude while advancing whichever axis is active, so
+ * a diagonal (both non-zero) call would over-travel and mis-resolve. Both call
+ * sites honor this (X then Y, separately); the rooftop world has no ceilings
+ * above walkable space, so no corner/head-bump correction is needed. */
 static int step_axis(P3Runner *r, p3_fixed dx, p3_fixed dy)
 {
     p3_fixed remaining;
@@ -470,21 +504,25 @@ void p3_runner_init(P3Runner *r, uint64_t seed, P3RunDifficulty difficulty)
 static void step_birds(P3Runner *r)
 {
     /* Track (strafe): x = home_x + 52*sin(age * 2pi/200). Swoop (dive):
-     * y = home_y + 22*sin(age * 2pi/70). age == frame. */
+     * y = home_y + 22*sin(age * 2pi/70). scamper increments the mob age at the
+     * start of its step, so tick N evaluates at age N+1 — we match that phase.
+     * The phase depends only on the frame, so both offsets are computed once
+     * per tick (not per bird). age*256 is done in unsigned 64-bit so it cannot
+     * overflow on an arbitrarily long run. */
     uint16_t i;
-    int32_t age = (int32_t)r->frame;
+    uint64_t age = (uint64_t)r->frame + 1u;
+    int32_t track_angle = (int32_t)((age * 256u) / 200u);
+    int32_t dive_angle = (int32_t)((age * 256u) / 70u);
+    p3_fixed track_off = (p3_fixed_from_int(52) * p3_fixed_sin(track_angle)) / P3_FP_ONE;
+    p3_fixed dive_off = (p3_fixed_from_int(22) * p3_fixed_sin(dive_angle)) / P3_FP_ONE;
 
     for (i = 0; i < r->course.bird_count; i++) {
         P3RunBird *b = &r->course.birds[i];
         if (b->dive) {
-            int32_t angle = (age * 256) / 70;
-            p3_fixed off = (p3_fixed_from_int(22) * p3_fixed_sin(angle)) / P3_FP_ONE;
             b->x = b->home_x;
-            b->y = b->home_y + off;
+            b->y = b->home_y + dive_off;
         } else {
-            int32_t angle = (age * 256) / 200;
-            p3_fixed off = (p3_fixed_from_int(52) * p3_fixed_sin(angle)) / P3_FP_ONE;
-            b->x = b->home_x + off;
+            b->x = b->home_x + track_off;
             b->y = b->home_y;
         }
     }
@@ -510,9 +548,11 @@ void p3_runner_step(P3Runner *r, const P3RunInput *input)
     p3_fixed run_accel_fp;
     p3_fixed accel_fp;
     p3_fixed grav_fp;
+    p3_fixed x0_fixed;
     int32_t max_run_px;
     int32_t px0;
     uint8_t was_grounded;
+    uint8_t healed;
     uint16_t i;
 
     r->event_hit = 0;
@@ -527,6 +567,7 @@ void p3_runner_step(P3Runner *r, const P3RunInput *input)
     }
 
     px0 = p3_fixed_floor(p->x);
+    x0_fixed = p->x;
     was_grounded = p->grounded;
 
     /* Speed ramps with distance; feed it into the run target this tick. */
@@ -628,13 +669,24 @@ void p3_runner_step(P3Runner *r, const P3RunInput *input)
             p3_fixed_from_int((int32_t)r->course.width_tiles * P3_RUN_TILE)) {
         r->outcome = P3_RUN_MAXED;
     }
+    /* The run-ending tick stops here: like scamper's `Tick::Ended` breaking out
+     * before the score/heal/hazard update, the fatal (or finishing) tick neither
+     * scores nor heals nor advances the frame counter. */
+    if (r->outcome != P3_RUN_RUNNING) {
+        return;
+    }
 
     /* --- i-frames --- */
     if (r->invuln > 0) {
         r->invuln--;
     }
 
-    /* --- treats heal (ignores i-frames) --- */
+    /* --- treats heal, then (only if no heal) hazards hurt --- */
+    /* scamper's advance() returns Heal on the first treat touched and skips the
+     * hazard check that tick, so a tick heals at most one tier and never both
+     * heals and takes a hit. Mirror that: one heal, break, and gate hazards on
+     * not having healed. */
+    healed = 0;
     for (i = 0; i < r->course.treat_count; i++) {
         P3RunTreat *tr = &r->course.treats[i];
         if (tr->taken) {
@@ -646,11 +698,13 @@ void p3_runner_step(P3Runner *r, const P3RunInput *input)
                 r->fidelity++;
             }
             r->event_heal = 1;
+            healed = 1;
+            break;
         }
     }
 
-    /* --- hazards + birds hurt (gated by i-frames) --- */
-    if (r->outcome == P3_RUN_RUNNING && r->invuln == 0) {
+    /* --- hazards + birds hurt (gated by i-frames, skipped on a heal tick) --- */
+    if (!healed && r->invuln == 0) {
         int hit = 0;
         for (i = 0; i < r->course.obstacle_count && !hit; i++) {
             P3RunObstacle *o = &r->course.obstacles[i];
@@ -668,17 +722,22 @@ void p3_runner_step(P3Runner *r, const P3RunInput *input)
             apply_hit(r);
         }
     }
+    /* A fatal hit (DOWNED) ends the run this tick; like scamper breaking before
+     * the score update, don't score/advance the camera or frame on that tick. */
+    if (r->outcome != P3_RUN_RUNNING) {
+        return;
+    }
 
-    /* --- pristine multiplier + distance score --- */
+    /* --- pristine multiplier + distance score (sub-pixel, like scamper) --- */
     if (r->fidelity >= P3_RUN_MAX_FIDELITY) {
         r->pristine++;
     } else {
         r->pristine = 0;
     }
     {
-        int32_t dx_px = p3_fixed_floor(p->x) - px0;
-        if (dx_px > 0) {
-            p3_fixed dx_tiles = p3_fixed_div(p3_fixed_from_int(dx_px), p3_fixed_from_int(P3_RUN_TILE));
+        p3_fixed dx = p->x - x0_fixed;
+        if (dx > 0) {
+            p3_fixed dx_tiles = p3_fixed_div(dx, p3_fixed_from_int(P3_RUN_TILE));
             r->score_frac += p3_fixed_mul(dx_tiles, pristine_mult(r->pristine));
             while (r->score_frac >= P3_FP_ONE) {
                 r->score++;
@@ -732,6 +791,23 @@ uint32_t p3_runner_state_hash(const P3Runner *r)
     h = fnv_u32(h, r->pristine);
     h = fnv_u32(h, (uint32_t)r->invuln | ((uint32_t)r->fidelity << 16) | ((uint32_t)r->outcome << 24));
     h = fnv_u32(h, (uint32_t)r->camera_x);
+    /* Cover the remaining sim-affecting state so a host/PS1 divergence in a
+     * timer or pickup flag is caught immediately, not only once it propagates
+     * into position/score a tick later. */
+    h = fnv_u32(h, (uint32_t)r->player.coyote |
+                       ((uint32_t)r->player.buffer << 8) |
+                       ((uint32_t)r->player.did_double << 16));
+    h = fnv_u32(h, (uint32_t)r->difficulty);
+    {
+        uint32_t taken = 0u;
+        for (i = 0; i < r->course.treat_count; i++) {
+            taken = (taken * 31u) + (r->course.treats[i].taken ? 1u : 0u);
+        }
+        h = fnv_u32(h, taken);
+    }
+    h = fnv_u32(h, (uint32_t)r->course.treat_count |
+                       ((uint32_t)r->course.obstacle_count << 16));
+    h = fnv_u32(h, r->course.bird_count);
     for (i = 0; i < r->course.bird_count; i++) {
         h = fnv_u32(h, (uint32_t)r->course.birds[i].x);
         h = fnv_u32(h, (uint32_t)r->course.birds[i].y);

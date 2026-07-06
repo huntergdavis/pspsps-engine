@@ -23,11 +23,20 @@ typedef int32_t p3_fixed;
 
 static inline p3_fixed p3_fixed_from_int(int32_t v)
 {
-    return (p3_fixed)(v << P3_FP_SHIFT);
+    /* Shift through unsigned: left-shifting a negative (or overflowing) signed
+     * int is undefined behavior in C, and the host golden harness may run under
+     * UBSan. The unsigned shift wraps to the identical two's-complement bit
+     * pattern that both the x86-64 and mipsel gcc targets already produce, so
+     * determinism is preserved. */
+    return (p3_fixed)((uint32_t)v << P3_FP_SHIFT);
 }
 
-/* Floor toward negative infinity (arithmetic shift), which is what tile-index
- * math wants: tile = floor(px). */
+/* Floor toward negative infinity: tile-index math wants tile = floor(px).
+ * This relies on the right shift of a negative value being an arithmetic
+ * (sign-extending) shift. That is implementation-defined in C, but every target
+ * here is gcc (x86-64 host and mipsel PS1), both of which arithmetic-shift, so
+ * host and PS1 agree bit-for-bit. Do not build the core with a compiler that
+ * logical-shifts signed values. */
 static inline int32_t p3_fixed_floor(p3_fixed v)
 {
     return (int32_t)(v >> P3_FP_SHIFT);
