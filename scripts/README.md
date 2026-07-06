@@ -8,6 +8,8 @@ Planned scripts:
 - `make-cd-image.sh`
 - `run-host-tests.sh`
 - `validate-artifacts.sh`
+- `run-duckstation.sh` — boot the built `pspsps.cue` in DuckStation (kills stale
+  instances, `setsid` + `-fastboot -fullscreen -batch`, verifies it stays up)
 - `run-emulator-smoke.sh` later/manual only
 - `build-all.sh`
 
