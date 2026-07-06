@@ -22,6 +22,7 @@ add_library(pspsps_core
     src/core/p3_game.c
     src/core/p3_input.c
     src/core/p3_level.c
+    src/core/p3_munchii.c
     src/core/p3_p2d.c
     src/core/p3_render.c
     src/core/p3_runner.c

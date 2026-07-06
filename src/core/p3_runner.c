@@ -9,10 +9,13 @@
  * from that gate — releasing jump does not cut velocity, it just flips the
  * `jumping` flag so gravity_fall takes over.
  * ------------------------------------------------------------------ */
-#define FEEL_JUMP_SPEED    p3_fixed_from_int(410)   /* px/s */
-#define FEEL_GRAVITY_RISE  p3_fixed_from_int(760)   /* px/s^2 */
-#define FEEL_GRAVITY_FALL  p3_fixed_from_int(1850)
-#define FEEL_MAX_FALL      p3_fixed_from_int(760)
+/* Jump feel, tuned for a crisper launch and snappier fall than the terminal
+ * original (which felt slightly floaty/laggy in the emulator). Retune here — the
+ * bespoke level 1's flat intro is the test bed. */
+#define FEEL_JUMP_SPEED    p3_fixed_from_int(430)   /* px/s — crisp launch pop */
+#define FEEL_GRAVITY_RISE  p3_fixed_from_int(820)   /* px/s^2 — still floaty up */
+#define FEEL_GRAVITY_FALL  p3_fixed_from_int(2050)  /* snappier descent */
+#define FEEL_MAX_FALL      p3_fixed_from_int(820)
 #define FEEL_RUN_ACCEL     340                       /* px/s^2 (int, base) */
 #define FEEL_AIR_ACCEL     p3_fixed_from_int(420)
 #define FEEL_DOWN_FASTFALL p3_fixed_from_int(1400)
@@ -22,7 +25,7 @@
  * naive round to reproduce the same usable window (0.09*60 = 5.4 -> 6 usable
  * after the pre-check decrement; 0.10*60 = 6.0 -> 6). */
 #define FEEL_COYOTE_TICKS  6u
-#define FEEL_BUFFER_TICKS  6u
+#define FEEL_BUFFER_TICKS  4u   /* shorter queue -> jump feels less laggy */
 #define FEEL_MAX_AIR_JUMPS 1u
 
 /* Course-planning feel ("base_feel" default) — deliberately more conservative

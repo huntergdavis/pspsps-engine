@@ -2,12 +2,13 @@
 
 #include <stdio.h>
 
-/* Render fidelity tiers as the PS1 renderer interprets a command's flags:
- * 2 = INDEXED (textured / full colour), 1 = MONO (greyscale), 0 = GLYPH (dark).
- * (Mirrors P3FidelityTier in p3_game.h without depending on the platformer.) */
-#define RTIER_FULL 2u
-#define RTIER_MONO 1u
-#define RTIER_DARK 0u
+/* Render fidelity tiers (command flags), high to low, as the PS1 renderer draws
+ * them: 3 = high-res pixels, 2 = chunky 8-bit, 1 = colour text, 0 = b&w text.
+ * This is the health ladder: full-health art degrades toward monochrome text. */
+#define RT_BW_TEXT 0u
+#define RT_COLOR_TEXT 1u
+#define RT_8BIT 2u
+#define RT_HIGH 3u
 
 #define RGB15(r, g, b) \
     ((uint16_t)(((uint16_t)(r) >> 3) | (((uint16_t)(g) >> 3) << 5) | (((uint16_t)(b) >> 3) << 10)))
@@ -16,40 +17,48 @@
 #define SCREEN_H 240
 #define TILE P3_RUN_TILE
 
-/* The 4 health tiers collapse onto the renderer's 3 visual tiers; the HUD pips
- * always show the exact health, so a hit is unambiguous even where two health
- * levels share a visual tier. */
+/* Health 1..4 maps straight onto the render tier: 4 -> high, 3 -> 8-bit,
+ * 2 -> colour text, 1 -> b&w text. The HUD pips always show exact health. */
 static uint16_t tier_flag(uint8_t fidelity)
 {
     if (fidelity >= 4u) {
-        return RTIER_FULL;
+        return RT_HIGH;
     }
     if (fidelity == 3u) {
-        return RTIER_MONO;
+        return RT_8BIT;
     }
-    return RTIER_DARK;
+    if (fidelity == 2u) {
+        return RT_COLOR_TEXT;
+    }
+    return RT_BW_TEXT;
 }
 
 static uint16_t sky_color(uint16_t tier)
 {
-    if (tier == RTIER_FULL) {
-        return RGB15(40, 44, 84);
+    if (tier == RT_HIGH) {
+        return RGB15(40, 44, 84);   /* dusk blue */
     }
-    if (tier == RTIER_MONO) {
-        return RGB15(72, 72, 72);
+    if (tier == RT_8BIT) {
+        return RGB15(24, 32, 96);   /* punchy 8-bit blue */
     }
-    return RGB15(18, 18, 22);
+    if (tier == RT_COLOR_TEXT) {
+        return RGB15(8, 8, 20);     /* near-black so coloured text pops */
+    }
+    return RGB15(0, 0, 0);          /* b&w text on black */
 }
 
 static uint16_t body_color(uint16_t tier)
 {
-    if (tier == RTIER_FULL) {
+    if (tier == RT_HIGH) {
         return RGB15(58, 48, 78);
     }
-    if (tier == RTIER_MONO) {
-        return RGB15(84, 84, 84);
+    if (tier == RT_8BIT) {
+        return RGB15(40, 40, 120);
     }
-    return RGB15(40, 40, 46);
+    if (tier == RT_COLOR_TEXT) {
+        return RGB15(26, 26, 34);
+    }
+    return RGB15(24, 24, 24);
 }
 
 /* Is a world-x within the visible camera window (with a tile of margin)? */
@@ -140,13 +149,15 @@ void p3_runner_build_render_list(const P3Runner *r, P3RenderList *out, uint32_t 
         p3_render_push_sprite(out, (int16_t)((p3_fixed_floor(b->x)) - cam), (int16_t)(p3_fixed_floor(b->y)), "swooper", tier);
     }
 
-    /* The runner, blinking during post-hit i-frames. */
+    /* The runner, blinking during post-hit i-frames. Walk on the ground, the
+     * jump-arc frames in the air, so the renderer picks the right animation. */
     if (!(r->invuln > 0u && (anim_frame / 4u) % 2u == 0u)) {
+        const char *pid = r->player.grounded ? "munchii" : "munchii_jump";
         p3_render_push_sprite(
             out,
             (int16_t)((p3_fixed_floor(r->player.x)) - cam),
             (int16_t)(p3_fixed_floor(r->player.y)),
-            "munchii",
+            pid,
             tier);
     }
 
