@@ -351,16 +351,33 @@ static void generate_course(P3RunCourse *course, uint64_t seed, P3RunDifficulty 
     /* Guarantee a solid finish so P3_RUN_MAXED is actually reachable: without
      * this the loop can break right after a gap, leaving the course ending in a
      * bottomless gap the player falls into (FELL) before crossing the finish
-     * line. Fill a landing platform on the trailing columns at the last roof.
+     * line. Fill a landing platform on the trailing columns.
+     *
+     * Critically, the platform roof matches the NEAREST solid column to its left
+     * (not the last building's roof). That makes the finish flat with the ground
+     * that leads into it: it can never present a taller wall flush against
+     * walkable ground, which would trap a grounded auto-runner (can't fall, can't
+     * pass) in an endless RUNNING state. When a generated gap precedes the
+     * platform, that gap is preserved (bounded by the fairness ceiling, so it's
+     * clearable) and a non-jumping player simply falls (FELL) rather than ramming.
      * Runs after the RNG loop, so it draws no RNG and cannot desync a seed. */
     {
         int32_t finish_w = 8;
         int32_t start = (int32_t)course->width_tiles - finish_w;
-        int32_t roof = clamp_i32(cur_roof, roof_min, roof_max);
-        if (start < 0) {
-            start = 0;
+        int32_t approach_roof = cur_roof;
+        int32_t c;
+
+        if (start < 1) {
+            start = 1; /* never disturb the spawn building at column 0 */
         }
-        fill_building(course, start, (int32_t)course->width_tiles - start, roof);
+        for (c = start - 1; c >= 0; c--) {
+            if (course->roof[c] < (int32_t)course->rows) {
+                approach_roof = course->roof[c];
+                break;
+            }
+        }
+        approach_roof = clamp_i32(approach_roof, roof_min, roof_max);
+        fill_building(course, start, (int32_t)course->width_tiles - start, approach_roof);
     }
 }
 
@@ -555,16 +572,19 @@ void p3_runner_step(P3Runner *r, const P3RunInput *input)
     uint8_t healed;
     uint16_t i;
 
+    /* True no-op once the run has ended: return before touching ANY state,
+     * including the event flags and did_double (which are in the state hash),
+     * so a redundant post-end step() can't perturb the hash. */
+    if (r->outcome != P3_RUN_RUNNING) {
+        return;
+    }
+
     r->event_hit = 0;
     r->event_heal = 0;
     r->event_jumped = 0;
     r->event_double = 0;
     r->event_landed = 0;
     p->did_double = 0;
-
-    if (r->outcome != P3_RUN_RUNNING) {
-        return;
-    }
 
     px0 = p3_fixed_floor(p->x);
     x0_fixed = p->x;

@@ -233,6 +233,76 @@ static void test_treat_heals(void)
     EXPECT_TRUE(r.course.treats[0].taken == 1u);
 }
 
+/* The guaranteed finish platform must never trap a grounded auto-runner: put
+ * the player on the last solid ground leading into the finish and, with no jump
+ * input, the run must always terminate (never stay RUNNING forever). Guards the
+ * flush-taller-wall soft-lock. */
+static void test_finish_no_softlock(void)
+{
+    int d;
+    uint64_t s;
+    int stuck = 0;
+
+    for (d = 0; d < P3_RUN_DIFFICULTY_COUNT; d++) {
+        for (s = 1; s <= 300u; s++) {
+            P3Runner r;
+            P3RunInput in;
+            int start;
+            int ac;
+            int i;
+
+            p3_runner_init(&r, s, (P3RunDifficulty)d);
+            start = (int)r.course.width_tiles - 8;
+            ac = -1;
+            for (i = start - 1; i >= 0; i--) {
+                if (r.course.roof[i] < r.course.rows) {
+                    ac = i;
+                    break;
+                }
+            }
+            if (ac < 0) {
+                continue;
+            }
+            r.player.x = p3_fixed_from_int(ac * P3_RUN_TILE);
+            r.player.y = p3_fixed_from_int((int)r.course.roof[ac] * P3_RUN_TILE - P3_RUN_PLAYER_H);
+            r.player.vx = 0;
+            r.player.vy = 0;
+            r.player.grounded = 1u;
+            set_input(&in, 0, 0, 0);
+            for (i = 0; i < 8000 && r.outcome == P3_RUN_RUNNING; i++) {
+                p3_runner_step(&r, &in);
+            }
+            if (r.outcome == P3_RUN_RUNNING) {
+                stuck++;
+            }
+        }
+    }
+    EXPECT_TRUE(stuck == 0); /* no seed leaves a never-jump runner stuck at the finish */
+}
+
+/* Once a run has ended, step() is a true no-op: the state hash must not change
+ * on further calls (guards the did_double-in-hash reset ordering). */
+static void test_post_end_is_noop(void)
+{
+    P3Runner r;
+    P3RunInput in;
+    int i;
+    uint32_t h_end;
+
+    p3_runner_init(&r, 4274u, P3_RUN_STANDARD);
+    for (i = 0; i < 6000 && r.outcome == P3_RUN_RUNNING; i++) {
+        set_input(&in, 1, 1, 0); /* mash jump so a run can end on an air-jump tick */
+        p3_runner_step(&r, &in);
+    }
+    EXPECT_TRUE(r.outcome != P3_RUN_RUNNING);
+    h_end = p3_runner_state_hash(&r);
+    for (i = 0; i < 5; i++) {
+        set_input(&in, 1, 1, 0);
+        p3_runner_step(&r, &in);
+        EXPECT_TRUE(p3_runner_state_hash(&r) == h_end);
+    }
+}
+
 /* A zero seed is valid (rng avoids the all-zero state). */
 static void test_zero_seed(void)
 {
@@ -253,6 +323,8 @@ int main(void)
     test_maxed_fires();
     test_fidelity_as_health();
     test_treat_heals();
+    test_finish_no_softlock();
+    test_post_end_is_noop();
     test_zero_seed();
 
     if (failures == 0) {
