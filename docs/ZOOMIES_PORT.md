@@ -48,8 +48,15 @@ peak; auto-run falls fairly at gaps; state hashes are deterministic.
       `p3_runner.{h,c}`: fixed-point physics feel, xorshift64 course generator
       with jump-envelope fairness bounds, fidelity-as-health, i-frames, treats,
       birds (sine-LUT oscillation), pristine-multiplier scoring, run outcomes,
-      forward-only camera, deterministic state hash. Compiles `-Werror`, probe
-      passes.
+      forward-only camera, deterministic state hash. Compiles `-Werror`, in
+      `pspsps_core` (cross-builds for PS1), covered by `tests/runner`.
+- [x] **S1a — Red-team hardening.** Two adversarial review rounds across four
+      lenses (fixed-point correctness, host/PS1 determinism, faithfulness to
+      zoomies, robustness/edge-cases). Fixed: signed-shift/overflow UB, coyote
+      off-by-one, run-ending-tick mutation, heal/hit exclusivity, sub-pixel
+      scoring, RNG-desync-on-cap, expanded state hash, a finish-platform
+      soft-lock, and a post-end no-op hash violation. All four reviewers CLEAR;
+      225k-run ASan+UBSan fuzz clean, 0 soft-locks, MAXED reachable.
 - [ ] **S2 — Integrate + retire platformer.** Replace `p3_game.{h,c}` gameplay
       with the runner (or bridge P3Game→P3Runner); update `p3_shell` run flow to
       the run→outcome→score-card loop; drop the loaded-level platformer paths.
