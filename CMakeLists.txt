@@ -24,6 +24,7 @@ add_library(pspsps_core
     src/core/p3_level.c
     src/core/p3_p2d.c
     src/core/p3_render.c
+    src/core/p3_runner.c
     src/core/p3_save.c
     src/core/p3_scores.c
     src/core/p3_shell.c
@@ -77,6 +78,19 @@ if(PSPSPS_BUILD_TESTS)
     endif()
 
     add_test(NAME p3_replay_tests COMMAND p3_replay_tests)
+
+    add_executable(p3_runner_tests
+        tests/runner/test_runner_main.c
+    )
+    target_link_libraries(p3_runner_tests PRIVATE pspsps_core)
+
+    if(MSVC)
+        target_compile_options(p3_runner_tests PRIVATE /W4)
+    else()
+        target_compile_options(p3_runner_tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    endif()
+
+    add_test(NAME p3_runner_tests COMMAND p3_runner_tests)
 
     add_test(
         NAME assetc_initial_sprites

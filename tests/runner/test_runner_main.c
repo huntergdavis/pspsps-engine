@@ -1,0 +1,264 @@
+/*
+ * Host tests for the zoomies runner core. Each check corresponds to a mechanic
+ * or a red-team finding, so this file doubles as a regression guard for the
+ * hardening pass.
+ */
+#include "p3_runner.h"
+
+#include <stdio.h>
+#include <string.h>
+
+static int failures = 0;
+
+#define EXPECT_TRUE(expr) do { \
+    if (!(expr)) { \
+        fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #expr); \
+        failures++; \
+    } \
+} while (0)
+
+static void set_input(P3RunInput *in, int pressed, int held, int down)
+{
+    in->jump_pressed = (uint8_t)pressed;
+    in->jump_held = (uint8_t)held;
+    in->down_held = (uint8_t)down;
+}
+
+/* Peak height (px above spawn) reached over `ticks`, given a jump policy. */
+static int jump_peak(int hold, int second_press_tick)
+{
+    P3Runner r;
+    P3RunInput in;
+    int spawn_top;
+    int peak;
+    int i;
+
+    p3_runner_init(&r, 7u, P3_RUN_STANDARD);
+    spawn_top = p3_fixed_floor(r.player.y);
+    peak = spawn_top;
+    for (i = 0; i < 80 && r.outcome == P3_RUN_RUNNING; i++) {
+        set_input(&in, i == 0 || i == second_press_tick, hold ? 1 : (i == 0), 0);
+        p3_runner_step(&r, &in);
+        if (p3_fixed_floor(r.player.y) < peak) {
+            peak = p3_fixed_floor(r.player.y);
+        }
+    }
+    return spawn_top - peak;
+}
+
+/* The runner feel: variable jump height and a double jump. */
+static void test_jump_feel(void)
+{
+    int tap = jump_peak(0, -1);
+    int hold = jump_peak(1, -1);
+    int dbl = jump_peak(0, 20);
+
+    EXPECT_TRUE(hold > tap + 8);      /* holding jumps meaningfully higher */
+    EXPECT_TRUE(dbl > tap + 8);       /* a mid-air second jump extends the arc */
+    EXPECT_TRUE(tap > 8);             /* even a tap leaves the ground */
+}
+
+/* Coyote grace: after leaving a ledge without jumping, a jump still launches
+ * for a few airborne ticks (true coyote window, excluding the ground tick). */
+static void test_coyote_grace(void)
+{
+    P3Runner r;
+    P3RunInput in;
+    int prev_grounded = 1;
+    int coyote_ticks = 0;
+    int i;
+
+    p3_runner_init(&r, 7u, P3_RUN_STANDARD);
+    for (i = 0; i < 200; i++) {
+        int start_airborne = !prev_grounded;
+        set_input(&in, 0, 0, 0);
+        p3_runner_step(&r, &in);
+        if (start_airborne && r.player.coyote > 0u) {
+            coyote_ticks++;
+        }
+        if (prev_grounded == 0 && r.player.grounded) {
+            break;
+        }
+        prev_grounded = r.player.grounded;
+        if (r.outcome != P3_RUN_RUNNING) {
+            break;
+        }
+    }
+    EXPECT_TRUE(coyote_ticks == 5); /* matches scamper's 0.09s fractional window */
+}
+
+/* Auto-run with no input eventually falls into a gap. */
+static void test_autorun_falls(void)
+{
+    P3Runner r;
+    P3RunInput in;
+    int i;
+
+    p3_runner_init(&r, 7u, P3_RUN_STANDARD);
+    set_input(&in, 0, 0, 0);
+    for (i = 0; i < 6000 && r.outcome == P3_RUN_RUNNING; i++) {
+        p3_runner_step(&r, &in);
+    }
+    EXPECT_TRUE(r.outcome == P3_RUN_FELL);
+    EXPECT_TRUE(r.score >= 3u); /* clears some opening roof before falling */
+}
+
+/* Same seed + input script -> identical state hash (host/PS1 replay safety). */
+static void test_determinism(void)
+{
+    P3Runner a;
+    P3Runner b;
+    P3RunInput in;
+    int i;
+
+    p3_runner_init(&a, 1234u, P3_RUN_CRUISE);
+    p3_runner_init(&b, 1234u, P3_RUN_CRUISE);
+    for (i = 0; i < 500; i++) {
+        set_input(&in, (i % 17) == 0, (i % 17) < 7, (i % 40) > 35);
+        p3_runner_step(&a, &in);
+        p3_runner_step(&b, &in);
+    }
+    EXPECT_TRUE(p3_runner_state_hash(&a) == p3_runner_state_hash(&b));
+    EXPECT_TRUE(a.frame == b.frame);
+}
+
+/* Every generated course ends on solid ground, so P3_RUN_MAXED is reachable. */
+static void test_finish_reachable(void)
+{
+    int d;
+    uint64_t s;
+    int bottomless = 0;
+
+    for (d = 0; d < P3_RUN_DIFFICULTY_COUNT; d++) {
+        for (s = 1; s <= 200u; s++) {
+            P3Runner r;
+            int last;
+            p3_runner_init(&r, s, (P3RunDifficulty)d);
+            last = (int)r.course.width_tiles - 1;
+            if (!(r.course.roof[last] < r.course.rows)) {
+                bottomless++;
+            }
+        }
+    }
+    EXPECT_TRUE(bottomless == 0);
+}
+
+/* Dropping the runner onto the finish platform yields MAXED, not FELL. */
+static void test_maxed_fires(void)
+{
+    P3Runner r;
+    P3RunInput in;
+    int last;
+    int i;
+
+    p3_runner_init(&r, 7u, P3_RUN_STANDARD);
+    last = (int)r.course.width_tiles - 3;
+    r.player.x = p3_fixed_from_int(last * P3_RUN_TILE);
+    r.player.y = p3_fixed_from_int((int)r.course.roof[last] * P3_RUN_TILE - P3_RUN_PLAYER_H);
+    r.player.vy = 0;
+    set_input(&in, 0, 0, 0);
+    for (i = 0; i < 400 && r.outcome == P3_RUN_RUNNING; i++) {
+        p3_runner_step(&r, &in);
+    }
+    EXPECT_TRUE(r.outcome == P3_RUN_MAXED);
+}
+
+/* Fidelity is the health bar: four hits walk the tiers down and the tier-1 hit
+ * is fatal. Driven synthetically on a flat, decoration-free course. */
+static void test_fidelity_as_health(void)
+{
+    P3Runner r;
+    P3RunInput in;
+    int i;
+    uint8_t seen[5];
+
+    p3_runner_init(&r, 1u, P3_RUN_STANDARD);
+    /* Flat solid roof everywhere so the player never falls. */
+    for (i = 0; i < P3_RUN_COURSE_TILES; i++) {
+        r.course.roof[i] = 8u;
+    }
+    r.course.treat_count = 0;
+    r.course.bird_count = 0;
+    r.player.x = p3_fixed_from_int(100);
+    r.player.y = p3_fixed_from_int(8 * P3_RUN_TILE - P3_RUN_PLAYER_H);
+    r.player.vy = 0;
+    r.fidelity = P3_RUN_MAX_FIDELITY;
+
+    memset(seen, 0, sizeof(seen));
+    set_input(&in, 0, 0, 0);
+    for (i = 0; i < 4; i++) {
+        /* an obstacle right on the player, i-frames cleared, forces a hit */
+        r.course.obstacle_count = 1;
+        r.course.obstacles[0].x = r.player.x;
+        r.course.obstacles[0].y = r.player.y;
+        r.course.obstacles[0].w = P3_RUN_PLAYER_W;
+        r.course.obstacles[0].h = P3_RUN_PLAYER_H;
+        r.invuln = 0;
+        p3_runner_step(&r, &in);
+        if (r.fidelity <= P3_RUN_MAX_FIDELITY) {
+            seen[r.fidelity] = 1u;
+        }
+    }
+    EXPECT_TRUE(seen[3] && seen[2] && seen[1] && seen[0]); /* 4 -> 3 -> 2 -> 1 -> 0 */
+    EXPECT_TRUE(r.outcome == P3_RUN_DOWNED);               /* tier-1 hit is fatal */
+}
+
+/* A steak restores a fidelity tier. */
+static void test_treat_heals(void)
+{
+    P3Runner r;
+    P3RunInput in;
+    int i;
+
+    p3_runner_init(&r, 1u, P3_RUN_STANDARD);
+    for (i = 0; i < P3_RUN_COURSE_TILES; i++) {
+        r.course.roof[i] = 8u;
+    }
+    r.course.obstacle_count = 0;
+    r.course.bird_count = 0;
+    r.player.x = p3_fixed_from_int(100);
+    r.player.y = p3_fixed_from_int(8 * P3_RUN_TILE - P3_RUN_PLAYER_H);
+    r.player.vy = 0;
+    r.fidelity = 2u; /* damaged */
+    r.course.treat_count = 1;
+    r.course.treats[0].x = r.player.x;
+    r.course.treats[0].y = r.player.y;
+    r.course.treats[0].w = P3_RUN_PLAYER_W;
+    r.course.treats[0].h = P3_RUN_PLAYER_H;
+    r.course.treats[0].taken = 0;
+    set_input(&in, 0, 0, 0);
+    p3_runner_step(&r, &in);
+    EXPECT_TRUE(r.fidelity == 3u);
+    EXPECT_TRUE(r.event_heal == 1u);
+    EXPECT_TRUE(r.course.treats[0].taken == 1u);
+}
+
+/* A zero seed is valid (rng avoids the all-zero state). */
+static void test_zero_seed(void)
+{
+    P3Runner r;
+    p3_runner_init(&r, 0u, P3_RUN_STANDARD);
+    EXPECT_TRUE(r.course.width_tiles == P3_RUN_COURSE_TILES);
+    EXPECT_TRUE(r.player.grounded == 1u);
+    EXPECT_TRUE(r.outcome == P3_RUN_RUNNING);
+}
+
+int main(void)
+{
+    test_jump_feel();
+    test_coyote_grace();
+    test_autorun_falls();
+    test_determinism();
+    test_finish_reachable();
+    test_maxed_fires();
+    test_fidelity_as_health();
+    test_treat_heals();
+    test_zero_seed();
+
+    if (failures == 0) {
+        printf("all runner tests passed\n");
+        return 0;
+    }
+    fprintf(stderr, "%d runner test(s) failed\n", failures);
+    return 1;
+}
