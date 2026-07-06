@@ -442,6 +442,13 @@ void p3_ps1_renderer_render(P3Ps1Renderer *renderer, const P3RenderList *list)
     reset_draw_buffer(renderer);
     apply_clear_color(renderer, list);
 
+    /* Surface a prim-buffer overflow (HARDWARE_HARDENING.md: a dropped-primitive
+     * frame must not be invisible) — a red corner marker if the last frame ran
+     * the prim buffer dry. */
+    if (renderer->last_overflowed != 0u) {
+        draw_rect(renderer, 2, 2, 5, 5, rgb15(255, 0, 0), 0);
+    }
+
     for (uint32_t i = 0u; i < list->count; i++) {
         const P3RenderCommand *command = &list->commands[i];
         switch (command->type) {
@@ -470,6 +477,7 @@ void p3_ps1_renderer_render(P3Ps1Renderer *renderer, const P3RenderList *list)
     PutDispEnv(&disp_buffer->disp);
     DrawOTagEnv(&draw_buffer->ot[P3_PS1_OT_LENGTH - 1], &draw_buffer->draw);
 
+    renderer->last_overflowed = renderer->overflowed;
     renderer->active_buffer ^= 1;
     renderer->frame_counter++;
 }

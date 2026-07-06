@@ -24,7 +24,8 @@ typedef struct P3Ps1Renderer {
     uint8_t *next_prim;
     uint8_t *prim_limit;
     int active_buffer;
-    uint32_t overflowed;
+    uint32_t overflowed;       /* prim buffer exhausted this frame */
+    uint32_t last_overflowed;  /* ...on the previous frame (surfaced on screen) */
     uint32_t frame_counter;
     const P3Ps1Assets *assets;
 } P3Ps1Renderer;

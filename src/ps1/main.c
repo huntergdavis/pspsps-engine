@@ -1,6 +1,4 @@
 #include "p3_input.h"
-#include "p3_ps1_assets.h"
-#include "p3_ps1_cd.h"
 #include "p3_ps1_input.h"
 #include "p3_ps1_renderer.h"
 #include "p3_render.h"
@@ -16,26 +14,21 @@
  * intro with power-downs then power-ups, then a short jumping section); Cross
  * restarts it after a run ends. The sim advances one tick per rendered NTSC
  * field (60 Hz), matching SIM_DT.
+ *
+ * The runner renders entirely from procedural primitives (no P2D sprite/texture
+ * assets), so there is deliberately no CD asset load or VRAM upload at boot —
+ * nothing to transfer means nothing to harden there (HARDWARE_HARDENING.md).
  */
 int main(void)
 {
     P3Ps1Renderer renderer;
-    P3Ps1Assets assets;
-    P3Ps1CdProbe cd_probe;
     P3Input input = {0u, 0u, 0u};
     P3RenderList render_list;
     P3Runner runner;
 
     printf("PSPSPS zoomies boot %s\n", p3_version_string());
 
-    p3_ps1_assets_init(&assets);
-    p3_ps1_renderer_init(&renderer, &assets);
-    p3_ps1_cd_probe_init(&cd_probe);
-    (void)p3_ps1_cd_probe_bundles(&cd_probe);
-    if (!p3_ps1_assets_load_from_cd(&assets)) {
-        printf("P2D sprite chunks unavailable; primitive fallback\n");
-    }
-    p3_ps1_assets_upload(&assets);
+    p3_ps1_renderer_init(&renderer, 0);
     p3_ps1_input_init();
 
     p3_runner_init_level1(&runner, P3_RUN_STANDARD);
