@@ -3,10 +3,12 @@
 Use this workflow when building or validating `pspsps-engine` while emulator
 access is unavailable or reserved for another long run.
 
-## Hard Rule
+## Emulator Status
 
-Do not launch DuckStation from this repository unless the user explicitly clears
-the Johnny PS1 long-run constraint.
+The Johnny PS1 long-run constraint was cleared 2026-07-05 — DuckStation may be
+launched for smoke tests. The headless Docker loop below remains the fast
+per-commit gate; DuckStation is layered on top for visual/boot confirmation and
+validates logic only (see `docs/HARDWARE_HARDENING.md`).
 
 Allowed validation surfaces:
 

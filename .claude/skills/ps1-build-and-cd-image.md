@@ -54,10 +54,13 @@ Expected first outputs:
 - `pspsps.bin`
 - `pspsps.cue`
 
-## No-Emulator Rule
+## Emulator Rule
 
-DuckStation is not part of this workflow while Johnny headless testing is active.
-The build step ends at artifact validation.
+The Johnny headless long-run constraint was cleared 2026-07-05, so DuckStation
+smoke tests are allowed after artifact validation: boot the cue, confirm first
+frame / milestone tokens, screenshot at a known frame, no per-frame logging.
+DuckStation validates logic only — real-hardware claims are governed by
+`docs/HARDWARE_HARDENING.md` and still require silicon.
 
 ## Failure Handling
 

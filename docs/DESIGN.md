@@ -76,20 +76,19 @@ wrong for PS1 hardware.
 
 ## Current Test Constraint
 
-Do not launch DuckStation from this project while the Johnny PS1 headless
-long-run is active on this machine.
-
-For now, acceptance uses the headless Docker methodology:
+The Johnny PS1 headless long-run that reserved this machine has been cleared
+(2026-07-05); DuckStation smoke tests are available again. The headless Docker
+methodology remains the fast per-commit gate:
 
 - Build the PS1 toolchain image.
 - Run host unit and replay tests inside Docker.
 - Build the PS-EXE inside Docker.
 - Build the CD image inside Docker.
-- Validate produced artifacts, map budgets, replay hashes, and generated logs
-  without opening an emulator.
+- Validate produced artifacts, map budgets, replay hashes, and generated logs.
 
-DuckStation remains useful later, but it is not part of the immediate gate and
-must stay manual until the Johnny run is clear.
+DuckStation is now layered on top for visual/boot confirmation. It validates
+logic only, never hardware timing — real-hardware discipline is tracked
+separately in `HARDWARE_HARDENING.md`, and hardware gates still require silicon.
 
 ## Goals
 
@@ -719,17 +718,19 @@ Hashing:
 ## Emulator and Hardware Verification
 
 The emulator path proves the PS1 build boots and the backend honors the core's
-command stream, but it is deferred while this machine is occupied by Johnny
-headless testing.
+command stream. The Johnny PS1 long-run constraint that previously reserved this
+machine has been cleared (2026-07-05), so DuckStation smoke tests are available
+again. DuckStation validates *logic only* — see `HARDWARE_HARDENING.md` for why an
+emulator-perfect change tells you nothing about real silicon.
 
 Current gate:
 
-- Do not launch DuckStation.
 - Build PS-EXE and CD image in Docker.
 - Validate artifact existence, size, map budgets, CD layout, and embedded
   milestone strings from scripts.
-- Trust host replay hashes for deterministic gameplay until emulator access is
-  available.
+- Trust host replay hashes for deterministic gameplay.
+- DuckStation smoke test allowed: boot the cue, confirm first frame and milestone
+  tokens, screenshot at a known frame. No per-frame logging.
 
 Later/manual DuckStation smoke test:
 
@@ -751,6 +752,11 @@ Hardware gate:
 - Not required for every commit.
 - Required before claiming a renderer, CD streaming, or audio timing milestone
   is complete.
+- Governed by `HARDWARE_HARDENING.md`: DMA channel-busy (CHCR bit 24) is the only
+  trustworthy completion signal, every wait is bounded in frames, IRQ result
+  buffers are `static`, active DMA channels are never reprogrammed, and I/O
+  failure degrades rather than halts. Any milestone touching GPU/SPU/CD/DMA
+  transfers is not "done" on emulator evidence alone.
 
 ## Debugging and Observability
 
@@ -764,6 +770,10 @@ Tools:
 - Colored fatal screen with compact code.
 - Gated TTY breadcrumbs for boot/load/replay milestones.
 - Map file parsing in CI to enforce code/data budgets.
+- Failure-space-partitioning counters shown on-screen with explicit zeros (GPU
+  quiesce/queue expiry, DMA-drain expiry, GPU un-wedges, CD failures, shell
+  lifecycle) — see `HARDWARE_HARDENING.md`. Their value is the mechanisms each
+  clean report excludes; a counter stuck at zero is a smell, not a comfort.
 
 Avoid:
 
