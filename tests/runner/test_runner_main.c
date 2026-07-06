@@ -5,7 +5,9 @@
  */
 #include "p3_runner.h"
 #include "p3_runner_render.h"
+#include "p3_runner_shell.h"
 #include "p3_render.h"
+#include "p3_input.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -399,6 +401,114 @@ static void test_level1(void)
     EXPECT_TRUE(healed_back);                  /* power-ups restore to full */
 }
 
+/* The front-end state machine: title -> menu -> options / play -> pause ->
+ * result, plus high-score recording and non-overflowing UI render lists. */
+static void shell_input(P3Input *in, uint32_t p)
+{
+    in->pressed = p;
+    in->held = p;
+    in->released = 0u;
+}
+
+static void test_shell(void)
+{
+    P3RunnerShell sh;
+    P3Input in;
+    P3RenderList rl;
+    P3RunDifficulty d0;
+    uint8_t m0;
+    int i;
+    uint8_t states[6];
+
+    p3_runner_shell_init(&sh);
+    EXPECT_TRUE(sh.state == P3RS_TITLE);
+
+    shell_input(&in, P3_BUTTON_START);
+    p3_runner_shell_step(&sh, &in);
+    EXPECT_TRUE(sh.state == P3RS_MENU);
+
+    /* into OPTIONS */
+    shell_input(&in, P3_BUTTON_DOWN); p3_runner_shell_step(&sh, &in);
+    EXPECT_TRUE(sh.menu_index == 1u);
+    shell_input(&in, P3_BUTTON_CROSS); p3_runner_shell_step(&sh, &in);
+    EXPECT_TRUE(sh.state == P3RS_OPTIONS);
+
+    d0 = sh.difficulty;
+    shell_input(&in, P3_BUTTON_RIGHT); p3_runner_shell_step(&sh, &in);
+    EXPECT_TRUE(sh.difficulty != d0);              /* difficulty cycles */
+    shell_input(&in, P3_BUTTON_DOWN); p3_runner_shell_step(&sh, &in);
+    EXPECT_TRUE(sh.options_index == 1u);
+    m0 = sh.mode;
+    shell_input(&in, P3_BUTTON_CROSS); p3_runner_shell_step(&sh, &in);
+    EXPECT_TRUE(sh.mode != m0);                    /* mode toggles */
+    shell_input(&in, P3_BUTTON_CIRCLE); p3_runner_shell_step(&sh, &in);
+    EXPECT_TRUE(sh.state == P3RS_MENU);
+
+    /* PLAY */
+    sh.menu_index = 0u;
+    shell_input(&in, P3_BUTTON_CROSS); p3_runner_shell_step(&sh, &in);
+    EXPECT_TRUE(sh.state == P3RS_PLAYING);
+    EXPECT_TRUE(sh.runner.outcome == P3_RUN_RUNNING);
+
+    /* pause + resume via Start */
+    shell_input(&in, P3_BUTTON_START); p3_runner_shell_step(&sh, &in);
+    EXPECT_TRUE(sh.state == P3RS_PAUSED);
+    shell_input(&in, P3_BUTTON_START); p3_runner_shell_step(&sh, &in);
+    EXPECT_TRUE(sh.state == P3RS_PLAYING);
+
+    /* run to the end with no jump -> RESULT, score recorded */
+    shell_input(&in, 0u);
+    for (i = 0; i < 8000 && sh.state == P3RS_PLAYING; i++) {
+        p3_runner_shell_step(&sh, &in);
+    }
+    EXPECT_TRUE(sh.state == P3RS_RESULT);
+    EXPECT_TRUE(sh.last_score == sh.runner.score);
+    EXPECT_TRUE(sh.scores[sh.difficulty][0] == sh.last_score); /* first score tops the board */
+
+    shell_input(&in, P3_BUTTON_CROSS); p3_runner_shell_step(&sh, &in);
+    EXPECT_TRUE(sh.state == P3RS_MENU);
+
+    /* every UI screen builds a valid, non-overflowing render list */
+    states[0] = P3RS_TITLE; states[1] = P3RS_MENU; states[2] = P3RS_OPTIONS;
+    states[3] = P3RS_SCORES; states[4] = P3RS_PAUSED; states[5] = P3RS_RESULT;
+    for (i = 0; i < 6; i++) {
+        sh.state = states[i];
+        p3_runner_shell_build_render_list(&sh, &rl, 0u);
+        EXPECT_TRUE(rl.overflowed == 0u);
+        EXPECT_TRUE(rl.count > 0u);
+    }
+}
+
+/* High-score table keeps the top-N in descending order. */
+static void test_high_scores(void)
+{
+    P3RunnerShell sh;
+    p3_runner_shell_init(&sh);
+    /* feed ascending then descending scores; table must stay sorted desc */
+    {
+        P3Input in;
+        int i;
+        uint32_t vals[7] = {100u, 500u, 50u, 900u, 300u, 700u, 10u};
+        for (i = 0; i < 7; i++) {
+            /* drive a run and overwrite its score to a known value, then finish */
+            sh.state = P3RS_PLAYING;
+            sh.difficulty = P3_RUN_STANDARD;
+            p3_runner_init_level1(&sh.runner, P3_RUN_STANDARD);
+            sh.runner.outcome = P3_RUN_FELL;
+            sh.runner.score = vals[i];
+            shell_input(&in, 0u);
+            p3_runner_shell_step(&sh, &in); /* PLAYING sees outcome!=RUNNING -> records */
+        }
+    }
+    {
+        int i;
+        for (i = 1; i < (int)P3RS_TOP_N; i++) {
+            EXPECT_TRUE(sh.scores[P3_RUN_STANDARD][i - 1] >= sh.scores[P3_RUN_STANDARD][i]);
+        }
+        EXPECT_TRUE(sh.scores[P3_RUN_STANDARD][0] == 900u); /* highest on top */
+    }
+}
+
 /* A zero seed is valid (rng avoids the all-zero state). */
 static void test_zero_seed(void)
 {
@@ -423,6 +533,8 @@ int main(void)
     test_post_end_is_noop();
     test_render_list();
     test_level1();
+    test_shell();
+    test_high_scores();
     test_zero_seed();
 
     if (failures == 0) {

@@ -2,18 +2,16 @@
 #include "p3_ps1_input.h"
 #include "p3_ps1_renderer.h"
 #include "p3_render.h"
-#include "p3_runner.h"
-#include "p3_runner_render.h"
+#include "p3_runner_shell.h"
 #include "p3_version.h"
 
 #include <stdio.h>
 
 /*
- * pspsps boots straight into the zoomies runner: auto-run right, Cross to jump,
- * fidelity is the health bar. It starts on the bespoke tutorial "level 1" (flat
- * intro with power-downs then power-ups, then a short jumping section); Cross
- * restarts it after a run ends. The sim advances one tick per rendered NTSC
- * field (60 Hz), matching SIM_DT.
+ * pspsps boots into the zoomies front-end: title -> menu -> options / high
+ * scores, then the runner (auto-run right, Cross to jump, fidelity is the health
+ * bar), with Start to pause and a results screen. The sim advances one tick per
+ * rendered NTSC field (60 Hz), matching SIM_DT.
  *
  * The runner renders entirely from procedural primitives (no P2D sprite/texture
  * assets), so there is deliberately no CD asset load or VRAM upload at boot —
@@ -24,29 +22,18 @@ int main(void)
     P3Ps1Renderer renderer;
     P3Input input = {0u, 0u, 0u};
     P3RenderList render_list;
-    P3Runner runner;
+    P3RunnerShell shell;
 
     printf("PSPSPS zoomies boot %s\n", p3_version_string());
 
     p3_ps1_renderer_init(&renderer, 0);
     p3_ps1_input_init();
-
-    p3_runner_init_level1(&runner, P3_RUN_STANDARD);
+    p3_runner_shell_init(&shell);
 
     for (;;) {
         p3_ps1_input_read(&input);
-
-        if (runner.outcome == P3_RUN_RUNNING) {
-            P3RunInput ri;
-            ri.jump_pressed = (input.pressed & P3_BUTTON_CROSS) != 0u ? 1u : 0u;
-            ri.jump_held = (input.held & P3_BUTTON_CROSS) != 0u ? 1u : 0u;
-            ri.down_held = (input.held & P3_BUTTON_DOWN) != 0u ? 1u : 0u;
-            p3_runner_step(&runner, &ri);
-        } else if ((input.pressed & P3_BUTTON_CROSS) != 0u) {
-            p3_runner_init_level1(&runner, P3_RUN_STANDARD);
-        }
-
-        p3_runner_build_render_list(&runner, &render_list, renderer.frame_counter);
+        p3_runner_shell_step(&shell, &input);
+        p3_runner_shell_build_render_list(&shell, &render_list, renderer.frame_counter);
         p3_ps1_renderer_render(&renderer, &render_list);
     }
 
