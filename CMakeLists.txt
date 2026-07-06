@@ -25,6 +25,7 @@ add_library(pspsps_core
     src/core/p3_p2d.c
     src/core/p3_render.c
     src/core/p3_runner.c
+    src/core/p3_runner_render.c
     src/core/p3_save.c
     src/core/p3_scores.c
     src/core/p3_shell.c

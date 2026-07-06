@@ -57,20 +57,27 @@ peak; auto-run falls fairly at gaps; state hashes are deterministic.
       scoring, RNG-desync-on-cap, expanded state hash, a finish-platform
       soft-lock, and a post-end no-op hash violation. All four reviewers CLEAR;
       225k-run ASan+UBSan fuzz clean, 0 soft-locks, MAXED reachable.
-- [ ] **S2 — Integrate + retire platformer.** Replace `p3_game.{h,c}` gameplay
-      with the runner (or bridge P3Game→P3Runner); update `p3_shell` run flow to
-      the run→outcome→score-card loop; drop the loaded-level platformer paths.
-- [ ] **S3 — Rendering.** Camera-follow tile/sprite emission, fidelity-tier
-      degradation on the render list, HUD (score, x multiplier, speed, fidelity
-      pips), hit/heal/land fx, optional time-of-day sky.
-- [ ] **S4 — Assets.** Runner, steak, prickle (hazard), swooper (bird), rooftop
-      tile sprites; regenerate P2D bundles via the asset pipeline.
-- [ ] **S5 — Host tests + goldens.** Rewrite unit/replay tests for the runner;
-      regenerate golden state-hash streams from the C sim.
-- [ ] **S6 — PS1 wiring.** Bind the runner to `src/ps1` renderer/input; fidelity
-      tiers on real GPU; observe the `HARDWARE_HARDENING.md` discipline.
-- [ ] **S7 — Build + DuckStation.** `build-ps1` + `make-cd-image` +
-      `validate-artifacts`, then boot the cue in DuckStation for the parity check.
+- [x] **S2 — Boot into the runner + retire the platformer boot path.** `main.c`
+      now runs the runner directly (auto-run, Cross = jump, restart on Cross);
+      the platformer shell/game is no longer on the boot path and `--gc-sections`
+      drops it from the EXE (72K → 50K). Full shell integration (menu → run →
+      score card, difficulty select, attract) is deferred as S2b.
+- [x] **S3 — Rendering (first pass).** `p3_runner_render.c` emits the scene:
+      camera-follow rooftops (surface tile + body rect per column), player,
+      hazards, treats, birds, HUD score + fidelity pips, end-of-run banner.
+      Fidelity-as-health drives per-command tier flags (full → mono → dark).
+      Deferred (S3b): multiplier/speed HUD, hit/heal/land fx, time-of-day sky.
+- [x] **S4 — Assets (reuse).** Reuses the existing `munchii`/`prickle`/`steak`/
+      `swooper` sprites and `brick` tile already in the P2D bank + procedural
+      renderer. Dedicated rooftop/runner art is a later polish (S4b).
+- [~] **S5 — Host tests.** Runner + render-list tests in `tests/runner` (no
+      overflow across a full run). Committed replay goldens for the runner: S5b.
+- [x] **S6 — PS1 wiring.** Runner bound to `src/ps1` input (Cross/Down) and the
+      renderer; fidelity tiers map onto the GPU tier path. Cross-compiles for
+      mipsel and links.
+- [x] **S7 — Build + DuckStation.** `build-ps1` + `make-cd-image` succeed; the
+      cue boots and runs in DuckStation. Host-rasterized scene preview confirms
+      the layout and the fidelity-as-health degradation across tiers.
 
 ## Follow-ups / risks
 

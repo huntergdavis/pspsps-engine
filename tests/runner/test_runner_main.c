@@ -4,6 +4,8 @@
  * hardening pass.
  */
 #include "p3_runner.h"
+#include "p3_runner_render.h"
+#include "p3_render.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -303,6 +305,47 @@ static void test_post_end_is_noop(void)
     }
 }
 
+/* The render adapter builds a valid, non-overflowing list with the expected
+ * command kinds, both mid-run and on the end-of-run banner. */
+static void test_render_list(void)
+{
+    P3Runner r;
+    P3RunInput in;
+    P3RenderList list;
+    int i;
+    int has_clear = 0;
+    int has_sprite = 0;
+    int has_text = 0;
+
+    p3_runner_init(&r, 7u, P3_RUN_STANDARD);
+    set_input(&in, 0, 0, 0);
+    for (i = 0; i < 30; i++) {
+        p3_runner_step(&r, &in);
+    }
+    p3_runner_build_render_list(&r, &list, 0u);
+    EXPECT_TRUE(list.count > 0u);
+    EXPECT_TRUE(list.overflowed == 0u);
+    EXPECT_TRUE(list.count <= P3_RENDER_CAPACITY);
+    for (i = 0; i < (int)list.count; i++) {
+        if (list.commands[i].type == P3_RENDER_CLEAR) has_clear = 1;
+        if (list.commands[i].type == P3_RENDER_SPRITE) has_sprite = 1;
+        if (list.commands[i].type == P3_RENDER_TEXT) has_text = 1;
+    }
+    EXPECT_TRUE(has_clear);  /* sky */
+    EXPECT_TRUE(has_sprite); /* at least the player */
+    EXPECT_TRUE(has_text);   /* HUD score */
+
+    /* Never overflow the 512-command list, at any camera position, any tier. */
+    p3_runner_init(&r, 3u, P3_RUN_FRANTIC);
+    for (i = 0; i < 4000 && r.outcome == P3_RUN_RUNNING; i++) {
+        set_input(&in, (i % 11) == 0, (i % 11) < 6, 0);
+        p3_runner_step(&r, &in);
+        p3_runner_build_render_list(&r, &list, (uint32_t)i);
+        EXPECT_TRUE(list.overflowed == 0u);
+        EXPECT_TRUE(list.count <= P3_RENDER_CAPACITY);
+    }
+}
+
 /* A zero seed is valid (rng avoids the all-zero state). */
 static void test_zero_seed(void)
 {
@@ -325,6 +368,7 @@ int main(void)
     test_treat_heals();
     test_finish_no_softlock();
     test_post_end_is_noop();
+    test_render_list();
     test_zero_seed();
 
     if (failures == 0) {
