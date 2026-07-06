@@ -102,13 +102,17 @@ void p3_runner_shell_step(P3RunnerShell *s, const P3Input *input)
         }
         break;
 
-    case P3RS_MENU:
+    case P3RS_MENU: {
+        /* Dispatch confirm against the item highlighted at the START of the
+         * frame, not the post-nav index: a same-frame D-pad+Cross edge (the
+         * analog stick ORs into the D-pad) must not confirm the wrong item. */
+        uint8_t idx = s->menu_index;
         menu_nav(&s->menu_index, 3, input);
         if (pressed(input, P3_BUTTON_CROSS)) {
-            if (s->menu_index == 0u) {
+            if (idx == 0u) {
                 start_run(s);
                 s->state = P3RS_PLAYING;
-            } else if (s->menu_index == 1u) {
+            } else if (idx == 1u) {
                 s->state = P3RS_OPTIONS;
                 s->options_index = 0u;
             } else {
@@ -118,16 +122,18 @@ void p3_runner_shell_step(P3RunnerShell *s, const P3Input *input)
             s->state = P3RS_TITLE;
         }
         break;
+    }
 
-    case P3RS_OPTIONS:
+    case P3RS_OPTIONS: {
+        uint8_t idx = s->options_index;
         menu_nav(&s->options_index, 3, input);
-        if (s->options_index == 0u) {
+        if (idx == 0u) {
             if (pressed(input, P3_BUTTON_RIGHT) || pressed(input, P3_BUTTON_CROSS)) {
                 s->difficulty = (P3RunDifficulty)((s->difficulty + 1) % P3_RUN_DIFFICULTY_COUNT);
             } else if (pressed(input, P3_BUTTON_LEFT)) {
                 s->difficulty = (P3RunDifficulty)((s->difficulty + P3_RUN_DIFFICULTY_COUNT - 1) % P3_RUN_DIFFICULTY_COUNT);
             }
-        } else if (s->options_index == 1u) {
+        } else if (idx == 1u) {
             if (pressed(input, P3_BUTTON_LEFT) || pressed(input, P3_BUTTON_RIGHT) || pressed(input, P3_BUTTON_CROSS)) {
                 s->mode = (uint8_t)((s->mode + 1) % P3RS_MODE_COUNT);
             }
@@ -138,6 +144,7 @@ void p3_runner_shell_step(P3RunnerShell *s, const P3Input *input)
             s->state = P3RS_MENU;
         }
         break;
+    }
 
     case P3RS_SCORES:
         if (pressed(input, P3_BUTTON_CROSS) || pressed(input, P3_BUTTON_CIRCLE)) {
@@ -166,16 +173,18 @@ void p3_runner_shell_step(P3RunnerShell *s, const P3Input *input)
         }
         break;
 
-    case P3RS_PAUSED:
+    case P3RS_PAUSED: {
+        uint8_t idx;
         if (pressed(input, P3_BUTTON_START)) {
             s->state = P3RS_PLAYING;
             break;
         }
+        idx = s->pause_index;
         menu_nav(&s->pause_index, 3, input);
         if (pressed(input, P3_BUTTON_CROSS)) {
-            if (s->pause_index == 0u) {
+            if (idx == 0u) {
                 s->state = P3RS_PLAYING;
-            } else if (s->pause_index == 1u) {
+            } else if (idx == 1u) {
                 start_run(s);
                 s->state = P3RS_PLAYING;
             } else {
@@ -185,6 +194,7 @@ void p3_runner_shell_step(P3RunnerShell *s, const P3Input *input)
             s->state = P3RS_PLAYING;
         }
         break;
+    }
 
     case P3RS_RESULT:
         if (pressed(input, P3_BUTTON_CROSS)) {
