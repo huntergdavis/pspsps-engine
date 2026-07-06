@@ -21,10 +21,13 @@ if [ ! -f "$CUE" ]; then
     exit 1
 fi
 
-# Kill stale instances first: two live DuckStations can leave the frontend in its
-# Big Picture menu instead of booting the disc.
-pkill -9 -f 'DuckStation-x64.AppImage' 2>/dev/null || true
-pkill -9 -f 'duckstation-qt' 2>/dev/null || true
+# Kill stale instances first. Two live DuckStations don't just leave the
+# frontend in its menu — each runs a full emulator, so orphaned/duplicate
+# instances peg the CPU (and the compositor compositing them). Match the exact
+# process name and the AppImage path, NOT a loose substring (a loose `-f
+# DuckStation-x64` also matches this script's own shell and other commands).
+pkill -9 -x 'DuckStation-x64' 2>/dev/null || true         # the emulator binary
+pkill -9 -f 'DuckStation-x64[.]AppImage' 2>/dev/null || true  # the AppRun wrapper
 sleep 1
 
 # setsid detaches it into its own session so it survives the launching shell (a
