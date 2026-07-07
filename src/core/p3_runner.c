@@ -550,33 +550,32 @@ static void add_treat(P3RunCourse *course, int32_t col, int32_t roof)
     }
 }
 
-/* The bespoke tutorial course (see p3_runner_init_level1). Hand-authored, no
- * RNG: a flat fall-free intro carrying 4 spaced power-down hazards then 4 spaced
- * power-up steaks, a short 3-gap jumping section, then a solid run-out finish.
- * Hazard spacing (24 tiles) exceeds the distance covered during the 75-tick
- * i-frame window at the intro's ramped speed, so each of the four registers. */
+/* The practice course (see p3_runner_init_level1). Hand-authored, no RNG: a flat
+ * (fall-free) training area carrying 4 spaced power-down hazards then 4 spaced
+ * power-up steaks, with empty flat runways at both ends so the endless loop wrap
+ * lands on identical scenery and is invisible. Hazard spacing (24 tiles) exceeds
+ * the distance covered during the 75-tick i-frame window, so each registers. */
+#define PRACTICE_WIDTH 320
+#define PRACTICE_ROOF 8
+/* Wrap when the player nears the end, teleporting back to a matching flat point.
+ * Both endpoints sit in empty runway with >1 screen of flat on each side, so the
+ * jump is seamless. */
+#define PRACTICE_WRAP_FROM_TILE 300
+#define PRACTICE_WRAP_TO_TILE 24
+
 static void build_practice_course(P3RunCourse *course)
 {
-    const int32_t roof = 8;
-    const int32_t rows = P3_RUN_ROWS;
-    const int32_t width = 360;
-    const int32_t hazards[4] = {28, 52, 76, 100};
-    const int32_t treats[4] = {132, 156, 180, 204};
-    /* jumping section: solid platforms (roof 8) separated by clearable gaps */
-    const int32_t plats[4][2] = {{216, 238}, {241, 263}, {266, 288}, {291, 360}};
+    const int32_t roof = PRACTICE_ROOF;
+    const int32_t hazards[4] = {48, 72, 96, 120};
+    const int32_t treats[4] = {152, 176, 200, 224};
     int32_t i;
     int32_t c;
 
     memset(course, 0, sizeof(*course));
-    course->width_tiles = (uint16_t)width;
-    course->rows = (uint16_t)rows;
-    for (i = 0; i < width; i++) {
-        course->roof[i] = (uint8_t)rows; /* open gap by default */
-    }
-
-    /* Flat, fall-free intro out to the jumping section. */
-    for (c = 0; c < 216; c++) {
-        course->roof[c] = (uint8_t)roof;
+    course->width_tiles = (uint16_t)PRACTICE_WIDTH;
+    course->rows = (uint16_t)P3_RUN_ROWS;
+    for (c = 0; c < PRACTICE_WIDTH; c++) {
+        course->roof[c] = (uint8_t)roof; /* flat throughout — no gaps, no falls */
     }
     for (i = 0; i < 4; i++) {
         add_hazard(course, hazards[i], roof);
@@ -584,14 +583,8 @@ static void build_practice_course(P3RunCourse *course)
     for (i = 0; i < 4; i++) {
         add_treat(course, treats[i], roof);
     }
-    /* Jumping section + solid finish run-out (last platform reaches the end). */
-    for (i = 0; i < 4; i++) {
-        for (c = plats[i][0]; c < plats[i][1] && c < width; c++) {
-            course->roof[c] = (uint8_t)roof;
-        }
-    }
 
-    course->spawn_x = p3_fixed_from_int(2 * P3_RUN_TILE);
+    course->spawn_x = p3_fixed_from_int(8 * P3_RUN_TILE);
     course->spawn_y = p3_fixed_from_int(roof * P3_RUN_TILE - P3_RUN_TILE);
 }
 
@@ -602,6 +595,9 @@ void p3_runner_init_level1(P3Runner *r, P3RunDifficulty difficulty)
     r->difficulty = (unsigned)difficulty < P3_RUN_DIFFICULTY_COUNT ? difficulty : P3_RUN_STANDARD;
     build_practice_course(&r->course);
     r->practice = 1u;
+    r->loop = 1u;
+    r->loop_wrap_x_px = PRACTICE_WRAP_FROM_TILE * P3_RUN_TILE;
+    r->loop_delta_px = (PRACTICE_WRAP_FROM_TILE - PRACTICE_WRAP_TO_TILE) * P3_RUN_TILE;
     reset_player_from_course(r);
 }
 
@@ -869,6 +865,22 @@ void p3_runner_step(P3Runner *r, const P3RunInput *input)
         }
         if (r->camera_x < 0) {
             r->camera_x = 0;
+        }
+    }
+
+    /* --- seamless practice loop: wrap the player + camera back by a whole number
+     * of tiles once near the end. Both endpoints sit in identical empty flat
+     * runway, so subtracting the same delta from player and camera is invisible;
+     * treats re-arm so the training area repeats endlessly. --- */
+    if (r->loop && p3_fixed_floor(p->x) >= r->loop_wrap_x_px) {
+        uint16_t t;
+        p->x -= p3_fixed_from_int(r->loop_delta_px);
+        r->camera_x -= r->loop_delta_px;
+        if (r->camera_x < 0) {
+            r->camera_x = 0;
+        }
+        for (t = 0; t < r->course.treat_count; t++) {
+            r->course.treats[t].taken = 0u;
         }
     }
 

@@ -176,30 +176,28 @@ static void draw_text(P3Ps1Renderer *renderer, int16_t x, int16_t y, const char 
     }
 }
 
-/* Runner render tiers (command flags), matching p3_runner_render.c:
- * 3 = high-res pixels, 2 = chunky 8-bit, 1 = colour text, 0 = b&w text. */
-#define RT_BW_TEXT 0u
-#define RT_COLOR_TEXT 1u
-#define RT_8BIT 2u
-#define RT_HIGH 3u
+/* Runner render tiers (command flags), matching p3_runner_render.c. Health 4..1
+ * maps to tier 3..0: 3 = animated sprite (placeholder: high-res pixels until the
+ * commissioned spritesheet lands), 2 = high-res pixels, 1 = chunky 8-bit,
+ * 0 = colour text. */
+#define RT_TEXT 0u
+#define RT_8BIT 1u
+#define RT_PIXEL 2u
+#define RT_SPRITE 3u
 
 #define MUNCHII_HITBOX_W 12
 #define MUNCHII_HITBOX_H 16
 
 static int tier_is_text(uint16_t tier)
 {
-    return tier <= RT_COLOR_TEXT;
+    return tier == RT_TEXT;
 }
 
-/* Shade a base RGB for a tier: full at high/8-bit, dimmed at colour-text, luma
- * grey at b&w-text. */
+/* Shade a base RGB for a tier: full colour at the pixel/8-bit tiers, slightly
+ * dimmed at the colour-text tier. */
 static uint16_t tier_shade(uint16_t tier, uint8_t r, uint8_t g, uint8_t b)
 {
-    if (tier == RT_BW_TEXT) {
-        uint8_t y = (uint8_t)((r * 30u + g * 59u + b * 11u) / 100u);
-        return rgb15(y, y, y);
-    }
-    if (tier == RT_COLOR_TEXT) {
+    if (tier == RT_TEXT) {
         return rgb15((uint8_t)(r * 3u / 4u), (uint8_t)(g * 3u / 4u), (uint8_t)(b * 3u / 4u));
     }
     return rgb15(r, g, b);
@@ -249,7 +247,7 @@ static void draw_char(P3Ps1Renderer *renderer, char ch, int16_t x, int16_t y, in
         for (col = 0; col < 3; col++) {
             if (rows[row * 3 + col] == '1') {
                 draw_rect(renderer, (int16_t)(x + col * scale), (int16_t)(y + row * scale),
-                          (int16_t)scale, (int16_t)scale, color, 2);
+                          (int16_t)scale, (int16_t)scale, color, 6); /* sprite band */
             }
         }
     }
@@ -283,9 +281,11 @@ static void draw_munchii_tier(P3Ps1Renderer *renderer, int16_t sx, int16_t sy, i
     int row;
     int col;
 
-    if (tier == RT_HIGH || tier == RT_8BIT) {
-        int cell = (tier == RT_HIGH) ? 3 : 6;
-        int step = (tier == RT_HIGH) ? 1 : 2; /* 8-bit samples 2x2 char groups */
+    if (tier != RT_TEXT) {
+        /* SPRITE (placeholder) and PIXEL render fine pixel blocks; 8-bit renders
+         * chunky half-res blocks. */
+        int cell = (tier == RT_8BIT) ? 6 : 3;
+        int step = (tier == RT_8BIT) ? 2 : 1; /* 8-bit samples 2x2 char groups */
         int cols = (P3_MUNCHII_COLS + step - 1) / step;
         int rows_n = (P3_MUNCHII_ROWS + step - 1) / step;
         int ox = sx + MUNCHII_HITBOX_W / 2 - (cols * cell) / 2;
@@ -311,10 +311,11 @@ static void draw_munchii_tier(P3Ps1Renderer *renderer, int16_t sx, int16_t sy, i
                 }
                 p3_munchii_rgb(pick, &r, &g, &b);
                 draw_rect(renderer, (int16_t)(ox + col * cell), (int16_t)(oy + row * cell),
-                          (int16_t)cell, (int16_t)cell, rgb15(r, g, b), 2);
+                          (int16_t)cell, (int16_t)cell, rgb15(r, g, b), 6); /* sprite band */
             }
         }
     } else {
+        /* colour text: the literal frame characters as glyphs, beagle-coloured */
         int adv = 4;
         int rowh = 6;
         int ox = sx + MUNCHII_HITBOX_W / 2 - (P3_MUNCHII_COLS * adv) / 2;
@@ -323,17 +324,11 @@ static void draw_munchii_tier(P3Ps1Renderer *renderer, int16_t sx, int16_t sy, i
             const char *rs = p3_munchii_row(anim, fi, (uint16_t)row);
             for (col = 0; col < P3_MUNCHII_COLS; col++) {
                 char ch = rs[col];
-                uint16_t color;
                 if (ch == '\0' || ch == ' ') {
                     continue;
                 }
-                if (tier == RT_BW_TEXT) {
-                    color = rgb15(220, 220, 220);
-                } else {
-                    p3_munchii_rgb(ch, &r, &g, &b);
-                    color = rgb15(r, g, b);
-                }
-                draw_char(renderer, ch, (int16_t)(ox + col * adv), (int16_t)(oy + row * rowh), 1, color);
+                p3_munchii_rgb(ch, &r, &g, &b);
+                draw_char(renderer, ch, (int16_t)(ox + col * adv), (int16_t)(oy + row * rowh), 1, rgb15(r, g, b));
             }
         }
     }
@@ -342,39 +337,36 @@ static void draw_munchii_tier(P3Ps1Renderer *renderer, int16_t sx, int16_t sy, i
 static void draw_prickle(P3Ps1Renderer *renderer, int16_t x, int16_t y, uint16_t tier)
 {
     if (tier_is_text(tier)) {
-        uint16_t c = (tier == RT_BW_TEXT) ? rgb15(220, 220, 220) : rgb15(210, 110, 190);
-        draw_char(renderer, 'X', (int16_t)(x + 2), y, 3, c); /* a hazard reads as X */
+        draw_char(renderer, 'X', (int16_t)(x + 2), y, 3, rgb15(210, 110, 190)); /* a hazard reads as X */
         return;
     }
-    draw_rect(renderer, (int16_t)(x + 2), (int16_t)(y + 6), 14, 10, tier_shade(tier, 122, 60, 120), 2);
-    draw_rect(renderer, x, (int16_t)(y + 3), 4, 4, tier_shade(tier, 198, 90, 178), 1);
-    draw_rect(renderer, (int16_t)(x + 7), y, 4, 6, tier_shade(tier, 198, 90, 178), 1);
-    draw_rect(renderer, (int16_t)(x + 15), (int16_t)(y + 3), 4, 4, tier_shade(tier, 198, 90, 178), 1);
+    draw_rect(renderer, (int16_t)(x + 2), (int16_t)(y + 6), 14, 10, tier_shade(tier, 122, 60, 120), 6);
+    draw_rect(renderer, x, (int16_t)(y + 3), 4, 4, tier_shade(tier, 198, 90, 178), 5);
+    draw_rect(renderer, (int16_t)(x + 7), y, 4, 6, tier_shade(tier, 198, 90, 178), 5);
+    draw_rect(renderer, (int16_t)(x + 15), (int16_t)(y + 3), 4, 4, tier_shade(tier, 198, 90, 178), 5);
 }
 
 static void draw_steak(P3Ps1Renderer *renderer, int16_t x, int16_t y, uint16_t tier)
 {
     if (tier_is_text(tier)) {
-        uint16_t c = (tier == RT_BW_TEXT) ? rgb15(220, 220, 220) : rgb15(232, 120, 110);
-        draw_char(renderer, '=', (int16_t)(x + 2), (int16_t)(y + 2), 3, c);
+        draw_char(renderer, '=', (int16_t)(x + 2), (int16_t)(y + 2), 3, rgb15(232, 120, 110));
         return;
     }
-    draw_rect(renderer, x, (int16_t)(y + 4), 18, 10, tier_shade(tier, 236, 214, 196), 2);
-    draw_rect(renderer, (int16_t)(x + 4), (int16_t)(y + 6), 10, 6, tier_shade(tier, 188, 64, 52), 1);
+    draw_rect(renderer, x, (int16_t)(y + 4), 18, 10, tier_shade(tier, 236, 214, 196), 6);
+    draw_rect(renderer, (int16_t)(x + 4), (int16_t)(y + 6), 10, 6, tier_shade(tier, 188, 64, 52), 5);
 }
 
 static void draw_swooper(P3Ps1Renderer *renderer, int16_t x, int16_t y, uint16_t tier)
 {
     if (tier_is_text(tier)) {
-        uint16_t c = (tier == RT_BW_TEXT) ? rgb15(220, 220, 220) : rgb15(200, 180, 224);
-        draw_char(renderer, 'W', (int16_t)(x + 2), (int16_t)(y + 2), 3, c); /* wings */
+        draw_char(renderer, 'W', (int16_t)(x + 2), (int16_t)(y + 2), 3, rgb15(200, 180, 224)); /* wings */
         return;
     }
-    draw_rect(renderer, x, (int16_t)(y + 8), 12, 6, tier_shade(tier, 150, 120, 168), 2);
-    draw_rect(renderer, (int16_t)(x + 18), (int16_t)(y + 8), 12, 6, tier_shade(tier, 150, 120, 168), 2);
-    draw_rect(renderer, (int16_t)(x + 10), (int16_t)(y + 6), 10, 10, tier_shade(tier, 208, 196, 224), 1);
-    draw_rect(renderer, (int16_t)(x + 12), (int16_t)(y + 9), 2, 2, rgb15(20, 16, 24), 0);
-    draw_rect(renderer, (int16_t)(x + 17), (int16_t)(y + 9), 2, 2, rgb15(20, 16, 24), 0);
+    draw_rect(renderer, x, (int16_t)(y + 8), 12, 6, tier_shade(tier, 150, 120, 168), 6);
+    draw_rect(renderer, (int16_t)(x + 18), (int16_t)(y + 8), 12, 6, tier_shade(tier, 150, 120, 168), 6);
+    draw_rect(renderer, (int16_t)(x + 10), (int16_t)(y + 6), 10, 10, tier_shade(tier, 208, 196, 224), 5);
+    draw_rect(renderer, (int16_t)(x + 12), (int16_t)(y + 9), 2, 2, rgb15(20, 16, 24), 4);
+    draw_rect(renderer, (int16_t)(x + 17), (int16_t)(y + 9), 2, 2, rgb15(20, 16, 24), 4);
 }
 
 /* The runner renders everything procedurally (no texture uploads), so there is
@@ -455,7 +447,18 @@ void p3_ps1_renderer_render(P3Ps1Renderer *renderer, const P3RenderList *list)
         case P3_RENDER_CLEAR:
             break;
         case P3_RENDER_RECT:
-            draw_rect(renderer, command->x, command->y, command->w, command->h, command->color, 1);
+            /* Layered by flags: UI (menus/HUD) in front of the world, backdrop
+             * (parallax skyline) behind it, everything else the floor layer.
+             * Lower OT z = nearer the front. */
+            {
+                int z = 7; /* world floor */
+                if ((command->flags & (uint16_t)P3_RENDER_LAYER_UI) != 0u) {
+                    z = 1;
+                } else if ((command->flags & (uint16_t)P3_RENDER_LAYER_BACKDROP) != 0u) {
+                    z = 9;
+                }
+                draw_rect(renderer, command->x, command->y, command->w, command->h, command->color, z);
+            }
             break;
         case P3_RENDER_TEXT:
             draw_text(renderer, command->x, command->y, command->id, command->color);
@@ -464,7 +467,7 @@ void p3_ps1_renderer_render(P3Ps1Renderer *renderer, const P3RenderList *list)
             draw_sprite(renderer, command);
             break;
         case P3_RENDER_TILE:
-            draw_rect(renderer, command->x, command->y, P3_TILE_SIZE, P3_TILE_SIZE, tile_color(command->id, command->flags), 3);
+            draw_rect(renderer, command->x, command->y, P3_TILE_SIZE, P3_TILE_SIZE, tile_color(command->id, command->flags), 8);
             break;
         }
     }

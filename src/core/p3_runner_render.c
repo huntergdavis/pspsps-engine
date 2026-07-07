@@ -2,13 +2,13 @@
 
 #include <stdio.h>
 
-/* Render fidelity tiers (command flags), high to low, as the PS1 renderer draws
- * them: 3 = high-res pixels, 2 = chunky 8-bit, 1 = colour text, 0 = b&w text.
- * This is the health ladder: full-health art degrades toward monochrome text. */
-#define RT_BW_TEXT 0u
-#define RT_COLOR_TEXT 1u
-#define RT_8BIT 2u
-#define RT_HIGH 3u
+/* Render fidelity tiers (command flags). Health 4..1 maps to tier 3..0:
+ * 3 = animated sprite (placeholder pixels until the spritesheet lands),
+ * 2 = high-res pixels, 1 = chunky 8-bit, 0 = colour text. */
+#define RT_TEXT 0u
+#define RT_8BIT 1u
+#define RT_PIXEL 2u
+#define RT_SPRITE 3u
 
 #define RGB15(r, g, b) \
     ((uint16_t)(((uint16_t)(r) >> 3) | (((uint16_t)(g) >> 3) << 5) | (((uint16_t)(b) >> 3) << 10)))
@@ -17,54 +17,83 @@
 #define SCREEN_H 240
 #define TILE P3_RUN_TILE
 
-/* Health 1..4 maps straight onto the render tier: 4 -> high, 3 -> 8-bit,
- * 2 -> colour text, 1 -> b&w text. The HUD pips always show exact health. */
+/* Health 4..1 maps onto the render tier: 4 -> sprite, 3 -> pixels, 2 -> 8-bit,
+ * 1 -> colour text. The HUD pips always show exact health. */
 static uint16_t tier_flag(uint8_t fidelity)
 {
     if (fidelity >= 4u) {
-        return RT_HIGH;
+        return RT_SPRITE;
     }
     if (fidelity == 3u) {
-        return RT_8BIT;
+        return RT_PIXEL;
     }
     if (fidelity == 2u) {
-        return RT_COLOR_TEXT;
+        return RT_8BIT;
     }
-    return RT_BW_TEXT;
+    return RT_TEXT;
 }
 
 static uint16_t sky_color(uint16_t tier)
 {
-    if (tier == RT_HIGH) {
+    if (tier == RT_SPRITE || tier == RT_PIXEL) {
         return RGB15(40, 44, 84);   /* dusk blue */
     }
     if (tier == RT_8BIT) {
         return RGB15(24, 32, 96);   /* punchy 8-bit blue */
     }
-    if (tier == RT_COLOR_TEXT) {
-        return RGB15(8, 8, 20);     /* near-black so coloured text pops */
-    }
-    return RGB15(0, 0, 0);          /* b&w text on black */
+    return RGB15(8, 8, 20);         /* near-black so coloured text pops */
 }
 
 static uint16_t body_color(uint16_t tier)
 {
-    if (tier == RT_HIGH) {
+    if (tier == RT_SPRITE || tier == RT_PIXEL) {
         return RGB15(58, 48, 78);
     }
     if (tier == RT_8BIT) {
         return RGB15(40, 40, 120);
     }
-    if (tier == RT_COLOR_TEXT) {
-        return RGB15(26, 26, 34);
-    }
-    return RGB15(24, 24, 24);
+    return RGB15(26, 26, 34);
 }
 
 /* Is a world-x within the visible camera window (with a tile of margin)? */
 static int visible_x(int32_t wx_px, int32_t cam)
 {
     return wx_px > cam - TILE && wx_px < cam + SCREEN_W + TILE;
+}
+
+static uint16_t skyline_color(uint16_t tier)
+{
+    if (tier == RT_TEXT) {
+        return RGB15(22, 22, 34);
+    }
+    if (tier == RT_8BIT) {
+        return RGB15(34, 34, 86);
+    }
+    return RGB15(34, 38, 64);
+}
+
+/* Parallax skyline: a deterministic row of distant building silhouettes on the
+ * backdrop layer, scrolling at ~0.4x the camera so the rooftops read as nearer.
+ * Behind everything (P3_RENDER_LAYER_BACKDROP). */
+#define SKY_HORIZON 148
+#define SKY_SPACING 44
+
+static void draw_skyline(P3RenderList *out, int32_t cam, uint16_t tier)
+{
+    int32_t par = (cam * 2) / 5; /* 0.4x parallax */
+    int32_t first = (par - SKY_SPACING) / SKY_SPACING;
+    int32_t last = (par + SCREEN_W + SKY_SPACING) / SKY_SPACING;
+    uint16_t col = skyline_color(tier);
+    int32_t i;
+
+    for (i = first; i <= last; i++) {
+        uint32_t h = (uint32_t)i * 2654435761u;
+        int bh = 26 + (int)((h >> 24) % 42u);  /* 26..67 tall */
+        int bw = 22 + (int)((h >> 16) % 18u);  /* 22..39 wide */
+        int16_t sx = (int16_t)(i * SKY_SPACING - par);
+        int16_t sy = (int16_t)(SKY_HORIZON - bh);
+        p3_render_push_rect_bg(out, sx, sy, (int16_t)bw, (int16_t)bh, col);
+    }
 }
 
 /* HUD Y and side margins kept inside the PS1 top/side overscan so nothing is
@@ -78,7 +107,7 @@ static void draw_fidelity_pips(P3RenderList *out, uint8_t fidelity)
     int16_t x = (int16_t)(SCREEN_W - HUD_MARGIN - (int)P3_RUN_MAX_FIDELITY * 10);
     for (i = 0; i < (int)P3_RUN_MAX_FIDELITY; i++) {
         uint16_t col = ((uint8_t)i < fidelity) ? RGB15(120, 240, 140) : RGB15(60, 60, 68);
-        p3_render_push_rect(out, (int16_t)(x + i * 10), HUD_Y, 8, 8, col);
+        p3_render_push_rect_ui(out, (int16_t)(x + i * 10), HUD_Y, 8, 8, col);
     }
 }
 
@@ -95,6 +124,7 @@ void p3_runner_build_render_list(const P3Runner *r, P3RenderList *out, uint32_t 
 
     p3_render_list_init(out);
     p3_render_push_clear(out, sky_color(tier));
+    draw_skyline(out, cam, tier);
 
     /* Rooftops: one tinted surface tile plus a body rect per visible column. */
     tx0 = cam / TILE;

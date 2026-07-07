@@ -27,11 +27,11 @@ typedef enum P3RunnerShellState {
 
 #define P3RS_TOP_N 5u
 
-/* Play mode: the bespoke tutorial level, or endless procedural courses. */
+/* Play mode, chosen by the main-menu item (not an option): endless procedural
+ * courses (Play), or the seamlessly-looping practice area (Practice). */
 typedef enum P3RunnerMode {
-    P3RS_MODE_TUTORIAL = 0,
-    P3RS_MODE_ENDLESS,
-    P3RS_MODE_COUNT
+    P3RS_MODE_ENDLESS = 0,
+    P3RS_MODE_PRACTICE
 } P3RunnerMode;
 
 typedef struct P3RunnerShell {

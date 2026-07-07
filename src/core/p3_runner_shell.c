@@ -33,7 +33,7 @@ const char *p3_runner_difficulty_name(P3RunDifficulty d)
 
 const char *p3_runner_mode_name(P3RunnerMode m)
 {
-    return (m == P3RS_MODE_ENDLESS) ? "ENDLESS" : "TUTORIAL";
+    return (m == P3RS_MODE_PRACTICE) ? "PRACTICE" : "ENDLESS";
 }
 
 /* ---- helpers ---- */
@@ -70,11 +70,11 @@ static int insert_score(P3RunnerShell *s, P3RunDifficulty d, uint32_t score)
 
 static void start_run(P3RunnerShell *s)
 {
-    if (s->mode == P3RS_MODE_ENDLESS) {
+    if (s->mode == P3RS_MODE_PRACTICE) {
+        p3_runner_init_level1(&s->runner, s->difficulty); /* seamless looping area */
+    } else {
         s->seed++;
         p3_runner_init(&s->runner, s->seed, s->difficulty);
-    } else {
-        p3_runner_init_level1(&s->runner, s->difficulty);
     }
 }
 
@@ -85,7 +85,7 @@ void p3_runner_shell_init(P3RunnerShell *s)
     memset(s, 0, sizeof(*s));
     s->state = P3RS_TITLE;
     s->difficulty = P3_RUN_STANDARD;
-    s->mode = P3RS_MODE_TUTORIAL;
+    s->mode = P3RS_MODE_ENDLESS;
     s->seed = 1u;
     s->last_rank = -1;
 }
@@ -107,12 +107,17 @@ void p3_runner_shell_step(P3RunnerShell *s, const P3Input *input)
          * frame, not the post-nav index: a same-frame D-pad+Cross edge (the
          * analog stick ORs into the D-pad) must not confirm the wrong item. */
         uint8_t idx = s->menu_index;
-        menu_nav(&s->menu_index, 3, input);
+        menu_nav(&s->menu_index, 4, input);
         if (pressed(input, P3_BUTTON_CROSS)) {
             if (idx == 0u) {
+                s->mode = P3RS_MODE_ENDLESS;
                 start_run(s);
                 s->state = P3RS_PLAYING;
             } else if (idx == 1u) {
+                s->mode = P3RS_MODE_PRACTICE;
+                start_run(s);
+                s->state = P3RS_PLAYING;
+            } else if (idx == 2u) {
                 s->state = P3RS_OPTIONS;
                 s->options_index = 0u;
             } else {
@@ -126,19 +131,15 @@ void p3_runner_shell_step(P3RunnerShell *s, const P3Input *input)
 
     case P3RS_OPTIONS: {
         uint8_t idx = s->options_index;
-        menu_nav(&s->options_index, 3, input);
+        menu_nav(&s->options_index, 2, input);
         if (idx == 0u) {
             if (pressed(input, P3_BUTTON_RIGHT) || pressed(input, P3_BUTTON_CROSS)) {
                 s->difficulty = (P3RunDifficulty)((s->difficulty + 1) % P3_RUN_DIFFICULTY_COUNT);
             } else if (pressed(input, P3_BUTTON_LEFT)) {
                 s->difficulty = (P3RunDifficulty)((s->difficulty + P3_RUN_DIFFICULTY_COUNT - 1) % P3_RUN_DIFFICULTY_COUNT);
             }
-        } else if (idx == 1u) {
-            if (pressed(input, P3_BUTTON_LEFT) || pressed(input, P3_BUTTON_RIGHT) || pressed(input, P3_BUTTON_CROSS)) {
-                s->mode = (uint8_t)((s->mode + 1) % P3RS_MODE_COUNT);
-            }
         } else if (pressed(input, P3_BUTTON_CROSS)) {
-            s->state = P3RS_MENU;
+            s->state = P3RS_MENU; /* BACK */
         }
         if (pressed(input, P3_BUTTON_CIRCLE)) {
             s->state = P3RS_MENU;
@@ -247,9 +248,10 @@ static void draw_title(const P3RunnerShell *s, P3RenderList *o)
 static void draw_menu(const P3RunnerShell *s, P3RenderList *o)
 {
     text_center(o, 36, "ZOOMIES", COL_TITLE);
-    menu_item(o, 104, "PLAY", s->menu_index == 0u);
-    menu_item(o, 128, "OPTIONS", s->menu_index == 1u);
-    menu_item(o, 152, "HIGH SCORES", s->menu_index == 2u);
+    menu_item(o, 96, "PLAY", s->menu_index == 0u);
+    menu_item(o, 118, "PRACTICE", s->menu_index == 1u);
+    menu_item(o, 140, "OPTIONS", s->menu_index == 2u);
+    menu_item(o, 162, "HIGH SCORES", s->menu_index == 3u);
 }
 
 static void draw_options(const P3RunnerShell *s, P3RenderList *o)
@@ -257,11 +259,9 @@ static void draw_options(const P3RunnerShell *s, P3RenderList *o)
     char line[40];
     text_center(o, 36, "OPTIONS", COL_TITLE);
     snprintf(line, sizeof(line), "DIFFICULTY  %s", p3_runner_difficulty_name(s->difficulty));
-    menu_item(o, 104, line, s->options_index == 0u);
-    snprintf(line, sizeof(line), "MODE  %s", p3_runner_mode_name((P3RunnerMode)s->mode));
-    menu_item(o, 128, line, s->options_index == 1u);
-    menu_item(o, 152, "BACK", s->options_index == 2u);
-    text_center(o, 208, "LEFT RIGHT CHANGES", COL_DIM);
+    menu_item(o, 108, line, s->options_index == 0u);
+    menu_item(o, 132, "BACK", s->options_index == 1u);
+    text_center(o, 200, "LEFT RIGHT CHANGES", COL_DIM);
 }
 
 static void draw_scores(const P3RunnerShell *s, P3RenderList *o)
@@ -279,7 +279,7 @@ static void draw_scores(const P3RunnerShell *s, P3RenderList *o)
 
 static void draw_pause(const P3RunnerShell *s, P3RenderList *o)
 {
-    p3_render_push_rect(o, 84, 66, 152, 108, COL_PANEL);
+    p3_render_push_rect_ui(o, 84, 66, 152, 108, COL_PANEL);
     text_center(o, 78, "PAUSED", COL_TITLE);
     menu_item(o, 108, "RESUME", s->pause_index == 0u);
     menu_item(o, 128, "RESTART", s->pause_index == 1u);
@@ -297,7 +297,7 @@ static void draw_result(const P3RunnerShell *s, P3RenderList *o)
     } else if (s->last_outcome == P3_RUN_MAXED) {
         label = "COURSE CLEAR";
     }
-    p3_render_push_rect(o, 40, 70, 240, 104, COL_PANEL);
+    p3_render_push_rect_ui(o, 40, 70, 240, 104, COL_PANEL);
     text_center(o, 80, label, COL_TITLE);
     snprintf(line, sizeof(line), "SCORE %06u", (unsigned)s->last_score);
     text_center(o, 108, line, COL_ACCENT);

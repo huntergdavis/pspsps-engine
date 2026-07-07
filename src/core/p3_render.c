@@ -75,6 +75,34 @@ int p3_render_push_rect(P3RenderList *list, int16_t x, int16_t y, int16_t w, int
     return push(list, &command);
 }
 
+int p3_render_push_rect_ui(P3RenderList *list, int16_t x, int16_t y, int16_t w, int16_t h, uint16_t color)
+{
+    P3RenderCommand command;
+    memset(&command, 0, sizeof(command));
+    command.type = P3_RENDER_RECT;
+    command.x = x;
+    command.y = y;
+    command.w = w;
+    command.h = h;
+    command.color = color;
+    command.flags = (uint16_t)P3_RENDER_LAYER_UI;
+    return push(list, &command);
+}
+
+int p3_render_push_rect_bg(P3RenderList *list, int16_t x, int16_t y, int16_t w, int16_t h, uint16_t color)
+{
+    P3RenderCommand command;
+    memset(&command, 0, sizeof(command));
+    command.type = P3_RENDER_RECT;
+    command.x = x;
+    command.y = y;
+    command.w = w;
+    command.h = h;
+    command.color = color;
+    command.flags = (uint16_t)P3_RENDER_LAYER_BACKDROP;
+    return push(list, &command);
+}
+
 int p3_render_push_text(P3RenderList *list, int16_t x, int16_t y, const char *text, uint16_t color)
 {
     P3RenderCommand command;
