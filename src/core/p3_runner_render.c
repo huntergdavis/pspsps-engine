@@ -64,36 +64,77 @@ static int visible_x(int32_t wx_px, int32_t cam)
 static uint16_t skyline_color(uint16_t tier)
 {
     if (tier == RT_BW_TEXT) {
-        return RGB15(20, 20, 20);
+        return RGB15(60, 60, 60);
     }
     if (tier == RT_COLOR_TEXT) {
-        return RGB15(22, 22, 34);
+        return RGB15(40, 42, 62);
     }
-    return RGB15(34, 38, 64);
+    return RGB15(58, 64, 104);
 }
 
-/* Parallax skyline: a deterministic row of distant building silhouettes on the
- * backdrop layer, scrolling at ~0.4x the camera so the rooftops read as nearer.
- * Behind everything (P3_RENDER_LAYER_BACKDROP). */
-#define SKY_HORIZON 148
-#define SKY_SPACING 44
-
-static void draw_skyline(P3RenderList *out, int32_t cam, uint16_t tier)
+static uint16_t window_color(uint16_t tier)
 {
-    int32_t par = (cam * 2) / 5; /* 0.4x parallax */
-    int32_t first = (par - SKY_SPACING) / SKY_SPACING;
-    int32_t last = (par + SCREEN_W + SKY_SPACING) / SKY_SPACING;
-    uint16_t col = skyline_color(tier);
+    if (tier == RT_BW_TEXT) {
+        return RGB15(150, 150, 150);
+    }
+    return RGB15(236, 208, 96); /* warm lit windows */
+}
+
+/* Scale a BGR555 colour's brightness by pct (0..100), so far layers are dimmer. */
+static uint16_t rgb15_scale(uint16_t c, int pct)
+{
+    int r = (c & 0x1F) * pct / 100;
+    int g = ((c >> 5) & 0x1F) * pct / 100;
+    int b = ((c >> 10) & 0x1F) * pct / 100;
+    return (uint16_t)(r | (g << 5) | (b << 10));
+}
+
+/* One parallax layer of distant buildings (+ lit windows). `scroll` advances
+ * with the camera; the layer moves at scroll*num/den, so smaller factors read as
+ * farther/slower. All on the backdrop layer; windows are pushed before their
+ * building so they sit in front of it (earlier-pushed draws nearer within a
+ * band), and layers are pushed near-first so nearer layers occlude farther. */
+static void draw_sky_layer(P3RenderList *out, int32_t scroll, int num, int den,
+                           int spacing, int base_h, int var_h, int base_w, int var_w,
+                           int horizon, uint16_t body, uint16_t win, int windows)
+{
+    int32_t par = (scroll * num) / den;
+    int32_t first = par / spacing - 1;
+    int32_t last = (par + SCREEN_W) / spacing + 1;
     int32_t i;
 
     for (i = first; i <= last; i++) {
-        uint32_t h = (uint32_t)i * 2654435761u;
-        int bh = 26 + (int)((h >> 24) % 42u);  /* 26..67 tall */
-        int bw = 22 + (int)((h >> 16) % 18u);  /* 22..39 wide */
-        int16_t sx = (int16_t)(i * SKY_SPACING - par);
-        int16_t sy = (int16_t)(SKY_HORIZON - bh);
-        p3_render_push_rect_bg(out, sx, sy, (int16_t)bw, (int16_t)bh, col);
+        uint32_t h = ((uint32_t)i * 2654435761u) ^ ((uint32_t)num * 40503u);
+        int bh = base_h + (int)((h >> 24) % (unsigned)(var_h > 0 ? var_h : 1));
+        int bw = base_w + (int)((h >> 16) % (unsigned)(var_w > 0 ? var_w : 1));
+        int16_t sx = (int16_t)(i * spacing - par);
+        int16_t sy = (int16_t)(horizon - bh);
+        if (windows) {
+            /* Sparse lit windows — kept few so the whole skyline stays well under
+             * the 512-command render-list budget. */
+            int wy;
+            for (wy = sy + 5; wy <= horizon - 6; wy += 10) {
+                int wx;
+                for (wx = (int)sx + 4; wx <= (int)sx + bw - 6; wx += 9) {
+                    uint32_t wh = ((uint32_t)wx * 73u) ^ ((uint32_t)wy * 19u) ^ h;
+                    if ((wh & 3u) == 1u) { /* ~25% of window slots lit */
+                        p3_render_push_rect_bg(out, (int16_t)wx, (int16_t)wy, 2, 3, win);
+                    }
+                }
+            }
+        }
+        p3_render_push_rect_bg(out, sx, sy, (int16_t)bw, (int16_t)bh, body);
     }
+}
+
+/* Three parallax layers at distinct speeds (real parallax), near -> far. */
+static void draw_skyline(P3RenderList *out, int32_t scroll, uint16_t tier)
+{
+    uint16_t base = skyline_color(tier);
+    uint16_t win = window_color(tier);
+    draw_sky_layer(out, scroll, 3, 5, 68, 42, 34, 32, 20, 158, rgb15_scale(base, 100), win, 1); /* near/fast */
+    draw_sky_layer(out, scroll, 2, 5, 52, 30, 26, 26, 16, 142, rgb15_scale(base, 74), win, 1);  /* mid */
+    draw_sky_layer(out, scroll, 1, 5, 40, 20, 18, 22, 12, 126, rgb15_scale(base, 52), win, 0);  /* far/slow */
 }
 
 /* HUD Y and side margins kept inside the PS1 top/side overscan so nothing is
