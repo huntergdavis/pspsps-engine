@@ -124,6 +124,8 @@ typedef struct P3Runner {
     uint8_t loop;          /* 1 = seamlessly wrap the course (endless practice) */
     int32_t loop_wrap_x_px;/* wrap trigger: player x (px) at/after which we wrap */
     int32_t loop_delta_px; /* px subtracted from player x + camera on wrap */
+    int32_t loop_shift;    /* total px wrapped so far; added back for the parallax
+                            * backdrop so it scrolls continuously across wraps */
     int32_t camera_x;      /* px, never backtracks */
     /* one-shot event flags for this tick (renderer/audio/fx consume them) */
     uint8_t event_hit;

@@ -124,7 +124,9 @@ void p3_runner_build_render_list(const P3Runner *r, P3RenderList *out, uint32_t 
 
     p3_render_list_init(out);
     p3_render_push_clear(out, sky_color(tier));
-    draw_skyline(out, cam, tier);
+    /* Parallax uses camera + accumulated loop shift so the backdrop scrolls
+     * unbroken across practice wraps (foreground teleports; skyline pans on). */
+    draw_skyline(out, cam + r->loop_shift, tier);
 
     /* Rooftops: one tinted surface tile plus a body rect per visible column. */
     tx0 = cam / TILE;

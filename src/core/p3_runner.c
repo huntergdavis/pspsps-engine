@@ -35,6 +35,7 @@
 #define PLAN_GRAVITY_FALL  p3_fixed_from_int(2200)
 
 #define CAMERA_LEFT_MARGIN 96   /* px (~0.30 of a 320px view) */
+#define PRACTICE_RUN_SPEED p3_fixed_from_int(190) /* fixed gentle practice pace */
 
 /* ------------------------------------------------------------------ *
  * Difficulty tuning.
@@ -112,6 +113,17 @@ p3_fixed p3_runner_run_speed(P3RunDifficulty difficulty, int32_t x_px)
     }
     return p3_fixed_from_int(t->start_speed) +
            p3_fixed_mul(p3_fixed_from_int(t->max_speed - t->start_speed), f);
+}
+
+/* Auto-run speed actually used: a fixed gentle pace in the practice area (so the
+ * spaced power-downs each register between i-frame windows at any difficulty),
+ * otherwise the difficulty's ramping speed. */
+static p3_fixed effective_run_speed(const P3Runner *r, int32_t x_px)
+{
+    if (r->practice) {
+        return PRACTICE_RUN_SPEED;
+    }
+    return p3_runner_run_speed(r->difficulty, x_px);
 }
 
 /* Integer sqrt of a non-negative fixed value, returning a fixed result r with
@@ -504,7 +516,7 @@ static void reset_player_from_course(P3Runner *r)
 {
     r->player.x = r->course.spawn_x;
     r->player.y = r->course.spawn_y;
-    r->player.vx = p3_runner_run_speed(r->difficulty, p3_fixed_floor(r->player.x));
+    r->player.vx = effective_run_speed(r, p3_fixed_floor(r->player.x));
     r->player.vy = 0;
     r->player.air_jumps = FEEL_MAX_AIR_JUMPS;
     r->player.grounded = (uint8_t)detect_grounded(r);
@@ -682,7 +694,7 @@ void p3_runner_step(P3Runner *r, const P3RunInput *input)
     was_grounded = p->grounded;
 
     /* Speed ramps with distance; feed it into the run target this tick. */
-    v = p3_runner_run_speed(r->difficulty, px0);
+    v = effective_run_speed(r, px0);
     max_run_px = p3_fixed_floor(v);
 
     /* --- contacts from rest position --- */
@@ -879,6 +891,10 @@ void p3_runner_step(P3Runner *r, const P3RunInput *input)
         if (r->camera_x < 0) {
             r->camera_x = 0;
         }
+        /* Keep the parallax backdrop scrolling continuously across the wrap: the
+         * foreground teleports over identical runway (invisible), but the
+         * distant skyline pans on unbroken so it doesn't pop. */
+        r->loop_shift += r->loop_delta_px;
         for (t = 0; t < r->course.treat_count; t++) {
             r->course.treats[t].taken = 0u;
         }

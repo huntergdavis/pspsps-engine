@@ -394,6 +394,26 @@ static void test_practice(void)
     EXPECT_TRUE(reached_lowest);                /* power-downs degrade */
     EXPECT_TRUE(healed_back);                   /* power-ups restore */
     EXPECT_TRUE(r.outcome == P3_RUN_RUNNING);   /* endless: never FELL or MAXED */
+
+    /* The fixed practice pace must let all 4 power-downs register (reach tier 1)
+     * at EVERY difficulty, including Frantic (the ramping speed used to skip
+     * hazards inside the i-frame window there). */
+    {
+        int d;
+        for (d = 0; d < P3_RUN_DIFFICULTY_COUNT; d++) {
+            int hit_one = 0;
+            p3_runner_init_level1(&r, (P3RunDifficulty)d);
+            set_input(&in, 0, 0, 0);
+            for (i = 0; i < 3000; i++) {
+                p3_runner_step(&r, &in);
+                if (r.fidelity == 1u) {
+                    hit_one = 1;
+                    break;
+                }
+            }
+            EXPECT_TRUE(hit_one);
+        }
+    }
 }
 
 /* The front-end state machine: title -> menu -> options / play -> pause ->
