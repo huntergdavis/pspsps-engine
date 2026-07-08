@@ -2,6 +2,7 @@
 
 #include "p3_game.h"
 #include "p3_munchii.h"
+#include "p3_munchii_sprite.h"
 
 #include <stddef.h>
 #include <string.h>
@@ -317,6 +318,23 @@ static void draw_munchii_tier(P3Ps1Renderer *renderer, int16_t sx, int16_t sy, i
     uint8_t b;
     int row;
     int col;
+
+    /* Tier 4: the real animated beagle sprite (run-length art from the sheet),
+     * bottom-centred on the hitbox. */
+    if (tier == RT_SPRITE) {
+        const P3MunchiiSprFrame *sf = is_jump
+            ? &P3_MUNCHII_SPR_JUMP[fi % P3_MUNCHII_SPR_JUMP_FRAMES]
+            : &P3_MUNCHII_SPR_WALK[fi % P3_MUNCHII_SPR_WALK_FRAMES];
+        int sox = sx + MUNCHII_HITBOX_W / 2 - sf->w / 2;
+        int soy = sy + MUNCHII_HITBOX_H - sf->h;
+        uint16_t k;
+        for (k = 0; k < sf->run_count; k++) {
+            const P3MunchiiRun *rn = &sf->runs[k];
+            draw_rect(renderer, (int16_t)(sox + rn->x), (int16_t)(soy + rn->y),
+                      (int16_t)rn->len, 1, P3_MUNCHII_SPR_PALETTE[rn->color], 6);
+        }
+        return;
+    }
 
     for (row = 0; row < P3_MUNCHII_ROWS; row++) {
         const char *rs = p3_munchii_row(anim, fi, (uint16_t)row);
