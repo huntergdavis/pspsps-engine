@@ -69,8 +69,11 @@ def main():
     fg = ~is_bg(a)
     top = detect_frames(fg, W, 0, H // 2)
     bot = detect_frames(fg, W, H // 2, H)
-    if len(top) != 6 or len(bot) != 6:
-        sys.exit(f"expected 6+6 frames, got {len(top)}+{len(bot)}")
+    # Any frame count per row is fine (walk on top, jump on bottom) — a denser,
+    # higher-frame sheet drops in without code changes; the counts are emitted.
+    if not top or not bot:
+        sys.exit(f"need frames in both rows, got {len(top)}+{len(bot)}")
+    print(f"detected {len(top)} walk + {len(bot)} jump frames")
 
     scale = TARGET_WALK_H / max(y1 - y0 for _, _, y0, y1 in top)
 
