@@ -296,6 +296,8 @@ static const char *micro_glyph(char ch)
     case '^': return "010101000";
     case '.': return "000000010";
     case ',': return "000010100";
+    case ':': return "010000010";
+    case '#': return "111101111";
     default: return "010101010"; /* unknown -> a small dot cluster */
     }
 }
@@ -304,62 +306,43 @@ static const char *micro_glyph(char ch)
  * 3px cell grid so his on-screen size is identical at every tier. SPRITE and
  * PIXEL fill each cell with a solid colour block; the text tiers fill each cell
  * with a 3x3 glyph of the frame character (beagle-coloured, or white for b&w). */
+/* All Munchii tiers come from the same commissioned beagle frame, so they share
+ * his silhouette. tier 4 draws the fine runs; tiers 3/2/1 draw the coarse cell
+ * grid as solid blocks / colour glyphs / white glyphs (all on a 3px cell so the
+ * dog is the same size at every tier). Bottom-centred on the hitbox. */
 static void draw_munchii_tier(P3Ps1Renderer *renderer, int16_t sx, int16_t sy, int is_jump, uint16_t tier)
 {
-    const char *anim = is_jump ? "jump" : "walk";
-    uint16_t nf = p3_munchii_frame_count(anim);
+    uint16_t nf = is_jump ? P3_MUNCHII_SPR_JUMP_FRAMES : P3_MUNCHII_SPR_WALK_FRAMES;
     uint16_t fi = (uint16_t)((renderer->frame_counter / 6u) % (nf == 0u ? 1u : nf));
+    const P3MunchiiSprFrame *f = is_jump ? &P3_MUNCHII_SPR_JUMP[fi] : &P3_MUNCHII_SPR_WALK[fi];
     const int cell = 3;
-    int ox = sx + MUNCHII_HITBOX_W / 2 - (P3_MUNCHII_COLS * cell) / 2;
-    int oy = sy + MUNCHII_HITBOX_H - P3_MUNCHII_ROWS * cell;
-    int text = tier_is_text(tier);
-    uint8_t r;
-    uint8_t g;
-    uint8_t b;
-    int row;
-    int col;
+    uint16_t k;
 
-    /* Tier 4: the real animated beagle sprite (run-length art from the sheet),
-     * bottom-centred on the hitbox. */
     if (tier == RT_SPRITE) {
-        const P3MunchiiSprFrame *sf = is_jump
-            ? &P3_MUNCHII_SPR_JUMP[fi % P3_MUNCHII_SPR_JUMP_FRAMES]
-            : &P3_MUNCHII_SPR_WALK[fi % P3_MUNCHII_SPR_WALK_FRAMES];
-        int sox = sx + MUNCHII_HITBOX_W / 2 - sf->w / 2;
-        int soy = sy + MUNCHII_HITBOX_H - sf->h;
-        uint16_t k;
-        for (k = 0; k < sf->run_count; k++) {
-            const P3MunchiiRun *rn = &sf->runs[k];
-            draw_rect(renderer, (int16_t)(sox + rn->x), (int16_t)(soy + rn->y),
+        int ox = sx + MUNCHII_HITBOX_W / 2 - f->w / 2;
+        int oy = sy + MUNCHII_HITBOX_H - f->h;
+        for (k = 0; k < f->run_count; k++) {
+            const P3MunchiiRun *rn = &f->runs[k];
+            draw_rect(renderer, (int16_t)(ox + rn->x), (int16_t)(oy + rn->y),
                       (int16_t)rn->len, 1, P3_MUNCHII_SPR_PALETTE[rn->color], 6);
         }
         return;
     }
 
-    for (row = 0; row < P3_MUNCHII_ROWS; row++) {
-        const char *rs = p3_munchii_row(anim, fi, (uint16_t)row);
-        for (col = 0; col < P3_MUNCHII_COLS; col++) {
-            char ch = rs[col];
-            uint16_t color;
-            int16_t cx;
-            int16_t cy;
-            if (ch == '\0' || ch == ' ') {
-                continue;
-            }
-            if (tier == RT_BW_TEXT) {
-                color = rgb15(220, 220, 220);
-            } else {
-                p3_munchii_rgb(ch, &r, &g, &b);
-                color = rgb15(r, g, b);
-            }
-            cx = (int16_t)(ox + col * cell);
-            cy = (int16_t)(oy + row * cell);
+    /* coarse cell grid for the pixel / colour-text / b&w-text tiers */
+    {
+        int ox = sx + MUNCHII_HITBOX_W / 2 - (f->gw * cell) / 2;
+        int oy = sy + MUNCHII_HITBOX_H - f->gh * cell;
+        int text = tier_is_text(tier);
+        for (k = 0; k < f->cell_count; k++) {
+            const P3MunchiiCell *c = &f->cells[k];
+            uint16_t color = (tier == RT_BW_TEXT) ? rgb15(220, 220, 220) : P3_MUNCHII_SPR_PALETTE[c->color];
+            int16_t cx = (int16_t)(ox + c->x * cell);
+            int16_t cy = (int16_t)(oy + c->y * cell);
             if (!text) {
-                /* solid pixel block */
                 draw_rect(renderer, cx, cy, (int16_t)cell, (int16_t)cell, color, 6);
             } else {
-                /* 3x3 glyph of the character, same cell footprint */
-                const char *gl = micro_glyph(ch);
+                const char *gl = micro_glyph((char)c->ch);
                 int gr;
                 int gc;
                 for (gr = 0; gr < 3; gr++) {
