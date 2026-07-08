@@ -312,8 +312,9 @@ static const char *micro_glyph(char ch)
  * dog is the same size at every tier). Bottom-centred on the hitbox. */
 static void draw_munchii_tier(P3Ps1Renderer *renderer, int16_t sx, int16_t sy, int is_jump, uint16_t tier)
 {
+    /* ~15 fps (advance every 4th 60Hz field): smooth for the 12-frame walk. */
     uint16_t nf = is_jump ? P3_MUNCHII_SPR_JUMP_FRAMES : P3_MUNCHII_SPR_WALK_FRAMES;
-    uint16_t fi = (uint16_t)((renderer->frame_counter / 6u) % (nf == 0u ? 1u : nf));
+    uint16_t fi = (uint16_t)((renderer->frame_counter / 4u) % (nf == 0u ? 1u : nf));
     const P3MunchiiSprFrame *f = is_jump ? &P3_MUNCHII_SPR_JUMP[fi] : &P3_MUNCHII_SPR_WALK[fi];
     const int cell = 3;
     uint16_t k;

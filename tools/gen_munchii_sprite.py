@@ -31,7 +31,8 @@ def is_bg(a):
     return ((r > 200) & (g < 70) & (b > 200)) | (al < 128)
 
 
-def detect_frames(fg, W, y0, y1):
+def xsplit(fg, W, y0, y1):
+    """Frames in a horizontal strip, split by fully-background columns."""
     sub = fg[y0:y1]
     colhas = sub.any(axis=0)
     frames, i = [], 0
@@ -41,11 +42,76 @@ def detect_frames(fg, W, y0, y1):
             while j < W and colhas[j]:
                 j += 1
             rows = np.where(sub[:, i:j].any(axis=1))[0]
-            frames.append((i, j, y0 + rows.min(), y0 + rows.max() + 1))
+            frames.append((i, j, y0 + int(rows.min()), y0 + int(rows.max()) + 1))
             i = j
         else:
             i += 1
     return frames
+
+
+def ybands(fg, gap=16):
+    """Vertical content bands, merging ones closer than `gap` px."""
+    rowhas = fg.any(axis=1)
+    raw, i, n = [], 0, len(rowhas)
+    while i < n:
+        if rowhas[i]:
+            j = i
+            while j < n and rowhas[j]:
+                j += 1
+            raw.append((i, j))
+            i = j
+        else:
+            i += 1
+    if not raw:
+        return []
+    merged = [raw[0]]
+    for a, b in raw[1:]:
+        if a - merged[-1][1] < gap:
+            merged[-1] = (merged[-1][0], b)
+        else:
+            merged.append((a, b))
+    return merged
+
+
+def subrows(fg, W, y0, y1):
+    """A band may stack several equal rows of one animation that touch
+    vertically. Infer the row count by grid search: split into k equal rows,
+    keep candidates where every row yields the same (non-zero) frame count AND
+    the frames aren't wide slivers (a whole character is roughly square; a
+    half-row is ~2:1), then pick the one with the most frames. k=1 is the
+    fallback."""
+    def median(xs):
+        s = sorted(xs)
+        return s[len(s) // 2] if s else 0.0
+
+    best_rows, best_frames = [(y0, y1)], 0
+    for k in range(1, 5):
+        rows = [(y0 + round(t * (y1 - y0) / k), y0 + round((t + 1) * (y1 - y0) / k)) for t in range(k)]
+        per = [xsplit(fg, W, a, b) for a, b in rows]
+        counts = [len(p) for p in per]
+        if len(set(counts)) != 1 or counts[0] == 0:
+            continue
+        boxes = [b for p in per for b in p]
+        aspect = median([(b[1] - b[0]) / max(1, b[3] - b[2]) for b in boxes])
+        if aspect > 1.6:  # wide slivers -> over-split; reject
+            continue
+        if counts[0] * k > best_frames:
+            best_rows, best_frames = rows, counts[0] * k
+    return best_rows
+
+
+def detect_layout(fg, W):
+    """Walk + jump frame boxes. Last content band is the jump row; the earlier
+    band(s), split into sub-rows, are the walk cycle (row-major)."""
+    bands = ybands(fg)
+    if len(bands) < 2:
+        sys.exit(f"need >=2 content bands (walk rows + jump row), got {len(bands)}")
+    jump = xsplit(fg, W, bands[-1][0], bands[-1][1])
+    walk = []
+    for a, b in bands[:-1]:
+        for ry0, ry1 in subrows(fg, W, a, b):
+            walk += xsplit(fg, W, ry0, ry1)
+    return walk, jump
 
 
 def rgb15(r, g, b):
@@ -67,10 +133,7 @@ def main():
     a = np.asarray(im)
     H, W, _ = a.shape
     fg = ~is_bg(a)
-    top = detect_frames(fg, W, 0, H // 2)
-    bot = detect_frames(fg, W, H // 2, H)
-    # Any frame count per row is fine (walk on top, jump on bottom) — a denser,
-    # higher-frame sheet drops in without code changes; the counts are emitted.
+    top, bot = detect_layout(fg, W)
     if not top or not bot:
         sys.exit(f"need frames in both rows, got {len(top)}+{len(bot)}")
     print(f"detected {len(top)} walk + {len(bot)} jump frames")
