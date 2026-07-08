@@ -177,11 +177,15 @@ static void draw_text(P3Ps1Renderer *renderer, int16_t x, int16_t y, const char 
 }
 
 /* Runner render tiers (command flags), matching p3_runner_render.c. Health 4..1
- * maps to tier 3..0: 3 = animated sprite (placeholder: high-res pixels until the
- * commissioned spritesheet lands), 2 = high-res pixels, 1 = chunky 8-bit,
- * 0 = colour text. */
-#define RT_TEXT 0u
-#define RT_8BIT 1u
+ * maps to tier 3..0:
+ *   3 = animated sprite (placeholder: high-res pixels until the spritesheet lands)
+ *   2 = high-res pixels (the original detailed look)
+ *   1 = colour text glyphs
+ *   0 = black & white text glyphs
+ * Text tiers use the SAME 3px cell grid as the pixel tiers, so the sprite is the
+ * same size at every tier — only the per-cell fill (block vs glyph) changes. */
+#define RT_BW_TEXT 0u
+#define RT_COLOR_TEXT 1u
 #define RT_PIXEL 2u
 #define RT_SPRITE 3u
 
@@ -190,14 +194,18 @@ static void draw_text(P3Ps1Renderer *renderer, int16_t x, int16_t y, const char 
 
 static int tier_is_text(uint16_t tier)
 {
-    return tier == RT_TEXT;
+    return tier <= RT_COLOR_TEXT;
 }
 
-/* Shade a base RGB for a tier: full colour at the pixel/8-bit tiers, slightly
- * dimmed at the colour-text tier. */
+/* Shade a base RGB for a tier: full colour at the pixel tiers, dimmed colour at
+ * colour-text, luma grey at b&w-text. */
 static uint16_t tier_shade(uint16_t tier, uint8_t r, uint8_t g, uint8_t b)
 {
-    if (tier == RT_TEXT) {
+    if (tier == RT_BW_TEXT) {
+        uint8_t y = (uint8_t)((r * 30u + g * 59u + b * 11u) / 100u);
+        return rgb15(y, y, y);
+    }
+    if (tier == RT_COLOR_TEXT) {
         return rgb15((uint8_t)(r * 3u / 4u), (uint8_t)(g * 3u / 4u), (uint8_t)(b * 3u / 4u));
     }
     return rgb15(r, g, b);
@@ -267,68 +275,82 @@ static uint16_t tile_color(const char *id, uint16_t tier)
     return tier_shade(tier, 82, 160, 76);
 }
 
-/* Munchii across the fidelity ladder, drawn from his ported ASCII frames:
- * high = fine pixel blocks, 8-bit = chunky half-res blocks, colour/b&w text =
- * the literal frame characters as glyphs. Centred bottom on the hitbox. */
+/* A 3x3 micro-glyph ('1' = on, row-major) for the characters in munchii's ASCII
+ * frames, so the text tiers fit the SAME 3px cell as the pixel tiers. */
+static const char *micro_glyph(char ch)
+{
+    switch (ch) {
+    case '_': return "000000111";
+    case '(': return "001010001";
+    case ')': return "100010100";
+    case 'o': return "010101010";
+    case '=': return "111000111";
+    case '@': return "111101111";
+    case '\\': return "100010001";
+    case '|': return "010010010";
+    case '/': return "001010100";
+    case 'n': return "000111101";
+    case 'w': return "101101111";
+    case 'u': return "101101111";
+    case '^': return "010101000";
+    case '.': return "000000010";
+    case ',': return "000010100";
+    default: return "010101010"; /* unknown -> a small dot cluster */
+    }
+}
+
+/* Munchii across the fidelity ladder, from his ported ASCII frames, on a shared
+ * 3px cell grid so his on-screen size is identical at every tier. SPRITE and
+ * PIXEL fill each cell with a solid colour block; the text tiers fill each cell
+ * with a 3x3 glyph of the frame character (beagle-coloured, or white for b&w). */
 static void draw_munchii_tier(P3Ps1Renderer *renderer, int16_t sx, int16_t sy, int is_jump, uint16_t tier)
 {
     const char *anim = is_jump ? "jump" : "walk";
     uint16_t nf = p3_munchii_frame_count(anim);
     uint16_t fi = (uint16_t)((renderer->frame_counter / 6u) % (nf == 0u ? 1u : nf));
+    const int cell = 3;
+    int ox = sx + MUNCHII_HITBOX_W / 2 - (P3_MUNCHII_COLS * cell) / 2;
+    int oy = sy + MUNCHII_HITBOX_H - P3_MUNCHII_ROWS * cell;
+    int text = tier_is_text(tier);
     uint8_t r;
     uint8_t g;
     uint8_t b;
     int row;
     int col;
 
-    if (tier != RT_TEXT) {
-        /* SPRITE (placeholder) and PIXEL render fine pixel blocks; 8-bit renders
-         * chunky half-res blocks. */
-        int cell = (tier == RT_8BIT) ? 6 : 3;
-        int step = (tier == RT_8BIT) ? 2 : 1; /* 8-bit samples 2x2 char groups */
-        int cols = (P3_MUNCHII_COLS + step - 1) / step;
-        int rows_n = (P3_MUNCHII_ROWS + step - 1) / step;
-        int ox = sx + MUNCHII_HITBOX_W / 2 - (cols * cell) / 2;
-        int oy = sy + MUNCHII_HITBOX_H - rows_n * cell;
-        for (row = 0; row < rows_n; row++) {
-            for (col = 0; col < cols; col++) {
-                char pick = ' ';
-                int dy;
-                for (dy = 0; dy < step && pick == ' '; dy++) {
-                    const char *rs = p3_munchii_row(anim, fi, (uint16_t)(row * step + dy));
-                    int dx;
-                    for (dx = 0; dx < step; dx++) {
-                        int cc = col * step + dx;
-                        char ch = (cc < P3_MUNCHII_COLS) ? rs[cc] : ' ';
-                        if (ch != '\0' && ch != ' ') {
-                            pick = ch;
-                            break;
+    for (row = 0; row < P3_MUNCHII_ROWS; row++) {
+        const char *rs = p3_munchii_row(anim, fi, (uint16_t)row);
+        for (col = 0; col < P3_MUNCHII_COLS; col++) {
+            char ch = rs[col];
+            uint16_t color;
+            int16_t cx;
+            int16_t cy;
+            if (ch == '\0' || ch == ' ') {
+                continue;
+            }
+            if (tier == RT_BW_TEXT) {
+                color = rgb15(220, 220, 220);
+            } else {
+                p3_munchii_rgb(ch, &r, &g, &b);
+                color = rgb15(r, g, b);
+            }
+            cx = (int16_t)(ox + col * cell);
+            cy = (int16_t)(oy + row * cell);
+            if (!text) {
+                /* solid pixel block */
+                draw_rect(renderer, cx, cy, (int16_t)cell, (int16_t)cell, color, 6);
+            } else {
+                /* 3x3 glyph of the character, same cell footprint */
+                const char *gl = micro_glyph(ch);
+                int gr;
+                int gc;
+                for (gr = 0; gr < 3; gr++) {
+                    for (gc = 0; gc < 3; gc++) {
+                        if (gl[gr * 3 + gc] == '1') {
+                            draw_rect(renderer, (int16_t)(cx + gc), (int16_t)(cy + gr), 1, 1, color, 6);
                         }
                     }
                 }
-                if (pick == ' ') {
-                    continue;
-                }
-                p3_munchii_rgb(pick, &r, &g, &b);
-                draw_rect(renderer, (int16_t)(ox + col * cell), (int16_t)(oy + row * cell),
-                          (int16_t)cell, (int16_t)cell, rgb15(r, g, b), 6); /* sprite band */
-            }
-        }
-    } else {
-        /* colour text: the literal frame characters as glyphs, beagle-coloured */
-        int adv = 4;
-        int rowh = 6;
-        int ox = sx + MUNCHII_HITBOX_W / 2 - (P3_MUNCHII_COLS * adv) / 2;
-        int oy = sy + MUNCHII_HITBOX_H - P3_MUNCHII_ROWS * rowh;
-        for (row = 0; row < P3_MUNCHII_ROWS; row++) {
-            const char *rs = p3_munchii_row(anim, fi, (uint16_t)row);
-            for (col = 0; col < P3_MUNCHII_COLS; col++) {
-                char ch = rs[col];
-                if (ch == '\0' || ch == ' ') {
-                    continue;
-                }
-                p3_munchii_rgb(ch, &r, &g, &b);
-                draw_char(renderer, ch, (int16_t)(ox + col * adv), (int16_t)(oy + row * rowh), 1, rgb15(r, g, b));
             }
         }
     }
@@ -337,7 +359,8 @@ static void draw_munchii_tier(P3Ps1Renderer *renderer, int16_t sx, int16_t sy, i
 static void draw_prickle(P3Ps1Renderer *renderer, int16_t x, int16_t y, uint16_t tier)
 {
     if (tier_is_text(tier)) {
-        draw_char(renderer, 'X', (int16_t)(x + 2), y, 3, rgb15(210, 110, 190)); /* a hazard reads as X */
+        uint16_t c = (tier == RT_BW_TEXT) ? rgb15(220, 220, 220) : rgb15(210, 110, 190);
+        draw_char(renderer, 'X', (int16_t)(x + 2), y, 3, c); /* a hazard reads as X */
         return;
     }
     draw_rect(renderer, (int16_t)(x + 2), (int16_t)(y + 6), 14, 10, tier_shade(tier, 122, 60, 120), 6);
@@ -349,7 +372,8 @@ static void draw_prickle(P3Ps1Renderer *renderer, int16_t x, int16_t y, uint16_t
 static void draw_steak(P3Ps1Renderer *renderer, int16_t x, int16_t y, uint16_t tier)
 {
     if (tier_is_text(tier)) {
-        draw_char(renderer, '=', (int16_t)(x + 2), (int16_t)(y + 2), 3, rgb15(232, 120, 110));
+        uint16_t c = (tier == RT_BW_TEXT) ? rgb15(220, 220, 220) : rgb15(232, 120, 110);
+        draw_char(renderer, '=', (int16_t)(x + 2), (int16_t)(y + 2), 3, c);
         return;
     }
     draw_rect(renderer, x, (int16_t)(y + 4), 18, 10, tier_shade(tier, 236, 214, 196), 6);
@@ -359,7 +383,8 @@ static void draw_steak(P3Ps1Renderer *renderer, int16_t x, int16_t y, uint16_t t
 static void draw_swooper(P3Ps1Renderer *renderer, int16_t x, int16_t y, uint16_t tier)
 {
     if (tier_is_text(tier)) {
-        draw_char(renderer, 'W', (int16_t)(x + 2), (int16_t)(y + 2), 3, rgb15(200, 180, 224)); /* wings */
+        uint16_t c = (tier == RT_BW_TEXT) ? rgb15(220, 220, 220) : rgb15(200, 180, 224);
+        draw_char(renderer, 'W', (int16_t)(x + 2), (int16_t)(y + 2), 3, c); /* wings */
         return;
     }
     draw_rect(renderer, x, (int16_t)(y + 8), 12, 6, tier_shade(tier, 150, 120, 168), 6);

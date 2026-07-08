@@ -4,9 +4,9 @@
 
 /* Render fidelity tiers (command flags). Health 4..1 maps to tier 3..0:
  * 3 = animated sprite (placeholder pixels until the spritesheet lands),
- * 2 = high-res pixels, 1 = chunky 8-bit, 0 = colour text. */
-#define RT_TEXT 0u
-#define RT_8BIT 1u
+ * 2 = high-res pixels, 1 = colour text, 0 = black & white text. */
+#define RT_BW_TEXT 0u
+#define RT_COLOR_TEXT 1u
 #define RT_PIXEL 2u
 #define RT_SPRITE 3u
 
@@ -17,8 +17,8 @@
 #define SCREEN_H 240
 #define TILE P3_RUN_TILE
 
-/* Health 4..1 maps onto the render tier: 4 -> sprite, 3 -> pixels, 2 -> 8-bit,
- * 1 -> colour text. The HUD pips always show exact health. */
+/* Health 4..1 maps onto the render tier: 4 -> sprite, 3 -> pixels, 2 -> colour
+ * text, 1 -> b&w text. The HUD pips always show exact health. */
 static uint16_t tier_flag(uint8_t fidelity)
 {
     if (fidelity >= 4u) {
@@ -28,9 +28,9 @@ static uint16_t tier_flag(uint8_t fidelity)
         return RT_PIXEL;
     }
     if (fidelity == 2u) {
-        return RT_8BIT;
+        return RT_COLOR_TEXT;
     }
-    return RT_TEXT;
+    return RT_BW_TEXT;
 }
 
 static uint16_t sky_color(uint16_t tier)
@@ -38,10 +38,10 @@ static uint16_t sky_color(uint16_t tier)
     if (tier == RT_SPRITE || tier == RT_PIXEL) {
         return RGB15(40, 44, 84);   /* dusk blue */
     }
-    if (tier == RT_8BIT) {
-        return RGB15(24, 32, 96);   /* punchy 8-bit blue */
+    if (tier == RT_COLOR_TEXT) {
+        return RGB15(8, 8, 20);     /* near-black so coloured text pops */
     }
-    return RGB15(8, 8, 20);         /* near-black so coloured text pops */
+    return RGB15(0, 0, 0);          /* b&w text on black */
 }
 
 static uint16_t body_color(uint16_t tier)
@@ -49,10 +49,10 @@ static uint16_t body_color(uint16_t tier)
     if (tier == RT_SPRITE || tier == RT_PIXEL) {
         return RGB15(58, 48, 78);
     }
-    if (tier == RT_8BIT) {
-        return RGB15(40, 40, 120);
+    if (tier == RT_COLOR_TEXT) {
+        return RGB15(26, 26, 34);
     }
-    return RGB15(26, 26, 34);
+    return RGB15(20, 20, 20);
 }
 
 /* Is a world-x within the visible camera window (with a tile of margin)? */
@@ -63,11 +63,11 @@ static int visible_x(int32_t wx_px, int32_t cam)
 
 static uint16_t skyline_color(uint16_t tier)
 {
-    if (tier == RT_TEXT) {
-        return RGB15(22, 22, 34);
+    if (tier == RT_BW_TEXT) {
+        return RGB15(20, 20, 20);
     }
-    if (tier == RT_8BIT) {
-        return RGB15(34, 34, 86);
+    if (tier == RT_COLOR_TEXT) {
+        return RGB15(22, 22, 34);
     }
     return RGB15(34, 38, 64);
 }

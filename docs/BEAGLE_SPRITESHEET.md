@@ -1,9 +1,11 @@
 # Munchii Beagle — Spritesheet Specification (Tier 4 art)
 
 This is the top fidelity tier for the runner (health = 4). The lower tiers are
-generated procedurally by the engine from ASCII frames (tier 3 high-res pixels,
-tier 2 chunky 8-bit, tier 1 colour text); this sheet replaces the tier-4
-placeholder with real animated art. Proof-of-concept scope: **Munchii running
+generated procedurally by the engine from Munchii's ASCII frames on a shared 3px
+cell grid (tier 3 = high-res pixel blocks — the original detailed look; tier 2 =
+colour text glyphs; tier 1 = black & white text glyphs), all the same on-screen
+size. Tier 4 currently reuses the tier-3 pixel look as a placeholder; this sheet
+replaces it with real animated art. Proof-of-concept scope: **Munchii running
 and jumping only** — power-ups, hurt/idle, etc. come later.
 
 ## What the engine needs now
