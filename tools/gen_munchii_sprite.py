@@ -9,9 +9,11 @@ tiers are derived from it so they share his silhouette:
   tier 2 (colour text) : the same coarse grid, each cell a 3x3 glyph in colour
   tier 1 (b&w text)    : the same coarse grid, each cell a 3x3 glyph in white
 
-Reads assets/raw/sprites/munchii_beagle_sheet.png (6x2 grid: row 0 = 6 walk,
-row 1 = 6 jump; magenta/transparent background) and emits
-src/core/p3_munchii_sprite.h. Regenerate after replacing the sheet:
+Reads assets/raw/sprites/munchii_beagle_sheet.png (magenta/transparent
+background) and emits src/core/p3_munchii_sprite.h. Layout is auto-detected
+(see detect_layout): the last vertical content band is the jump row and the
+earlier band(s) are the walk cycle, so 6x2, 6x3, or 24x2 sheets all just work.
+Regenerate after replacing the sheet:
 
     python3 tools/gen_munchii_sprite.py
 """
