@@ -3,12 +3,13 @@
 
 The sheet has three televisions (LCD / 90s CRT / 50s console) on a magenta
 background, each with a magenta screen hole. We map each TV's screen hole onto
-the game's fixed viewport for that tier, fill the cabinet as run-length rects,
-paint the area beyond the cabinet black (the TV sits in a void), and leave the
-screen hole transparent so the live game shows through.
+the game's fixed viewport for that tier and emit a full-resolution 320x240 4bpp
+(16-colour CLUT) texture per tier, uploaded to VRAM and drawn as a textured quad:
+  CLUT index 0 -> 0x0000 = transparent (the screen hole; the live game shows)
+  CLUT index 1 -> opaque near-black surround (the TV sits in a void)
+  CLUT indices 2..15 -> the shared quantized cabinet palette
 
-Output: src/core/p3_tv_bezel.h (run-length rects on a coarse grid + palette).
-Dry-run (default) prints boxes/run-counts and writes previews to the scratchpad.
+Output: src/core/p3_tv_bezel.h. Dry-run (default) writes previews to scratchpad.
 
     python3 tools/gen_bezel.py            # dry-run + previews
     python3 tools/gen_bezel.py --write    # also emit the header
@@ -16,39 +17,37 @@ Dry-run (default) prints boxes/run-counts and writes previews to the scratchpad.
 import sys
 from collections import deque
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
 SHEET = "assets/raw/sprites/tv_bezels.png"
 OUT = "src/core/p3_tv_bezel.h"
 PREVIEW_DIR = ("/tmp/claude-1000/-home-hunter-workspace-pspsps-engine/"
                "eea52eeb-5e5b-4023-9775-e08cc4df0328/scratchpad")
-CELL = 3                 # screen px per bezel grid cell
 SCREEN_W, SCREEN_H = 320, 240
-MAX_COLORS = 10
+CAB_COLORS = 14          # cabinet palette entries (CLUT 2..15); 0=transp,1=surround
+SURROUND = 0x0421        # near-black opaque BGR555 (rgb ~8,8,8)
 # erase the leftover hand/steak blur: the gutter blob + the fingers poking into
 # the LCD's right bezel
 ERASE_BOXES = [(1145, 0, 1408, 1024), (1040, 300, 1145, 700)]
 # paint over the ghost that smeared onto the CRT's left cheek + bulged its screen
 PAINT_BOXES = [((1455, 340, 1600, 740), (118, 104, 92))]
 
-# tier -> centred viewport the screen hole maps onto (px on the 320x240 screen)
-VIEWPORTS = {      # name: (w, h)  smaller hole -> more cabinet shows, less game.
-    "LCD": (286, 214),   # Munchii sits at screen x~130 (CAMERA_LEFT_MARGIN), so
-    "CRT": (168, 146),   # centred holes this small still keep him on-screen.
-    "FIFTIES": (124, 126),
-}
-ORDER = ["LCD", "CRT", "FIFTIES"]   # left->right in the sheet
-# screen-corner radius (source px); the hole is drawn analytically as a rounded
-# rect so ghost junk inside/near the screen can't distort its shape
+# tier -> centred viewport the screen hole maps onto (px on the 320x240 screen).
+# Smaller hole -> more cabinet shows. Munchii sits at screen x~130
+# (CAMERA_LEFT_MARGIN), so centred holes this small still keep him on-screen.
+VIEWPORTS = {"LCD": (286, 214), "CRT": (168, 146), "FIFTIES": (124, 126)}
+ORDER = ["LCD", "CRT", "FIFTIES"]
+# screen-corner radius (source px); the hole is an analytic rounded rect so ghost
+# junk inside/near the screen can't distort its shape
 RADII = {"LCD": 0, "CRT": 95, "FIFTIES": 70}
-
-# The ghost blur breaks the LCD's right bezel so its screen won't auto-detect;
-# use the directly-measured screen rect (abs sheet coords).
+# The ghost breaks the LCD's right bezel so its screen won't auto-detect; use the
+# directly-measured screen rect (abs sheet coords).
 HOLE_OVERRIDE = {"LCD": (86, 155, 1085, 770)}
 
 
 def is_mag(a):
-    r, g, b, al = a[..., 0], a[..., 1], a[..., 2], a[..., 3]
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    al = a[..., 3] if a.shape[-1] > 3 else np.full(r.shape, 255)
     return ((r > 180) & (g < 90) & (b > 180)) | (al < 128)
 
 
@@ -93,11 +92,14 @@ def hole_box(fg_sub):
     return int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1
 
 
+def rgb15(r, g, b):
+    return (int(r) >> 3) | ((int(g) >> 3) << 5) | ((int(b) >> 3) << 10)
+
+
 def main():
     write = "--write" in sys.argv
     im = Image.open(SHEET).convert("RGBA")
     arr = np.asarray(im).copy()
-    # erase the ghost blur
     for gx0, gy0, gx1, gy1 in ERASE_BOXES:
         arr[gy0:gy1, gx0:gx1] = (255, 0, 255, 255)
     for (px0, py0, px1, py1), (cr, cg, cb) in PAINT_BOXES:
@@ -124,126 +126,92 @@ def main():
             hole = (x0 + hx0, y0 + hy0, x0 + hx1, y0 + hy1)
         tvs[name] = (cab, hole)
         hw, hh = hole[2] - hole[0], hole[3] - hole[1]
-        print(f"{name}: cabinet {cab} ({x1-x0}x{y1-y0})  hole {hole} "
-              f"({hw}x{hh}, {hw/(x1-x0):.0%}x{hh/(y1-y0):.0%})")
+        print(f"{name}: cabinet {cab}  hole {hole} ({hw}x{hh})")
 
-    src = np.asarray(im).astype(int)  # RGBA
+    # blur slightly to anti-alias the ~4x downscale, then point-sample per pixel
+    src = np.asarray(im.filter(ImageFilter.GaussianBlur(1.1))).astype(int)
     srcH, srcW, _ = src.shape
-    gw, gh = SCREEN_W // CELL, SCREEN_H // CELL
-    grids = {}            # name -> (gh,gw,4): rgb + tag(0 transp,1 opaque)
-    palette_pixels = []
+    oy, ox = np.mgrid[0:SCREEN_H, 0:SCREEN_W]
+
+    tier_masks = {}     # name -> (rgb HxWx3, in_hole, cab_mask)
+    cab_pixels = []
     for name in ORDER:
         (cx0, cy0, cx1, cy1), (ahx0, ahy0, ahx1, ahy1) = tvs[name]
         vw, vh = VIEWPORTS[name]
         vx, vy = (SCREEN_W - vw) // 2, (SCREEN_H - vh) // 2
         sxk = (ahx1 - ahx0) / vw
         syk = (ahy1 - ahy0) / vh
-        grid = np.zeros((gh, gw, 4), np.int32)
-        for gy in range(gh):
-            oy0, oy1 = gy * CELL, (gy + 1) * CELL
-            sy0 = ahy0 + (oy0 - vy) * syk
-            sy1 = ahy0 + (oy1 - vy) * syk
-            cym = (sy0 + sy1) / 2
-            for gx in range(gw):
-                ox0, ox1 = gx * CELL, (gx + 1) * CELL
-                sx0 = ahx0 + (ox0 - vx) * sxk
-                sx1 = ahx0 + (ox1 - vx) * sxk
-                cxm = (sx0 + sx1) / 2
-                if cxm < cx0 or cxm >= cx1 or cym < cy0 or cym >= cy1:
-                    grid[gy, gx] = (0, 0, 0, 1)          # surround: black, opaque
-                    continue
-                # analytic rounded-rect screen hole (immune to ghost junk)
-                rad = RADII[name]
-                qx = min(max(cxm, ahx0 + rad), ahx1 - rad)
-                qy = min(max(cym, ahy0 + rad), ahy1 - rad)
-                in_hole = (ahx0 <= cxm < ahx1 and ahy0 <= cym < ahy1 and
-                           ((cxm - qx) ** 2 + (cym - qy) ** 2) <= rad * rad)
-                if in_hole:
-                    grid[gy, gx] = (0, 0, 0, 0)          # transparent screen
-                    continue
-                # cabinet: area-average the source region (smooths texture)
-                rx0 = max(0, int(sx0)); rx1 = min(srcW, max(rx0 + 1, int(sx1) + 1))
-                ry0 = max(0, int(sy0)); ry1 = min(srcH, max(ry0 + 1, int(sy1) + 1))
-                region = src[ry0:ry1, rx0:rx1]
-                m = is_mag(region)
-                if m.mean() > 0.6:                        # stray magenta/gap -> void
-                    grid[gy, gx] = (0, 0, 0, 1)           # black, opaque
-                else:
-                    opaque = region[~m][:, :3]
-                    col = opaque.mean(0) if len(opaque) else np.array([0, 0, 0])
-                    grid[gy, gx] = (int(col[0]), int(col[1]), int(col[2]), 1)
-                    palette_pixels.append(tuple(int(v) for v in col))
-        grids[name] = grid
+        sx = ahx0 + (ox - vx) * sxk
+        sy = ahy0 + (oy - vy) * syk
+        in_cab = (sx >= cx0) & (sx < cx1) & (sy >= cy0) & (sy < cy1)
+        sxi = np.clip(sx, 0, srcW - 1).astype(int)
+        syi = np.clip(sy, 0, srcH - 1).astype(int)
+        samp = src[syi, sxi]
+        mag = is_mag(samp)
+        rad = RADII[name]
+        qx = np.clip(sx, ahx0 + rad, ahx1 - rad)
+        qy = np.clip(sy, ahy0 + rad, ahy1 - rad)
+        in_hole = ((sx >= ahx0) & (sx < ahx1) & (sy >= ahy0) & (sy < ahy1) &
+                   ((sx - qx) ** 2 + (sy - qy) ** 2 <= rad * rad))
+        cab_mask = in_cab & ~in_hole & ~mag
+        rgb = samp[..., :3]
+        tier_masks[name] = (rgb, in_hole, cab_mask)
+        cab_pixels.append(rgb[cab_mask])
 
-    # shared palette (index 0 reserved for pure black surround so it's crisp)
-    pix = np.array(palette_pixels, np.uint8).reshape(1, -1, 3)
-    pal_img = Image.fromarray(pix, "RGB").quantize(colors=MAX_COLORS - 1, method=Image.MEDIANCUT)
-    pal = np.array(pal_img.getpalette()[:(MAX_COLORS - 1) * 3]).reshape(-1, 3).astype(int)
-    pal = np.vstack([[0, 0, 0], pal])   # index 0 = black
+    allc = np.concatenate(cab_pixels, 0).astype(np.uint8).reshape(1, -1, 3)
+    palimg = Image.fromarray(allc, "RGB").quantize(colors=CAB_COLORS, method=Image.MEDIANCUT)
+    pal = np.array(palimg.getpalette()[:CAB_COLORS * 3]).reshape(-1, 3).astype(int)
 
-    def nearest(rgb):
-        return int(((pal - np.array(rgb)) ** 2).sum(1).argmin())
+    clut = [0, SURROUND]
+    for i in range(CAB_COLORS):
+        v = rgb15(*pal[i])
+        clut.append(v if v != 0 else SURROUND)
+    clut_rgb = np.array([[(c & 31) << 3, ((c >> 5) & 31) << 3, ((c >> 10) & 31) << 3] for c in clut])
 
-    def rgb15(r, g, b):
-        return (int(r) >> 3) | ((int(g) >> 3) << 5) | ((int(b) >> 3) << 10)
-
-    runs_by = {}
+    tex_by = {}
     for name in ORDER:
-        grid = grids[name]
-        runs = []
-        for gy in range(gh):
-            gx = 0
-            while gx < gw:
-                if grid[gy, gx, 3] == 0:      # transparent
-                    gx += 1
-                    continue
-                ci = nearest(grid[gy, gx, :3])
-                x0 = gx
-                gx += 1
-                while gx < gw and grid[gy, gx, 3] == 1 and nearest(grid[gy, gx, :3]) == ci:
-                    gx += 1
-                runs.append((gy, x0, gx - x0, ci))
-        runs_by[name] = runs
-        print(f"{name}: {len(runs)} runs (grid {gw}x{gh}, cell {CELL})")
-
-        # preview: black bg, cabinet colours, cyan 'game' in the hole
-        prev = np.zeros((SCREEN_H, SCREEN_W, 3), np.uint8)
-        prev[:] = (40, 180, 90)  # bright 'game' fill
-        for (ry, rx, rl, ci) in runs:
-            c = pal[ci]
-            prev[ry*CELL:ry*CELL+CELL, rx*CELL:(rx+rl)*CELL] = c
-        Image.fromarray(prev, "RGB").resize((SCREEN_W*2, SCREEN_H*2), Image.NEAREST).save(
+        rgb, in_hole, cab_mask = tier_masks[name]
+        idx = np.ones((SCREEN_H, SCREEN_W), np.uint8)   # 1 = surround
+        idx[in_hole] = 0
+        cabpx = rgb[cab_mask]
+        if len(cabpx):
+            d = ((cabpx[:, None, :] - pal[None, :, :]) ** 2).sum(2)
+            idx[cab_mask] = d.argmin(1).astype(np.uint8) + 2
+        # pack 4bpp: 4 texels per 16-bit word, first texel in the low nibble
+        p = idx.reshape(SCREEN_H, SCREEN_W // 4, 4).astype(np.uint16)
+        words = p[..., 0] | (p[..., 1] << 4) | (p[..., 2] << 8) | (p[..., 3] << 12)
+        tex_by[name] = words.reshape(-1)
+        # preview
+        prev = np.full((SCREEN_H, SCREEN_W, 3), (40, 180, 90), np.uint8)
+        for v in range(1, 16):
+            prev[idx == v] = clut_rgb[v]
+        Image.fromarray(prev, "RGB").resize((SCREEN_W * 2, SCREEN_H * 2), Image.NEAREST).save(
             f"{PREVIEW_DIR}/bezel_{name}.png")
+        print(f"{name}: texture {SCREEN_W}x{SCREEN_H} 4bpp ({len(tex_by[name])} words)")
 
     if not write:
         print("dry-run; pass --write to emit", OUT)
         return
 
+    words_per = (SCREEN_W // 4) * SCREEN_H
     L = ["#ifndef P3_TV_BEZEL_H", "#define P3_TV_BEZEL_H", "",
-         "/* Period TV bezels, generated from scratch/tv_bezels.png by",
-         " * tools/gen_bezel.py. Run-length rects on a coarse grid (cell = "
-         f"{CELL}px). Colour 0 in a run = opaque black surround; the screen hole",
-         " * is transparent (omitted). Do not hand-edit. */", "",
+         "/* Period TV bezels, generated from assets/raw/sprites/tv_bezels.png by",
+         " * tools/gen_bezel.py. Full-res 320x240 4bpp textures + a shared 16-entry",
+         " * CLUT (index 0 transparent = screen hole, 1 = surround, 2-15 = cabinet).",
+         " * Uploaded to VRAM and drawn as textured quads. Do not hand-edit. */", "",
          "#include <stdint.h>", "",
-         "typedef struct { uint8_t y, x, len, color; } P3BezelRun;",
-         "typedef struct { uint16_t run_count; const P3BezelRun *runs; } P3BezelTier;", "",
-         f"#define P3_TV_BEZEL_CELL {CELL}",
-         f"#define P3_TV_BEZEL_GW {gw}",
-         f"#define P3_TV_BEZEL_GH {gh}",
-         f"#define P3_TV_BEZEL_COLORS {MAX_COLORS}"]
-    palvals = ", ".join(str(rgb15(*pal[i])) for i in range(MAX_COLORS))
-    L.append(f"static const uint16_t P3_TV_BEZEL_PALETTE[{MAX_COLORS}] = {{ {palvals} }};")
+         f"#define P3_TV_BEZEL_TEX_W {SCREEN_W}",
+         f"#define P3_TV_BEZEL_TEX_H {SCREEN_H}",
+         f"#define P3_TV_BEZEL_TEX_WORDS {words_per}  /* 4bpp: W/4 * H */", ""]
+    L.append(f"static const uint16_t P3_TV_BEZEL_CLUT[16] = {{ {', '.join(str(c) for c in clut)} }};")
     L.append("")
     for name in ORDER:
-        runs = runs_by[name]
-        rr = ", ".join(f"{{{y},{x},{l},{c}}}" for (y, x, l, c) in runs)
-        L.append(f"static const P3BezelRun p3_tvb_{name.lower()}[] = {{ {rr} }};")
+        vals = ",".join(str(int(w)) for w in tex_by[name])
+        L.append(f"static const uint16_t p3_tvb_tex_{name.lower()}[{words_per}] = {{ {vals} }};")
     L.append("")
     L.append("/* index by (health-1): 0=FIFTIES(t1) 1=CRT(t2) 2=LCD(t3) */")
-    ent = []
-    for name in ["FIFTIES", "CRT", "LCD"]:
-        ent.append(f"{{ {len(runs_by[name])}u, p3_tvb_{name.lower()} }}")
-    L.append(f"static const P3BezelTier P3_TV_BEZEL[3] = {{ {', '.join(ent)} }};")
+    ent = ", ".join(f"p3_tvb_tex_{n.lower()}" for n in ["FIFTIES", "CRT", "LCD"])
+    L.append(f"static const uint16_t *const P3_TV_BEZEL_TEX[3] = {{ {ent} }};")
     L.append("")
     L.append("#endif")
     open(OUT, "w").write("\n".join(L) + "\n")

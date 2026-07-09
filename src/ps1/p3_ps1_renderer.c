@@ -12,6 +12,14 @@
 #define P3_TEXT_SCALE 2
 #define P3_TEXT_ADVANCE 8
 
+/* Period-TV bezel textures live in free VRAM (the framebuffers occupy
+ * x[0,320], y[0,480]). A 320-wide 4bpp texture is 80 VRAM columns. */
+#define BEZEL_TEX_VX 640
+#define BEZEL_TEX_VY 0
+#define BEZEL_CLUT_VX 640
+#define BEZEL_CLUT_VY 256
+#define BEZEL_PAGE_COLS 64   /* VRAM cols per 4bpp texture page (256 texels) */
+
 static void ps1_color(uint16_t color, uint8_t *r, uint8_t *g, uint8_t *b)
 {
     *r = (uint8_t)((color & 0x1Fu) << 3u);
@@ -487,8 +495,66 @@ void p3_ps1_renderer_init(P3Ps1Renderer *renderer, const P3Ps1Assets *assets)
     SetDefDispEnv(&renderer->buffers[1].disp, 0, P3_PS1_SCREEN_H, P3_PS1_SCREEN_W, P3_PS1_SCREEN_H);
 
     renderer->active_buffer = 0;
+    renderer->bezel_tier = 0xFFu; /* nothing uploaded yet */
     reset_draw_buffer(renderer);
     SetDispMask(1);
+}
+
+/* Upload a tier's full-res 4bpp cabinet texture + the shared CLUT to VRAM. Once
+ * per tier change only. LoadImage drives DMA, so bracket it with DrawSync per
+ * HARDWARE_HARDENING.md so it cannot race an in-flight OT. */
+static void upload_bezel_tier(P3Ps1Renderer *renderer, uint8_t tier)
+{
+    RECT tr;
+    RECT cr;
+
+    if (tier >= 3u || renderer->bezel_tier == tier) {
+        return;
+    }
+    DrawSync(0);
+    tr.x = BEZEL_TEX_VX;
+    tr.y = BEZEL_TEX_VY;
+    tr.w = P3_TV_BEZEL_TEX_W / 4; /* 4bpp: 4 texels per 16-bit VRAM word */
+    tr.h = P3_TV_BEZEL_TEX_H;
+    LoadImage(&tr, (const uint32_t *)P3_TV_BEZEL_TEX[tier]);
+    DrawSync(0);
+    cr.x = BEZEL_CLUT_VX;
+    cr.y = BEZEL_CLUT_VY;
+    cr.w = 16;
+    cr.h = 1;
+    LoadImage(&cr, (const uint32_t *)P3_TV_BEZEL_CLUT);
+    DrawSync(0);
+    renderer->bezel_tier = tier;
+}
+
+/* Draw the period bezel as two textured quads (split at the 256-texel 4bpp page
+ * edge), z=1 so it occludes the world but sits behind the HUD text. CLUT index 0
+ * (0x0000) is transparent, so the screen hole shows the live game. */
+static void draw_bezel_tier(P3Ps1Renderer *renderer, uint8_t tier)
+{
+    int clut = getClut(BEZEL_CLUT_VX, BEZEL_CLUT_VY);
+    int half;
+
+    if (tier >= 3u) {
+        return;
+    }
+    for (half = 0; half < 2; half++) {
+        int sx0 = half ? 256 : 0;
+        int sx1 = half ? P3_TV_BEZEL_TEX_W : 256;
+        int tpx = BEZEL_TEX_VX + (half ? BEZEL_PAGE_COLS : 0);
+        int umax = sx1 - sx0 - 1;
+        int vmax = P3_TV_BEZEL_TEX_H - 1;
+        POLY_FT4 *q = (POLY_FT4 *)alloc_prim(renderer, 1, sizeof(POLY_FT4));
+        if (q == 0) {
+            return;
+        }
+        setPolyFT4(q);
+        setRGB0(q, 128, 128, 128); /* neutral texture modulation */
+        setXY4(q, sx0, 0, sx1, 0, sx0, P3_TV_BEZEL_TEX_H, sx1, P3_TV_BEZEL_TEX_H);
+        setUV4(q, 0, 0, umax, 0, 0, vmax, umax, vmax);
+        q->tpage = getTPage(0, 0, tpx, BEZEL_TEX_VY); /* 0 = 4bpp */
+        q->clut = (uint16_t)clut;
+    }
 }
 
 void p3_ps1_renderer_render(P3Ps1Renderer *renderer, const P3RenderList *list)
@@ -498,6 +564,15 @@ void p3_ps1_renderer_render(P3Ps1Renderer *renderer, const P3RenderList *list)
 
     reset_draw_buffer(renderer);
     apply_clear_color(renderer, list);
+
+    /* Pre-pass: if a bezel tier is requested and differs from what's in VRAM,
+     * upload it before building the OT (keeps the DMA upload off the draw path). */
+    for (uint32_t i = 0u; i < list->count; i++) {
+        if (list->commands[i].type == P3_RENDER_BEZEL) {
+            upload_bezel_tier(renderer, (uint8_t)list->commands[i].flags);
+            break;
+        }
+    }
 
     /* Surface a prim-buffer overflow (HARDWARE_HARDENING.md: a dropped-primitive
      * frame must not be invisible) — a red corner marker if the last frame ran
@@ -535,20 +610,7 @@ void p3_ps1_renderer_render(P3Ps1Renderer *renderer, const P3RenderList *list)
             draw_rect(renderer, command->x, command->y, P3_TILE_SIZE, P3_TILE_SIZE, tile_color(command->id, command->flags), 8);
             break;
         case P3_RENDER_BEZEL:
-            /* Period TV cabinet: expand the run-length art to UI-layer rects
-             * (z=1) so it occludes the world but stays behind the HUD text. */
-            if (command->flags < 3u) {
-                const P3BezelTier *bt = &P3_TV_BEZEL[command->flags];
-                for (uint16_t k = 0u; k < bt->run_count; k++) {
-                    const P3BezelRun *rn = &bt->runs[k];
-                    draw_rect(renderer,
-                              (int16_t)(rn->x * P3_TV_BEZEL_CELL),
-                              (int16_t)(rn->y * P3_TV_BEZEL_CELL),
-                              (int16_t)(rn->len * P3_TV_BEZEL_CELL),
-                              (int16_t)P3_TV_BEZEL_CELL,
-                              P3_TV_BEZEL_PALETTE[rn->color], 1);
-                }
-            }
+            draw_bezel_tier(renderer, (uint8_t)command->flags);
             break;
         }
     }
