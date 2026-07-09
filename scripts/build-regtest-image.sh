@@ -1,9 +1,7 @@
 #!/bin/bash
 # Build the DuckStation regtest Docker image.
-# NOTE: the Dockerfile git-clones DuckStation master (unpinned); a fresh build may
-# pull a version whose regtest binary fails ProcessStartup. The known-good image
-# on this machine was retagged from jc-reborn-regtest. PIN NOTE: pin the clone to
-# a working DuckStation commit for reproducible rebuilds.
+# The Dockerfile pins the DuckStation clone to a pre-2026-05-31 commit (unpinned
+# master regressed the headless regtest binary). Rebuilds are reproducible.
 #
 # This is a one-time operation.  After the first build (~15-30 min),
 # Docker's layer cache makes rebuilds near-instant unless the Dockerfile

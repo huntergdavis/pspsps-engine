@@ -85,9 +85,15 @@ RUN apt-get update && apt-get install -y \
     zlib1g-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# Clone DuckStation (shallow clone to save time/space).
+# Clone DuckStation, PINNED to a commit from before 2026-05-31. Unpinned master
+# regressed the headless regtest binary (it aborts at ProcessStartup), and this
+# era matches duckstation-regtest.patch. rev-list --before picks the last commit
+# on or before the date within the shallow window.
 WORKDIR /build
-RUN git clone --depth 1 https://github.com/stenzek/duckstation.git
+RUN git clone --shallow-since=2026-04-15 https://github.com/stenzek/duckstation.git && \
+    cd duckstation && \
+    git checkout "$(git rev-list -1 --before=2026-05-31 HEAD)" && \
+    git log -1 --format='PINNED DuckStation %H (%ci)'
 
 WORKDIR /build/duckstation
 
