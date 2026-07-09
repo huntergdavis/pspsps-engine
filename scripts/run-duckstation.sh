@@ -30,6 +30,10 @@ pkill -9 -x 'DuckStation-x64' 2>/dev/null || true         # the emulator binary
 pkill -9 -f 'DuckStation-x64[.]AppImage' 2>/dev/null || true  # the AppRun wrapper
 sleep 1
 
+# On KDE Wayland this AppImage is much cheaper through XWayland than through
+# Qt's native Wayland platform, especially while screen capture is active.
+export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-xcb}"
+
 # setsid detaches it into its own session so it survives the launching shell (a
 # plain `nohup ... &` gets reaped when the parent command returns under some
 # harnesses). -fastboot skips the BIOS animation; -batch boots the disc straight
