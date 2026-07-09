@@ -10,7 +10,7 @@
 
 #include <stdint.h>
 
-#define P3_MUNCHII_COLS 19
+#define P3_MUNCHII_COLS 15
 #define P3_MUNCHII_ROWS 6
 
 /* Frame count for an animation ("walk", "jump", "idle"); unknown -> walk. */

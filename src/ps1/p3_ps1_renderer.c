@@ -314,8 +314,11 @@ static void draw_munchii_tier(P3Ps1Renderer *renderer, int16_t sx, int16_t sy, i
         const char *anim = is_jump ? "jump" : "walk";
         uint16_t nf = p3_munchii_frame_count(anim);
         uint16_t fi = (uint16_t)((renderer->frame_counter / 6u) % (nf == 0u ? 1u : nf));
-        const int adv = 4;
-        const int rowh = 6;
+        /* Tight spacing so 19 cols x 6 rows fit the beagle's compact box
+         * (~38x24, same baseline as the sprite) -- all four tiers stay one
+         * size. Glyphs are 3x5, so adv 2 / rowh 4 packs them densely. */
+        const int adv = 2;
+        const int rowh = 4;
         int ox = sx + MUNCHII_HITBOX_W / 2 - (P3_MUNCHII_COLS * adv) / 2;
         int oy = sy + MUNCHII_HITBOX_H - P3_MUNCHII_ROWS * rowh;
         int row;
