@@ -3,6 +3,7 @@
 #include "p3_game.h"
 #include "p3_munchii.h"
 #include "p3_munchii_sprite.h"
+#include "p3_tv_bezel.h"
 
 #include <stddef.h>
 #include <string.h>
@@ -532,6 +533,22 @@ void p3_ps1_renderer_render(P3Ps1Renderer *renderer, const P3RenderList *list)
             break;
         case P3_RENDER_TILE:
             draw_rect(renderer, command->x, command->y, P3_TILE_SIZE, P3_TILE_SIZE, tile_color(command->id, command->flags), 8);
+            break;
+        case P3_RENDER_BEZEL:
+            /* Period TV cabinet: expand the run-length art to UI-layer rects
+             * (z=1) so it occludes the world but stays behind the HUD text. */
+            if (command->flags < 3u) {
+                const P3BezelTier *bt = &P3_TV_BEZEL[command->flags];
+                for (uint16_t k = 0u; k < bt->run_count; k++) {
+                    const P3BezelRun *rn = &bt->runs[k];
+                    draw_rect(renderer,
+                              (int16_t)(rn->x * P3_TV_BEZEL_CELL),
+                              (int16_t)(rn->y * P3_TV_BEZEL_CELL),
+                              (int16_t)(rn->len * P3_TV_BEZEL_CELL),
+                              (int16_t)P3_TV_BEZEL_CELL,
+                              P3_TV_BEZEL_PALETTE[rn->color], 1);
+                }
+            }
             break;
         }
     }

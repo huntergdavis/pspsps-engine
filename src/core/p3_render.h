@@ -11,7 +11,8 @@ typedef enum P3RenderCommandType {
     P3_RENDER_RECT,
     P3_RENDER_TEXT,
     P3_RENDER_SPRITE,
-    P3_RENDER_TILE
+    P3_RENDER_TILE,
+    P3_RENDER_BEZEL
 } P3RenderCommandType;
 
 typedef struct P3RenderCommand {
@@ -47,6 +48,9 @@ int p3_render_push_rect_bg(P3RenderList *list, int16_t x, int16_t y, int16_t w, 
 int p3_render_push_text(P3RenderList *list, int16_t x, int16_t y, const char *text, uint16_t color);
 int p3_render_push_sprite(P3RenderList *list, int16_t x, int16_t y, const char *sprite_id, uint16_t flags);
 int p3_render_push_tile(P3RenderList *list, int16_t x, int16_t y, const char *tile_id, uint16_t flags);
+/* Period TV bezel overlay; `tier` selects the cabinet (0=1950s,1=90s,2=LCD).
+ * Expanded to its many run-length rects by the PS1 renderer (not the list). */
+int p3_render_push_bezel(P3RenderList *list, uint16_t tier);
 uint32_t p3_render_list_hash(const P3RenderList *list);
 
 #endif

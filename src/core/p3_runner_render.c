@@ -160,83 +160,20 @@ static void draw_fidelity_pips(P3RenderList *out, uint8_t fidelity)
     }
 }
 
-/* A thin outlined rectangle (4 UI rects), for screen lips / recesses. */
-static void frame_outline(P3RenderList *out, int x, int y, int w, int h, int t, uint16_t c)
-{
-    p3_render_push_rect_ui(out, (int16_t)x, (int16_t)y, (int16_t)w, (int16_t)t, c);                 /* top */
-    p3_render_push_rect_ui(out, (int16_t)x, (int16_t)(y + h - t), (int16_t)w, (int16_t)t, c);        /* bottom */
-    p3_render_push_rect_ui(out, (int16_t)x, (int16_t)y, (int16_t)t, (int16_t)h, c);                  /* left */
-    p3_render_push_rect_ui(out, (int16_t)(x + w - t), (int16_t)y, (int16_t)t, (int16_t)h, c);        /* right */
-}
-
 /* The picture "travels back through display tech" as fidelity drops: the visible
- * playfield shrinks inside a progressively larger period bezel, drawn as opaque
- * UI-layer rects over the game (so the shrinking window also adds challenge).
- *   4 -> full screen, no bezel
- *   3 -> thin modern LCD frame
- *   2 -> chunky 90s CRT (beige cabinet, side speaker grilles, power LED)
- *   1 -> 1950s set (small rounded greyscale screen, cabinet + control knobs)
+ * playfield shrinks inside a progressively larger period TV, drawn from real art
+ * (tools/gen_bezel.py -> p3_tv_bezel.h). We only signal the tier here (one render
+ * command); the PS1 renderer expands it to its many run-length rects, since a
+ * full cabinet is far more prims than the render-list cap.
+ *   4 -> full screen, no bezel   3 -> flat-panel LCD
+ *   2 -> 90s CRT                 1 -> 1950s console
  * The HUD (score text z=0, pips pushed before this) stays in front of the bezel. */
 static void draw_bezel(P3RenderList *out, uint8_t fidelity)
 {
-    int ww;
-    int wh;
-    int wx;
-    int wy;
-    uint16_t cab;
-
-    if (fidelity >= 4u) {
-        return; /* full-fidelity: borderless */
+    if (fidelity == 0u || fidelity >= 4u) {
+        return; /* full-fidelity (or dead): borderless */
     }
-    if (fidelity == 3u) {
-        ww = 312; wh = 232; cab = RGB15(14, 14, 18);        /* sleek near-black LCD */
-    } else if (fidelity == 2u) {
-        ww = 248; wh = 186; cab = RGB15(198, 190, 170);     /* 90s beige plastic */
-    } else {
-        ww = 192; wh = 144; cab = RGB15(96, 96, 96);        /* 50s greyscale cabinet */
-    }
-    wx = (SCREEN_W - ww) / 2;
-    wy = (SCREEN_H - wh) / 2;
-
-    /* Opaque cabinet: the four bands outside the viewport. */
-    p3_render_push_rect_ui(out, 0, 0, SCREEN_W, (int16_t)wy, cab);
-    p3_render_push_rect_ui(out, 0, (int16_t)(wy + wh), SCREEN_W, (int16_t)(SCREEN_H - (wy + wh)), cab);
-    p3_render_push_rect_ui(out, 0, (int16_t)wy, (int16_t)wx, (int16_t)wh, cab);
-    p3_render_push_rect_ui(out, (int16_t)(wx + ww), (int16_t)wy, (int16_t)(SCREEN_W - (wx + ww)), (int16_t)wh, cab);
-
-    if (fidelity == 3u) {
-        /* a single bright hairline = the LCD panel lip */
-        frame_outline(out, wx, wy, ww, wh, 1, RGB15(90, 92, 108));
-    } else if (fidelity == 2u) {
-        int i;
-        frame_outline(out, wx - 3, wy - 3, ww + 6, wh + 6, 3, RGB15(150, 144, 128)); /* bezel shadow */
-        frame_outline(out, wx, wy, ww, wh, 2, RGB15(28, 28, 34));                    /* dark screen recess */
-        /* speaker grilles: vertical slots down both side cheeks */
-        for (i = 0; i < 3; i++) {
-            int gx = 10 + i * 6;
-            p3_render_push_rect_ui(out, (int16_t)gx, 92, 2, 56, RGB15(120, 116, 102));
-            p3_render_push_rect_ui(out, (int16_t)(SCREEN_W - 12 - i * 6), 92, 2, 56, RGB15(120, 116, 102));
-        }
-        p3_render_push_rect_ui(out, (int16_t)(wx + ww - 8), (int16_t)(wy + wh + 8), 4, 4, RGB15(90, 240, 120)); /* power LED */
-    } else {
-        int c;
-        int knob;
-        frame_outline(out, wx, wy, ww, wh, 3, RGB15(36, 36, 36)); /* deep screen surround */
-        /* fake the CRT's rounded corners with stepped cabinet blocks */
-        for (c = 0; c < 4; c++) {
-            int cx = (c & 1) ? (wx + ww - 6) : wx;
-            int cy = (c & 2) ? (wy + wh - 6) : wy;
-            p3_render_push_rect_ui(out, (int16_t)cx, (int16_t)cy, 6, 3, cab);
-            p3_render_push_rect_ui(out, (int16_t)((c & 1) ? cx + 3 : cx), (int16_t)cy, 3, 6, cab);
-        }
-        /* two control knobs on the right cheek */
-        for (knob = 0; knob < 2; knob++) {
-            int kx = SCREEN_W - 40;
-            int ky = 92 + knob * 40;
-            p3_render_push_rect_ui(out, (int16_t)kx, (int16_t)ky, 16, 16, RGB15(150, 150, 150));
-            p3_render_push_rect_ui(out, (int16_t)(kx + 6), (int16_t)(ky + 2), 4, 12, RGB15(40, 40, 40));
-        }
-    }
+    p3_render_push_bezel(out, (uint16_t)(fidelity - 1u)); /* 3->LCD(2) 2->CRT(1) 1->50s(0) */
 }
 
 void p3_runner_build_render_list(const P3Runner *r, P3RenderList *out, uint32_t anim_frame)

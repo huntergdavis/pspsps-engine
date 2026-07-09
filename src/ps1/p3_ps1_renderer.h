@@ -10,7 +10,7 @@
 #define P3_PS1_SCREEN_W 320
 #define P3_PS1_SCREEN_H 240
 #define P3_PS1_OT_LENGTH 16
-#define P3_PS1_PRIM_BYTES 32768
+#define P3_PS1_PRIM_BYTES 65536
 
 typedef struct P3Ps1DrawBuffer {
     DISPENV disp;

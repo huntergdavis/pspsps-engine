@@ -139,6 +139,15 @@ int p3_render_push_tile(P3RenderList *list, int16_t x, int16_t y, const char *ti
     return push(list, &command);
 }
 
+int p3_render_push_bezel(P3RenderList *list, uint16_t tier)
+{
+    P3RenderCommand command;
+    memset(&command, 0, sizeof(command));
+    command.type = P3_RENDER_BEZEL;
+    command.flags = tier;
+    return push(list, &command);
+}
+
 uint32_t p3_render_list_hash(const P3RenderList *list)
 {
     uint32_t hash = 2166136261u;
