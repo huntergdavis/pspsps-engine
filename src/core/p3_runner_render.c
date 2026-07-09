@@ -138,9 +138,11 @@ static void draw_skyline(P3RenderList *out, int32_t scroll, uint16_t tier)
 {
     uint16_t base = skyline_color(tier);
     uint16_t win = window_color(tier);
-    draw_sky_layer(out, scroll, 3, 5, 68, 42, 34, 32, 20, 158, rgb15_scale(base, 100), win, 1); /* near/fast */
-    draw_sky_layer(out, scroll, 2, 5, 52, 30, 26, 26, 16, 142, rgb15_scale(base, 74), win, 1);  /* mid */
-    draw_sky_layer(out, scroll, 1, 5, 40, 20, 18, 22, 12, 126, rgb15_scale(base, 52), win, 0);  /* far/slow */
+    /* Layer speeds are num/den of the camera scroll. den 8 (was 5) slows every
+     * layer to ~62% -- a calmer, more distant-feeling drift. */
+    draw_sky_layer(out, scroll, 3, 8, 68, 42, 34, 32, 20, 158, rgb15_scale(base, 100), win, 1); /* near/fast */
+    draw_sky_layer(out, scroll, 2, 8, 52, 30, 26, 26, 16, 142, rgb15_scale(base, 74), win, 1);  /* mid */
+    draw_sky_layer(out, scroll, 1, 8, 40, 20, 18, 22, 12, 126, rgb15_scale(base, 52), win, 0);  /* far/slow */
 }
 
 /* HUD Y and side margins kept inside the PS1 top/side overscan so nothing is

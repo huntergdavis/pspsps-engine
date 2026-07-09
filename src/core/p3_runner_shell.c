@@ -311,12 +311,17 @@ static void draw_menu(const P3RunnerShell *s, P3RenderList *o)
 
 static void draw_credits(const P3RunnerShell *s, P3RenderList *o)
 {
+    const int16_t foot_y = 210;   /* top of the pinned footer band */
     int p = (int)(s->credits_scroll / CREDITS_SPEED);
     int i;
 
-    /* Pinned hint, drawn first so it stays in front of the scrolling roll
-     * (within a z-band the first-pushed command draws nearest). */
-    text_center(o, 222, "CROSS TO RETURN", COL_DIM);
+    /* Solid footer band so "CROSS TO RETURN" stays readable while the roll
+     * passes. The band is a UI rect (drawn behind text), and the scrolling
+     * lines are culled a line-height above it, so no credit text competes with
+     * the hint inside the band. Hint pushed before the roll (first-in-band draws
+     * nearest) for good measure. */
+    p3_render_push_rect_ui(o, 0, foot_y, SCREEN_W, (int16_t)(SCREEN_H - foot_y), COL_PANEL);
+    text_center(o, (int16_t)(foot_y + 8), "CROSS TO RETURN", COL_TITLE);
 
     for (i = 0; i < CREDITS_COUNT; i++) {
         int16_t y = (int16_t)(SCREEN_H + i * CREDITS_LINE_H - p);
@@ -324,8 +329,8 @@ static void draw_credits(const P3RunnerShell *s, P3RenderList *o)
         if (CREDITS[i].t[0] == '\0') {
             continue; /* spacer */
         }
-        if (y < -CREDITS_LINE_H || y >= SCREEN_H) {
-            continue; /* off-screen: cull to stay under the render-list budget */
+        if (y < -CREDITS_LINE_H || y >= foot_y - CREDITS_LINE_H) {
+            continue; /* off-screen or into the footer: cull */
         }
         col = (CREDITS[i].emph == 2u) ? COL_TITLE
             : (CREDITS[i].emph == 1u) ? COL_ACCENT
