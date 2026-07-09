@@ -16,14 +16,17 @@ if [ "${1:-}" = "clean" ]; then
 fi
 
 # Embed config/ps1/PADSCRIPT.TXT into a C string header for the headless
-# pad-script harness. An empty/missing file yields an empty script (the
-# pad-script stays inert), so normal interactive builds are unaffected.
-python3 - <<'PY'
+# pad-script harness ONLY when PSPSPS_PADSCRIPT=1 (set by capture-tiers.sh).
+# Normal/interactive builds always embed an empty script, so run-duckstation.sh
+# can never accidentally boot a scripted auto-test run.
+PSPSPS_PADSCRIPT="${PSPSPS_PADSCRIPT:-0}" python3 - <<'PY'
+import os
 from pathlib import Path
-root = Path(__file__).resolve().parent if False else Path.cwd()
+root = Path.cwd()
 src = root / "config/ps1/PADSCRIPT.TXT"
 out = root / "src/ps1/p3_padscript_embedded.h"
-text = src.read_text() if src.is_file() else ""
+enabled = os.environ.get("PSPSPS_PADSCRIPT", "0") == "1"
+text = src.read_text() if (enabled and src.is_file()) else ""
 esc = text.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
 out.write_text(
     "#ifndef P3_PADSCRIPT_EMBEDDED_H\n"

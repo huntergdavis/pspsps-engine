@@ -17,7 +17,16 @@ PADSCRIPT="config/ps1/PADSCRIPT.TXT"
 OUT="regtest-results/tiers"
 BIOS="$HOME/.local/share/duckstation/bios"
 
-restore() { printf '' > "$PADSCRIPT"; echo "restored empty $PADSCRIPT"; }
+# On exit: empty the script AND rebuild an inert image + CD so the on-disk
+# pspsps.cue is back to a normal interactive build (run-duckstation.sh must never
+# boot the scripted auto-test run left behind by a capture).
+restore() {
+    printf '' > "$PADSCRIPT"
+    echo "restoring inert build (rebuilding without pad-script)..."
+    ./scripts/build-ps1.sh >/dev/null 2>&1 || true
+    ./scripts/make-cd-image.sh >/dev/null 2>&1 || true
+    echo "restored: empty $PADSCRIPT + inert pspsps.cue"
+}
 trap restore EXIT
 
 cat > "$PADSCRIPT" <<'PADSCRIPT'
@@ -38,7 +47,7 @@ shot low-fidelity 0
 wait 500
 PADSCRIPT
 
-./scripts/build-ps1.sh
+PSPSPS_PADSCRIPT=1 ./scripts/build-ps1.sh   # embed the pad-script for this run
 ./scripts/make-cd-image.sh
 
 mkdir -p "$OUT"
