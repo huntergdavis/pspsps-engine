@@ -8,7 +8,48 @@
     ((uint16_t)(((uint16_t)(r) >> 3) | (((uint16_t)(g) >> 3) << 5) | (((uint16_t)(b) >> 3) << 10)))
 
 #define SCREEN_W 320
+#define SCREEN_H 240
 #define TEXT_ADVANCE 8   /* matches the PS1 renderer's text advance */
+
+/* Credits roll. One editable table; emphasis picks the colour (2=title,
+ * 1=accent, 0=dim), blank strings are spacers. Songs are the planned
+ * public-domain ragtime identity (see docs/ZOOMIES_MUSIC_PLAN.md). */
+#define CREDITS_LINE_H 18
+#define CREDITS_SPEED 2   /* frames per pixel scrolled (~30 px/s at 60Hz) */
+
+static const struct { const char *t; uint8_t emph; } CREDITS[] = {
+    { "ZOOMIES", 2 },
+    { "A ROOFTOP RUNNER", 1 },
+    { "", 0 },
+    { "A GAME BY", 0 },
+    { "HUNTER DAVIS", 2 },
+    { "", 0 },
+    { "", 0 },
+    { "BUILT WITH", 0 },
+    { "PSN00BSDK", 1 },
+    { "MKPSXISO", 1 },
+    { "", 0 },
+    { "", 0 },
+    { "MUSIC", 0 },
+    { "PUBLIC DOMAIN RAGTIME", 1 },
+    { "", 0 },
+    { "KITTEN ON THE KEYS", 1 },
+    { "ZEZ CONFREY  1921", 0 },
+    { "", 0 },
+    { "BLACK AND WHITE RAG", 1 },
+    { "GEORGE BOTSFORD  1913", 0 },
+    { "", 0 },
+    { "PORCUPINE RAG", 1 },
+    { "GEORGE BOTSFORD  1909", 0 },
+    { "", 0 },
+    { "SOLACE", 1 },
+    { "SCOTT JOPLIN", 0 },
+    { "", 0 },
+    { "", 0 },
+    { "THANKS FOR PLAYING", 2 },
+};
+#define CREDITS_COUNT ((int)(sizeof(CREDITS) / sizeof(CREDITS[0])))
+#define CREDITS_ROLL_PX (CREDITS_COUNT * CREDITS_LINE_H + SCREEN_H)
 
 #define COL_TITLE   RGB15(232, 232, 255)
 #define COL_DIM     RGB15(140, 140, 160)
@@ -107,7 +148,7 @@ void p3_runner_shell_step(P3RunnerShell *s, const P3Input *input)
          * frame, not the post-nav index: a same-frame D-pad+Cross edge (the
          * analog stick ORs into the D-pad) must not confirm the wrong item. */
         uint8_t idx = s->menu_index;
-        menu_nav(&s->menu_index, 4, input);
+        menu_nav(&s->menu_index, 5, input);
         if (pressed(input, P3_BUTTON_CROSS)) {
             if (idx == 0u) {
                 s->mode = P3RS_MODE_ENDLESS;
@@ -120,8 +161,11 @@ void p3_runner_shell_step(P3RunnerShell *s, const P3Input *input)
             } else if (idx == 2u) {
                 s->state = P3RS_OPTIONS;
                 s->options_index = 0u;
-            } else {
+            } else if (idx == 3u) {
                 s->state = P3RS_SCORES;
+            } else {
+                s->state = P3RS_CREDITS;
+                s->credits_scroll = 0u;
             }
         } else if (pressed(input, P3_BUTTON_CIRCLE)) {
             s->state = P3RS_TITLE;
@@ -148,6 +192,16 @@ void p3_runner_shell_step(P3RunnerShell *s, const P3Input *input)
     }
 
     case P3RS_SCORES:
+        if (pressed(input, P3_BUTTON_CROSS) || pressed(input, P3_BUTTON_CIRCLE)) {
+            s->state = P3RS_MENU;
+        }
+        break;
+
+    case P3RS_CREDITS:
+        s->credits_scroll++;
+        if (s->credits_scroll / CREDITS_SPEED > (uint32_t)CREDITS_ROLL_PX) {
+            s->credits_scroll = 0u; /* loop the roll */
+        }
         if (pressed(input, P3_BUTTON_CROSS) || pressed(input, P3_BUTTON_CIRCLE)) {
             s->state = P3RS_MENU;
         }
@@ -252,6 +306,32 @@ static void draw_menu(const P3RunnerShell *s, P3RenderList *o)
     menu_item(o, 118, "PRACTICE", s->menu_index == 1u);
     menu_item(o, 140, "OPTIONS", s->menu_index == 2u);
     menu_item(o, 162, "HIGH SCORES", s->menu_index == 3u);
+    menu_item(o, 184, "CREDITS", s->menu_index == 4u);
+}
+
+static void draw_credits(const P3RunnerShell *s, P3RenderList *o)
+{
+    int p = (int)(s->credits_scroll / CREDITS_SPEED);
+    int i;
+
+    /* Pinned hint, drawn first so it stays in front of the scrolling roll
+     * (within a z-band the first-pushed command draws nearest). */
+    text_center(o, 222, "CROSS TO RETURN", COL_DIM);
+
+    for (i = 0; i < CREDITS_COUNT; i++) {
+        int16_t y = (int16_t)(SCREEN_H + i * CREDITS_LINE_H - p);
+        uint16_t col;
+        if (CREDITS[i].t[0] == '\0') {
+            continue; /* spacer */
+        }
+        if (y < -CREDITS_LINE_H || y >= SCREEN_H) {
+            continue; /* off-screen: cull to stay under the render-list budget */
+        }
+        col = (CREDITS[i].emph == 2u) ? COL_TITLE
+            : (CREDITS[i].emph == 1u) ? COL_ACCENT
+            : COL_DIM;
+        text_center(o, y, CREDITS[i].t, col);
+    }
 }
 
 static void draw_options(const P3RunnerShell *s, P3RenderList *o)
@@ -341,6 +421,11 @@ void p3_runner_shell_build_render_list(const P3RunnerShell *s, P3RenderList *out
         p3_render_list_init(out);
         p3_render_push_clear(out, COL_BG);
         draw_scores(s, out);
+        break;
+    case P3RS_CREDITS:
+        p3_render_list_init(out);
+        p3_render_push_clear(out, COL_BG);
+        draw_credits(s, out);
         break;
     default:
         p3_render_list_init(out);

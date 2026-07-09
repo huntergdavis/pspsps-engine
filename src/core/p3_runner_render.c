@@ -110,13 +110,19 @@ static void draw_sky_layer(P3RenderList *out, int32_t scroll, int num, int den,
         int16_t sx = (int16_t)(i * spacing - par);
         int16_t sy = (int16_t)(horizon - bh);
         if (windows) {
-            /* Sparse lit windows — kept few so the whole skyline stays well under
-             * the 512-command render-list budget. */
+            /* Sparse lit windows on a fixed grid inside the building. The
+             * lit/dark choice hashes the building id (h, stable per building)
+             * with the window's LOCAL row/column index -- never the screen
+             * position -- so each window stays put and scrolls with its building
+             * instead of twinkling randomly every frame. Kept sparse so the whole
+             * skyline stays well under the 512-command render-list budget. */
+            int wr = 0;
             int wy;
-            for (wy = sy + 5; wy <= horizon - 6; wy += 10) {
+            for (wy = sy + 5; wy <= horizon - 6; wy += 10, wr++) {
+                int wc = 0;
                 int wx;
-                for (wx = (int)sx + 4; wx <= (int)sx + bw - 6; wx += 9) {
-                    uint32_t wh = ((uint32_t)wx * 73u) ^ ((uint32_t)wy * 19u) ^ h;
+                for (wx = (int)sx + 4; wx <= (int)sx + bw - 6; wx += 9, wc++) {
+                    uint32_t wh = h ^ ((uint32_t)wc * 73u) ^ ((uint32_t)wr * 19u);
                     if ((wh & 3u) == 1u) { /* ~25% of window slots lit */
                         p3_render_push_rect_bg(out, (int16_t)wx, (int16_t)wy, 2, 3, win);
                     }

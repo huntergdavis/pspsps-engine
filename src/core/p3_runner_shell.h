@@ -20,6 +20,7 @@ typedef enum P3RunnerShellState {
     P3RS_MENU,
     P3RS_OPTIONS,
     P3RS_SCORES,
+    P3RS_CREDITS,
     P3RS_PLAYING,
     P3RS_PAUSED,
     P3RS_RESULT
@@ -41,6 +42,7 @@ typedef struct P3RunnerShell {
     uint8_t menu_index;
     uint8_t options_index;
     uint8_t pause_index;
+    uint32_t credits_scroll;  /* film-roll offset while on the credits screen */
     uint64_t seed;            /* advanced per endless run for variety */
     P3Runner runner;
     uint32_t scores[P3_RUN_DIFFICULTY_COUNT][P3RS_TOP_N];
