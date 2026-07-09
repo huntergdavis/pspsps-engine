@@ -17,6 +17,8 @@ typedef struct P3Ps1CdProbe {
     P3Ps1CdBundleProbe level001;
 } P3Ps1CdProbe;
 
+int p3_ps1_cd_init(void);
+int p3_ps1_cd_wait_idle(uint32_t max_polls);
 void p3_ps1_cd_probe_init(P3Ps1CdProbe *probe);
 int p3_ps1_cd_probe_bundles(P3Ps1CdProbe *probe);
 int p3_ps1_cd_read_common_chunk(const char *chunk_type, void *dst, uint32_t dst_capacity, uint32_t *out_size);

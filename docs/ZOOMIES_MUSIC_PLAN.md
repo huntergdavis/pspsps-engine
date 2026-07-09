@@ -1,7 +1,7 @@
 # Zoomies music plan
 
-Status: research and planning only. Do not implement audio pipeline changes from
-this document without an explicit follow-up approval.
+Status: research record plus approved direction. CDDA playback is proven but
+too slow to switch tracks; the active implementation path is interleaved CD-XA.
 
 Date researched: 2026-07-08.
 
@@ -64,15 +64,16 @@ Local references:
 - `docs/DESIGN.md`: phase 1 audio is small resident SFX; long music/XA later.
 - `docs/MILESTONES.md`: current resident audio budget is 8 voices, 64-byte
   samples, 512-byte resident bank.
-- `config/ps1/cd_layout.xml`: the current image is one data track with the exe
-  and P2D bundles; there are no CDDA or XA music tracks yet.
+- `config/ps1/cd_layout.xml`: the active prototype image stores `ZOOMIES.XA`
+  as a mixed CD-XA file in the data track. The earlier CDDA prototype remains
+  documented in `docs/ZOOMIES_CDDA_PROTOTYPE.md`.
 - `/home/hunter/workspace/jc_reborn/docs/docs/audio/index.html`: PS1 SPU has
   24 voices, 512 KB SPU RAM, 4-bit ADPCM, and can stream via XA-ADPCM sectors
   with double buffering.
 
-Implication: these picks are music targets and source candidates. The next
-approved implementation pass still needs to choose CDDA vs XA vs arranged
-resident material.
+Implication: these picks are music targets and source candidates. The approved
+prototype path now uses XA so fidelity changes can switch audio channels without
+seeking the drive.
 
 Recommended eventual path:
 
@@ -219,10 +220,11 @@ Resident VAG/SPU:
 - Wrong for full music tracks because SPU RAM is 512 KB total and current
   pspsps resident audio is intentionally tiny.
 
-Near-term plan: keep this document as research. On an approved implementation
-pass, prototype one loop in whichever streaming/playback path is selected, then
-measure disc usage, transition latency, and audio quality before converting all
-four tracks.
+Near-term implementation: `scripts/prepare-zoomies-xa.sh` stages equal-duration
+excerpts from all four approved/remapped WAVs, encodes each as XA-ADPCM, and
+interleaves them into `build-assets/music/xa/ZOOMIES.XA`. Runtime fidelity
+changes use `CdlSetfilter` to switch XA channels while the CD drive continues
+reading sequentially.
 
 ## SFX palette direction
 
@@ -268,15 +270,15 @@ This supersedes the earlier full-color replacement recommendation. Clean
 Musopen ragtime candidates remain useful alternates, but are no longer the
 primary next step unless the inverse-fidelity mapping fails in play.
 
-## Open questions for the next approved pass
+## Open questions after the XA prototype
 
-- Does the music change immediately when the graphics tier changes, or only at
-  the next phrase boundary?
+- Does immediate XA channel switching feel good enough, or should changes wait
+  for phrase/bar boundaries?
 - Is the intended final tier sad, eerie, funny, or lonely? This plan chooses
   lonely/bittersweet.
 - Do we want archival transfer noise as a feature, or do we want clean new
   arrangements that merely reference the 78rpm era?
-- Should the first implementation target CDDA for speed or XA for the final
-  likely architecture?
+- Should the four XA variants eventually be edited to exact musical loop points
+  instead of the current fixed-length excerpt loop?
 - Will the game ship only in the United States, or do we need international
   public-domain clearance from the start?

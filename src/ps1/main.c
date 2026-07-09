@@ -1,5 +1,7 @@
 #include "p3_input.h"
+#include "p3_ps1_audio.h"
 #include "p3_ps1_input.h"
+#include "p3_ps1_music.h"
 #include "p3_ps1_renderer.h"
 #include "p3_render.h"
 #include "p3_runner_shell.h"
@@ -14,11 +16,14 @@
  * rendered NTSC field (60 Hz), matching SIM_DT.
  *
  * The runner renders entirely from procedural primitives (no P2D sprite/texture
- * assets), so there is deliberately no CD asset load or VRAM upload at boot —
- * nothing to transfer means nothing to harden there (HARDWARE_HARDENING.md).
+ * assets), so there is deliberately no CD data-file load or VRAM upload at
+ * boot. Music streams from a single interleaved CD-XA file whose channels
+ * follow the graphics fidelity ladder.
  */
 int main(void)
 {
+    P3Ps1Audio audio;
+    P3Ps1Music music;
     P3Ps1Renderer renderer;
     P3Input input = {0u, 0u, 0u};
     P3RenderList render_list;
@@ -27,12 +32,19 @@ int main(void)
     printf("PSPSPS zoomies boot %s\n", p3_version_string());
 
     p3_ps1_renderer_init(&renderer, 0);
+    p3_ps1_audio_init(&audio);
+    p3_ps1_audio_upload(&audio);
+    p3_ps1_music_init(&music);
     p3_ps1_input_init();
     p3_runner_shell_init(&shell);
 
     for (;;) {
         p3_ps1_input_read(&input);
         p3_runner_shell_step(&shell, &input);
+        p3_ps1_music_update_for_fidelity(
+            &music,
+            (shell.state == P3RS_PLAYING || shell.state == P3RS_PAUSED) ? shell.runner.fidelity : P3_RUN_MAX_FIDELITY
+        );
         p3_runner_shell_build_render_list(&shell, &render_list, renderer.frame_counter);
         p3_ps1_renderer_render(&renderer, &render_list);
     }

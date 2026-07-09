@@ -13,6 +13,7 @@ container_user="$(id -u):$(id -g)"
 rm -f pspsps.bin pspsps.cue
 
 ./scripts/build-assets.sh
+./scripts/prepare-zoomies-xa.sh
 
 "${DOCKER_CMD[@]}" run --rm --platform linux/amd64 \
     --user "$container_user" \

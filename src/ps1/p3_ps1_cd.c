@@ -7,12 +7,34 @@
 static uint32_t p2d_sector_buffer[P3_P2D_ALIGNMENT / sizeof(uint32_t)];
 static uint8_t p3_ps1_cd_initialized;
 
-static void ensure_cd_initialized(void)
+int p3_ps1_cd_init(void)
 {
     if (p3_ps1_cd_initialized == 0u) {
-        CdInit();
+        if (CdInit() == 0) {
+            return 0;
+        }
         p3_ps1_cd_initialized = 1u;
     }
+    return 1;
+}
+
+int p3_ps1_cd_wait_idle(uint32_t max_polls)
+{
+    uint32_t i;
+
+    for (i = 0u; i < max_polls; i++) {
+        CdlIntrResult status = CdSync(1, 0);
+        if (status == CdlComplete) {
+            return 1;
+        }
+        if (status == CdlDiskError) {
+            return 0;
+        }
+        if (CdControl(CdlNop, 0, 0) > 0) {
+            return 1;
+        }
+    }
+    return 0;
 }
 
 static void clear_bundle(P3Ps1CdBundleProbe *bundle)
@@ -38,6 +60,9 @@ static int read_bundle_header(const char *path, uint16_t expected_kind, CdlFILE 
         return 0;
     }
 
+    if (!p3_ps1_cd_wait_idle(4096u)) {
+        return 0;
+    }
     if (CdControl(CdlSetloc, (uint8_t *)&file->pos, 0) == 0) {
         return 0;
     }
@@ -63,6 +88,10 @@ static int read_first_sector(const char *path, uint16_t expected_kind, P3Ps1CdBu
         return 0;
     }
 
+    if (!p3_ps1_cd_wait_idle(4096u)) {
+        out->status = P3_P2D_TOO_SMALL;
+        return 0;
+    }
     if (CdControl(CdlSetloc, (uint8_t *)&file.pos, 0) == 0) {
         out->status = P3_P2D_TOO_SMALL;
         return 0;
@@ -99,7 +128,9 @@ int p3_ps1_cd_probe_bundles(P3Ps1CdProbe *probe)
         return 0;
     }
 
-    ensure_cd_initialized();
+    if (!p3_ps1_cd_init()) {
+        return 0;
+    }
     probe->cd_initialized = 1u;
 
     common_ok = read_first_sector("\\COMMON.P2D;1", P3_P2D_KIND_COMMON, &probe->common);
@@ -143,7 +174,9 @@ static int read_bundle_chunk(
         return 0;
     }
 
-    ensure_cd_initialized();
+    if (!p3_ps1_cd_init()) {
+        return 0;
+    }
     if (!read_bundle_header(path, expected_kind, &file, &info)) {
         return 0;
     }
@@ -168,6 +201,9 @@ static int read_bundle_chunk(
     sectors = read_bytes / P3_P2D_ALIGNMENT;
     CdIntToPos((int)(file_lba + start_sector), &loc);
 
+    if (!p3_ps1_cd_wait_idle(4096u)) {
+        return 0;
+    }
     if (CdControl(CdlSetloc, (uint8_t *)&loc, 0) == 0) {
         return 0;
     }

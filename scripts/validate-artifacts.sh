@@ -48,6 +48,8 @@ require_file pspsps.bin
 require_file pspsps.cue
 require_file build-assets/COMMON.P2D
 require_file build-assets/LEVEL001.P2D
+require_file build-assets/music/xa/ZOOMIES.XA
+require_file build-assets/music/xa/MANIFEST.tsv
 require_file build-assets/p2d_bundles_manifest.json
 require_file build-assets/ps1_resident_sfx_manifest.json
 require_file assets/raw/audio/resident_sfx.json
@@ -63,6 +65,9 @@ require_text "PSPSPS.EXE" config/ps1/SYSTEM.CNF
 require_text "PSPSPS.EXE" config/ps1/cd_layout.xml
 require_text "COMMON.P2D" config/ps1/cd_layout.xml
 require_text "LEVEL001.P2D" config/ps1/cd_layout.xml
+require_text "ZOOMIES.XA" config/ps1/cd_layout.xml
+require_text "TRACK 01 MODE2/2352" pspsps.cue
+reject_text "TRACK 02 AUDIO" pspsps.cue
 require_text "pspsps-ps1-sprite-assets-v1" tests/goldens/ps1_sprite_assets_manifest.json
 require_text "pspsps-p2d-bundles-v1" tests/goldens/p2d_bundles_manifest.json
 require_text "pspsps-ps1-resident-sfx-v1" tests/goldens/ps1_resident_sfx_manifest.json
@@ -141,31 +146,22 @@ if [ -f build-ps1/pspsps.map ]; then
     require_file build-ps1/pspsps.map
     require_text "p3_ps1_renderer_render" build-ps1/pspsps.map
     require_text "p3_ps1_input_read" build-ps1/pspsps.map
-    require_text "p3_shell_step" build-ps1/pspsps.map
-    require_text "p3_shell_set_debug_stats" build-ps1/pspsps.map
-    require_text "p3_game_step" build-ps1/pspsps.map
-    require_text "p3_game_set_reduced_camera_motion" build-ps1/pspsps.map
-    require_text "p3_level_parse_chunks" build-ps1/pspsps.map
-    require_text "p3_level_tile_is_solid" build-ps1/pspsps.map
-    require_text "p3_shell_set_level" build-ps1/pspsps.map
-    require_text "p3_ps1_assets_upload" build-ps1/pspsps.map
-    require_text "p3_ps1_assets_load_from_cd" build-ps1/pspsps.map
-    require_text "p3_p2d_parse_header" build-ps1/pspsps.map
-    require_text "p3_ps1_cd_probe_bundles" build-ps1/pspsps.map
-    require_text "p3_ps1_cd_probe_init" build-ps1/pspsps.map
-    require_text "p3_ps1_cd_read_common_chunk" build-ps1/pspsps.map
-    require_text "p3_ps1_cd_read_level001_chunk" build-ps1/pspsps.map
-    require_text "p3_ps1_level_load_from_cd" build-ps1/pspsps.map
-    require_text "p3_ps1_storage_as_storage" build-ps1/pspsps.map
-    require_text "p3_ps1_storage_init" build-ps1/pspsps.map
-    require_text "p3_ps1_spi_create_request" build-ps1/pspsps.map
-    require_text "p3_ps1_spi_set_poll_rate" build-ps1/pspsps.map
-    require_text "p3_shell_build_audio_list" build-ps1/pspsps.map
-    require_text "p3_audio_sfx_slot_for_id" build-ps1/pspsps.map
+    require_text "p3_runner_shell_init" build-ps1/pspsps.map
+    require_text "p3_runner_shell_step" build-ps1/pspsps.map
+    require_text "p3_runner_shell_build_render_list" build-ps1/pspsps.map
+    require_text "p3_runner_init" build-ps1/pspsps.map
+    require_text "p3_runner_init_level1" build-ps1/pspsps.map
+    require_text "p3_runner_step" build-ps1/pspsps.map
+    require_text "p3_runner_build_render_list" build-ps1/pspsps.map
+    require_text "p3_render_push_text" build-ps1/pspsps.map
+    require_text "p3_ps1_cd_init" build-ps1/pspsps.map
+    require_text "p3_ps1_cd_wait_idle" build-ps1/pspsps.map
+    require_text "p3_ps1_music_init" build-ps1/pspsps.map
+    require_text "p3_ps1_music_update_for_fidelity" build-ps1/pspsps.map
+    require_text "music_ready_callback" build-ps1/pspsps.map
+    require_text "p3_audio_sfx_id_for_slot" build-ps1/pspsps.map
     require_text "p3_ps1_audio_init" build-ps1/pspsps.map
     require_text "p3_ps1_audio_upload" build-ps1/pspsps.map
-    require_text "p3_ps1_audio_play_list" build-ps1/pspsps.map
-    require_text "p3_ps1_audio_play_slot" build-ps1/pspsps.map
     require_text "p3_ps1_audio_resident_bank" build-ps1/pspsps.map
     require_text "p3_ps1_audio_sample_ui_move" build-ps1/pspsps.map
     reject_text "p3_ps1_audio_stream" build-ps1/pspsps.map
