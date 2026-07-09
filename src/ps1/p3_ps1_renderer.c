@@ -312,16 +312,15 @@ static const char *micro_glyph(char ch)
  * dog is the same size at every tier). Bottom-centred on the hitbox. */
 static void draw_munchii_tier(P3Ps1Renderer *renderer, int16_t sx, int16_t sy, int is_jump, uint16_t tier)
 {
-    /* ~15 fps (advance every 4th 60Hz field): smooth for the 12-frame walk. */
-    uint16_t nf = is_jump ? P3_MUNCHII_SPR_JUMP_FRAMES : P3_MUNCHII_SPR_WALK_FRAMES;
-    uint16_t fi = (uint16_t)((renderer->frame_counter / 4u) % (nf == 0u ? 1u : nf));
-    const P3MunchiiSprFrame *f = is_jump ? &P3_MUNCHII_SPR_JUMP[fi] : &P3_MUNCHII_SPR_WALK[fi];
-    const int cell = 3;
-    uint16_t k;
-
+    /* Tier 4 (RT_SPRITE): the real 12-frame beagle sprite (run-length art from
+     * the commissioned sheet), ~15 fps (advance every 4th 60Hz field). */
     if (tier == RT_SPRITE) {
+        uint16_t nf = is_jump ? P3_MUNCHII_SPR_JUMP_FRAMES : P3_MUNCHII_SPR_WALK_FRAMES;
+        uint16_t fi = (uint16_t)((renderer->frame_counter / 4u) % (nf == 0u ? 1u : nf));
+        const P3MunchiiSprFrame *f = is_jump ? &P3_MUNCHII_SPR_JUMP[fi] : &P3_MUNCHII_SPR_WALK[fi];
         int ox = sx + MUNCHII_HITBOX_W / 2 - f->w / 2;
         int oy = sy + MUNCHII_HITBOX_H - f->h;
+        uint16_t k;
         for (k = 0; k < f->run_count; k++) {
             const P3MunchiiRun *rn = &f->runs[k];
             draw_rect(renderer, (int16_t)(ox + rn->x), (int16_t)(oy + rn->y),
@@ -330,26 +329,71 @@ static void draw_munchii_tier(P3Ps1Renderer *renderer, int16_t sx, int16_t sy, i
         return;
     }
 
-    /* coarse cell grid for the pixel / colour-text / b&w-text tiers */
+    /* Tiers 1-3: the ORIGINAL munchii char art (19x6, the user's own art), but
+     * stretched/skewed to the beagle's on-screen box so it shares the gold
+     * standard's proportions instead of being a flat loaf. The old art at a
+     * fixed 3px cell was ~57x18; mapping the 19x6 grid into the beagle box
+     * (~28x25) compresses it horizontally and stretches it vertically -> a
+     * taller, less-wide munchii. pixel = a solid block per cell; colour/b&w
+     * text = the frame character drawn as a 3x3 micro-glyph in the cell. */
     {
-        int ox = sx + MUNCHII_HITBOX_W / 2 - (f->gw * cell) / 2;
-        int oy = sy + MUNCHII_HITBOX_H - f->gh * cell;
+        const char *anim = is_jump ? "jump" : "walk";
+        uint16_t nf = p3_munchii_frame_count(anim);
+        uint16_t fi = (uint16_t)((renderer->frame_counter / 6u) % (nf == 0u ? 1u : nf));
+        const P3MunchiiSprFrame *box = is_jump ? &P3_MUNCHII_SPR_JUMP[0] : &P3_MUNCHII_SPR_WALK[0];
+        int W = box->w;   /* target box = the beagle's footprint */
+        int H = box->h;
+        int bx = sx + MUNCHII_HITBOX_W / 2 - W / 2;
+        int by = sy + MUNCHII_HITBOX_H - H;
         int text = tier_is_text(tier);
-        for (k = 0; k < f->cell_count; k++) {
-            const P3MunchiiCell *c = &f->cells[k];
-            uint16_t color = (tier == RT_BW_TEXT) ? rgb15(220, 220, 220) : P3_MUNCHII_SPR_PALETTE[c->color];
-            int16_t cx = (int16_t)(ox + c->x * cell);
-            int16_t cy = (int16_t)(oy + c->y * cell);
-            if (!text) {
-                draw_rect(renderer, cx, cy, (int16_t)cell, (int16_t)cell, color, 6);
-            } else {
-                const char *gl = micro_glyph((char)c->ch);
-                int gr;
-                int gc;
-                for (gr = 0; gr < 3; gr++) {
-                    for (gc = 0; gc < 3; gc++) {
-                        if (gl[gr * 3 + gc] == '1') {
-                            draw_rect(renderer, (int16_t)(cx + gc), (int16_t)(cy + gr), 1, 1, color, 6);
+        int row;
+        int col;
+
+        for (row = 0; row < P3_MUNCHII_ROWS; row++) {
+            const char *rs = p3_munchii_row(anim, fi, (uint16_t)row);
+            int y0 = by + row * H / P3_MUNCHII_ROWS;
+            int cellh = (by + (row + 1) * H / P3_MUNCHII_ROWS) - y0;
+            if (cellh < 1) {
+                cellh = 1;
+            }
+            for (col = 0; col < P3_MUNCHII_COLS; col++) {
+                char ch = rs[col];
+                int x0;
+                int cellw;
+                uint16_t color;
+                uint8_t r;
+                uint8_t g;
+                uint8_t b;
+                if (ch == '\0' || ch == ' ') {
+                    continue;
+                }
+                x0 = bx + col * W / P3_MUNCHII_COLS;
+                cellw = (bx + (col + 1) * W / P3_MUNCHII_COLS) - x0;
+                if (cellw < 1) {
+                    cellw = 1;
+                }
+                if (tier == RT_BW_TEXT) {
+                    color = rgb15(220, 220, 220);
+                } else {
+                    p3_munchii_rgb(ch, &r, &g, &b);
+                    color = rgb15(r, g, b);
+                }
+                if (!text) {
+                    draw_rect(renderer, (int16_t)x0, (int16_t)y0, (int16_t)cellw, (int16_t)cellh, color, 6);
+                } else {
+                    const char *gl = micro_glyph(ch);
+                    int gr;
+                    int gc;
+                    for (gr = 0; gr < 3; gr++) {
+                        for (gc = 0; gc < 3; gc++) {
+                            if (gl[gr * 3 + gc] == '1') {
+                                int gx = x0 + gc * cellw / 3;
+                                int gy = y0 + gr * cellh / 3;
+                                int gw = (x0 + (gc + 1) * cellw / 3) - gx;
+                                int gh = (y0 + (gr + 1) * cellh / 3) - gy;
+                                draw_rect(renderer, (int16_t)gx, (int16_t)gy,
+                                          (int16_t)(gw > 0 ? gw : 1), (int16_t)(gh > 0 ? gh : 1), color, 6);
+                            }
                         }
                     }
                 }
