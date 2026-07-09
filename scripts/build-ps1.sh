@@ -15,6 +15,26 @@ if [ "${1:-}" = "clean" ]; then
     rm -rf build-ps1
 fi
 
+# Embed config/ps1/PADSCRIPT.TXT into a C string header for the headless
+# pad-script harness. An empty/missing file yields an empty script (the
+# pad-script stays inert), so normal interactive builds are unaffected.
+python3 - <<'PY'
+from pathlib import Path
+root = Path(__file__).resolve().parent if False else Path.cwd()
+src = root / "config/ps1/PADSCRIPT.TXT"
+out = root / "src/ps1/p3_padscript_embedded.h"
+text = src.read_text() if src.is_file() else ""
+esc = text.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
+out.write_text(
+    "#ifndef P3_PADSCRIPT_EMBEDDED_H\n"
+    "#define P3_PADSCRIPT_EMBEDDED_H\n\n"
+    "/* Generated from config/ps1/PADSCRIPT.TXT by scripts/build-ps1.sh. */\n"
+    f'static const char P3_EMBEDDED_PAD_SCRIPT[] = "{esc}";\n\n'
+    "#endif\n"
+)
+print(f"embedded pad-script: {len(text)} chars -> {out}")
+PY
+
 "${DOCKER_CMD[@]}" run --rm --platform linux/amd64 \
     --user "$container_user" \
     -v "$PWD":/project \

@@ -22,9 +22,9 @@ SHEET = "assets/raw/sprites/tv_bezels.png"
 OUT = "src/core/p3_tv_bezel.h"
 PREVIEW_DIR = ("/tmp/claude-1000/-home-hunter-workspace-pspsps-engine/"
                "eea52eeb-5e5b-4023-9775-e08cc4df0328/scratchpad")
-CELL = 4                 # screen px per bezel grid cell (coarser = fewer prims)
+CELL = 3                 # screen px per bezel grid cell
 SCREEN_W, SCREEN_H = 320, 240
-MAX_COLORS = 12
+MAX_COLORS = 10
 # erase the leftover hand/steak blur: the gutter blob + the fingers poking into
 # the LCD's right bezel
 ERASE_BOXES = [(1145, 0, 1408, 1024), (1040, 300, 1145, 700)]
@@ -32,10 +32,10 @@ ERASE_BOXES = [(1145, 0, 1408, 1024), (1040, 300, 1145, 700)]
 PAINT_BOXES = [((1455, 340, 1600, 740), (118, 104, 92))]
 
 # tier -> centred viewport the screen hole maps onto (px on the 320x240 screen)
-VIEWPORTS = {      # name: (w, h)
-    "LCD": (312, 232),
-    "CRT": (248, 186),
-    "FIFTIES": (192, 144),
+VIEWPORTS = {      # name: (w, h)  smaller hole -> more cabinet shows, less game.
+    "LCD": (286, 214),   # Munchii sits at screen x~130 (CAMERA_LEFT_MARGIN), so
+    "CRT": (168, 146),   # centred holes this small still keep him on-screen.
+    "FIFTIES": (124, 126),
 }
 ORDER = ["LCD", "CRT", "FIFTIES"]   # left->right in the sheet
 # screen-corner radius (source px); the hole is drawn analytically as a rounded

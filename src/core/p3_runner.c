@@ -34,7 +34,8 @@
 #define PLAN_GRAVITY_RISE  p3_fixed_from_int(900)
 #define PLAN_GRAVITY_FALL  p3_fixed_from_int(2200)
 
-#define CAMERA_LEFT_MARGIN 96   /* px (~0.30 of a 320px view) */
+#define CAMERA_LEFT_MARGIN 130  /* px (~0.40) — kept central so Munchii stays
+                                 * inside the small period-TV viewports */
 #define PRACTICE_RUN_SPEED p3_fixed_from_int(190) /* fixed gentle practice pace */
 
 /* ------------------------------------------------------------------ *

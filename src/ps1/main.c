@@ -1,4 +1,5 @@
 #include "p3_input.h"
+#include "p3_pad_script.h"
 #include "p3_ps1_audio.h"
 #include "p3_ps1_input.h"
 #include "p3_ps1_music.h"
@@ -36,10 +37,16 @@ int main(void)
     p3_ps1_audio_upload(&audio);
     p3_ps1_music_init(&music);
     p3_ps1_input_init();
+    p3_pad_script_init();
     p3_runner_shell_init(&shell);
 
     for (;;) {
-        p3_ps1_input_read(&input);
+        if (p3_pad_script_active()) {
+            /* Headless harness: scripted input drives the front-end. */
+            p3_input_update(&input, p3_pad_script_tick());
+        } else {
+            p3_ps1_input_read(&input);
+        }
         p3_runner_shell_step(&shell, &input);
         p3_ps1_music_update_for_fidelity(
             &music,
