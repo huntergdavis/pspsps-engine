@@ -25,6 +25,7 @@ SHEET = "assets/raw/sprites/tv_bezels.png"
 OUT = "src/core/p3_tv_bezel.h"
 PREVIEW_DIR = Path("scratch/bezel-previews")
 REMOVE_MASKS = {
+    "CRT": Path("assets/raw/sprites/tv_bezel_crt.mask.json"),
     "FIFTIES": Path("assets/raw/sprites/tv_bezel_fifties.mask.json"),
 }
 SCREEN_W, SCREEN_H = 320, 240
@@ -40,12 +41,13 @@ ERASE_BOXES = [(1145, 0, 1408, 1024)]
 CLONE_ROWS = [
     (1035, 285, 1150, 762, 235),   # LCD right screen-edge + bezel (through the bottom nub)
     (1490, 300, 1556, 745, 270),   # CRT left cheek ONLY (x<screen; screen is overridden)
+    (1554, 350, 1746, 720, 300),   # CRT ghost smear across the vertical cheek/screen bezel
 ]
 
 # tier -> centred viewport the screen hole maps onto (px on the 320x240 screen).
 # Smaller hole -> more cabinet shows. Munchii sits at screen x~130
 # (CAMERA_LEFT_MARGIN), so centred holes this small still keep him on-screen.
-VIEWPORTS = {"LCD": (252, 154), "CRT": (168, 146), "FIFTIES": (116, 100)}
+VIEWPORTS = {"LCD": (252, 154), "CRT": (144, 126), "FIFTIES": (116, 100)}
 ORDER = ["LCD", "CRT", "FIFTIES"]
 # screen-corner radius (source px); the hole is an analytic rounded rect so ghost
 # junk inside/near the screen can't distort its shape
@@ -55,7 +57,7 @@ RADII = {"LCD": 0, "CRT": 95, "FIFTIES": 70}
 # Override both the LCD and CRT screen rects to their true measured values so the
 # hole mapping is immune to the ghost blur AND to the cheek clone-stamps (the CRT
 # screen won't auto-detect once the clone touches its left edge).
-HOLE_OVERRIDE = {"LCD": (86, 155, 1085, 770), "CRT": (1554, 230, 2384, 787)}
+HOLE_OVERRIDE = {"LCD": (86, 155, 1085, 770), "CRT": (1746, 230, 2384, 787)}
 
 
 def is_mag(a):
@@ -245,6 +247,21 @@ def main():
             # pixels are reviewed and persisted through REMOVE_MASKS below.
             lower_edge = oy >= SCREEN_H - 35
             idx[lower_edge & np.isin(idx, gray_edge_indices)] = 1
+        if name == "CRT":
+            # The source has a broken near-black row immediately above the
+            # screen opening. It visually merges into the game sky; retain the
+            # rounded corners, but make the central top frame a clean line.
+            top = int(np.where(in_hole.any(axis=1))[0].min())
+            top_x = np.where(in_hole[top])[0]
+            neutral = np.where(
+                (clut_rgb.max(axis=1) - clut_rgb.min(axis=1) <= 32) &
+                (clut_rgb.max(axis=1) >= 64) &
+                (clut_rgb.max(axis=1) <= 112)
+            )[0]
+            frame_index = neutral[np.abs(clut_rgb[neutral].max(axis=1) - 80).argmin()]
+            top_frame = ((oy >= top - 2) & (oy < top) &
+                         (ox >= top_x.min()) & (ox <= top_x.max()))
+            idx[top_frame] = frame_index
         removed = load_remove_mask(name)
         if removed:
             mx = np.fromiter((point[0] for point in removed), dtype=np.intp)

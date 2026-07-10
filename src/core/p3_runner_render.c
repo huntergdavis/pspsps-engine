@@ -16,6 +16,7 @@
 #define SCREEN_W 320
 #define SCREEN_H 240
 #define TILE P3_RUN_TILE
+#define CRT_VIEWPORT_WORLD_INSET 24
 
 /* Health 4..1 maps onto the render tier: 4 -> sprite, 3 -> pixels, 2 -> colour
  * text, 1 -> b&w text. The HUD pips always show exact health. */
@@ -31,6 +32,15 @@ static uint16_t tier_flag(uint8_t fidelity)
         return RT_COLOR_TEXT;
     }
     return RT_BW_TEXT;
+}
+
+/* Level 2's CRT opening begins at screen x=95. The runner's normal camera
+ * framing places Munchii at x=96, clipping the left half of his sprite. Shift
+ * the world as a whole into that opening without changing simulation camera
+ * state or the other display tiers. */
+static int32_t viewport_world_inset(uint8_t fidelity)
+{
+    return fidelity == 2u ? CRT_VIEWPORT_WORLD_INSET : 0;
 }
 
 static uint16_t sky_color(uint16_t tier)
@@ -179,7 +189,7 @@ static void draw_bezel(P3RenderList *out, uint8_t fidelity)
 void p3_runner_build_render_list(const P3Runner *r, P3RenderList *out, uint32_t anim_frame)
 {
     uint16_t tier = tier_flag(r->fidelity);
-    int32_t cam = r->camera_x;
+    int32_t cam = r->camera_x - viewport_world_inset(r->fidelity);
     int32_t rows = (int32_t)r->course.rows;
     int32_t tx0;
     int32_t tx1;

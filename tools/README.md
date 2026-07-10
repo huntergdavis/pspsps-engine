@@ -14,10 +14,11 @@ needed by a committed test.
 to remove from generated textures or sprites. It stores a small JSON mask beside
 the reviewed asset; the relevant generator decides how marked pixels are encoded.
 
-Launch the Level 1 TV review preset with:
+Launch a TV review preset with:
 
 ```sh
 ./scripts/run-pixel-review.sh
+./scripts/run-pixel-review.sh CRT
 ```
 
 For another asset, invoke `tools/pixel_review/server.py` with its image, logical
