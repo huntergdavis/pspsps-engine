@@ -51,7 +51,7 @@ static uint16_t sky_color(uint16_t tier)
     if (tier == RT_COLOR_TEXT) {
         return RGB15(8, 8, 20);     /* near-black so coloured text pops */
     }
-    return RGB15(0, 0, 0);          /* b&w text on black */
+    return RGB15(0, 0, 0);          /* 1950s broadcast: true black field */
 }
 
 static uint16_t body_color(uint16_t tier)
@@ -62,7 +62,7 @@ static uint16_t body_color(uint16_t tier)
     if (tier == RT_COLOR_TEXT) {
         return RGB15(26, 26, 34);
     }
-    return RGB15(20, 20, 20);
+    return RGB15(30, 30, 30);       /* charcoal rooftop silhouette */
 }
 
 /* Is a world-x within the visible camera window (with a tile of margin)? */
@@ -74,7 +74,7 @@ static int visible_x(int32_t wx_px, int32_t cam)
 static uint16_t skyline_color(uint16_t tier)
 {
     if (tier == RT_BW_TEXT) {
-        return RGB15(60, 60, 60);
+        return RGB15(78, 78, 78);   /* silver city against the black field */
     }
     if (tier == RT_COLOR_TEXT) {
         return RGB15(40, 42, 62);
@@ -85,7 +85,7 @@ static uint16_t skyline_color(uint16_t tier)
 static uint16_t window_color(uint16_t tier)
 {
     if (tier == RT_BW_TEXT) {
-        return RGB15(150, 150, 150);
+        return RGB15(224, 224, 224); /* bright monochrome broadcast lights */
     }
     return RGB15(236, 208, 96); /* warm lit windows */
 }
