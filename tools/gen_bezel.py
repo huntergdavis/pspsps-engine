@@ -147,9 +147,20 @@ def main():
     for name in ORDER:
         (cx0, cy0, cx1, cy1), (ahx0, ahy0, ahx1, ahy1) = tvs[name]
         vw, vh = VIEWPORTS[name]
-        vx, vy = (SCREEN_W - vw) // 2, (SCREEN_H - vh) // 2
-        sxk = (ahx1 - ahx0) / vw
+        sxk = (ahx1 - ahx0) / vw   # source px per screen px
         syk = (ahy1 - ahy0) / vh
+        # Centre the CABINET on the display, not the hole. The screen hole is
+        # off-centre within the CRT/50s cabinets, so hole-centring shifted the
+        # whole TV sideways (~20px right). vx/vy are the hole's screen origin,
+        # derived so the cabinet bbox lands centred.
+        cabw_s = (cx1 - cx0) / sxk
+        cabh_s = (cy1 - cy0) / syk
+        vx = (SCREEN_W - cabw_s) / 2.0 + (ahx0 - cx0) / sxk
+        vy = (SCREEN_H - cabh_s) / 2.0 + (ahy0 - cy0) / syk
+        cabx0 = (SCREEN_W - cabw_s) / 2.0
+        caby0 = (SCREEN_H - cabh_s) / 2.0
+        print(f"  {name}: cabinet screen x[{cabx0:.0f},{cabx0+cabw_s:.0f}] "
+              f"y[{caby0:.0f},{caby0+cabh_s:.0f}]  hole x[{vx:.0f},{vx+vw:.0f}]")
         sx = ahx0 + (ox - vx) * sxk
         sy = ahy0 + (oy - vy) * syk
         in_cab = (sx >= cx0) & (sx < cx1) & (sy >= cy0) & (sy < cy1)
