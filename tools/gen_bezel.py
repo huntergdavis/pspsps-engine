@@ -26,11 +26,17 @@ PREVIEW_DIR = ("/tmp/claude-1000/-home-hunter-workspace-pspsps-engine/"
 SCREEN_W, SCREEN_H = 320, 240
 CAB_COLORS = 14          # cabinet palette entries (CLUT 2..15); 0=transp,1=surround
 SURROUND = 0x0421        # near-black opaque BGR555 (rgb ~8,8,8)
-# erase the leftover hand/steak blur: the gutter blob + the fingers poking into
-# the LCD's right bezel
-ERASE_BOXES = [(1145, 0, 1408, 1024), (1040, 300, 1145, 700)]
-# paint over the ghost that smeared onto the CRT's left cheek + bulged its screen
-PAINT_BOXES = [((1455, 340, 1600, 740), (118, 104, 92))]
+# Clean the leftover hand/steak blur from the source art:
+#  - the gutter blob between the LCD and CRT -> background magenta
+ERASE_BOXES = [(1145, 0, 1408, 1024)]
+#  - fingers/smear over the LCD's right bezel and the CRT's left cheek: clone a
+#    clean row straight down over the affected band (x0,y0,x1,y1,src_y). Both
+#    edges are vertically uniform, so this restores them seamlessly (vs the old
+#    flat paint that showed as a square, or the erase that removed the bezel).
+CLONE_ROWS = [
+    (1035, 290, 1150, 720, 235),   # LCD right screen-edge + bezel
+    (1490, 300, 1610, 745, 270),   # CRT left cheek + screen bezel
+]
 
 # tier -> centred viewport the screen hole maps onto (px on the 320x240 screen).
 # Smaller hole -> more cabinet shows. Munchii sits at screen x~130
@@ -102,8 +108,8 @@ def main():
     arr = np.asarray(im).copy()
     for gx0, gy0, gx1, gy1 in ERASE_BOXES:
         arr[gy0:gy1, gx0:gx1] = (255, 0, 255, 255)
-    for (px0, py0, px1, py1), (cr, cg, cb) in PAINT_BOXES:
-        arr[py0:py1, px0:px1] = (cr, cg, cb, 255)
+    for x0, y0, x1, y1, sy in CLONE_ROWS:
+        arr[y0:y1, x0:x1] = arr[sy:sy + 1, x0:x1]   # clone clean row down the band
     im = Image.fromarray(arr, "RGBA")
     a = np.asarray(im).astype(int)
     H, W, _ = a.shape
