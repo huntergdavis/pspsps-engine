@@ -34,8 +34,8 @@ ERASE_BOXES = [(1145, 0, 1408, 1024)]
 #    edges are vertically uniform, so this restores them seamlessly (vs the old
 #    flat paint that showed as a square, or the erase that removed the bezel).
 CLONE_ROWS = [
-    (1035, 290, 1150, 720, 235),   # LCD right screen-edge + bezel
-    (1490, 300, 1610, 745, 270),   # CRT left cheek + screen bezel
+    (1035, 285, 1150, 762, 235),   # LCD right screen-edge + bezel (through the bottom nub)
+    (1490, 300, 1556, 745, 270),   # CRT left cheek ONLY (x<screen; screen is overridden)
 ]
 
 # tier -> centred viewport the screen hole maps onto (px on the 320x240 screen).
@@ -48,7 +48,10 @@ ORDER = ["LCD", "CRT", "FIFTIES"]
 RADII = {"LCD": 0, "CRT": 95, "FIFTIES": 70}
 # The ghost breaks the LCD's right bezel so its screen won't auto-detect; use the
 # directly-measured screen rect (abs sheet coords).
-HOLE_OVERRIDE = {"LCD": (86, 155, 1085, 770)}
+# Override both the LCD and CRT screen rects to their true measured values so the
+# hole mapping is immune to the ghost blur AND to the cheek clone-stamps (the CRT
+# screen won't auto-detect once the clone touches its left edge).
+HOLE_OVERRIDE = {"LCD": (86, 155, 1085, 770), "CRT": (1554, 230, 2384, 787)}
 
 
 def is_mag(a):
