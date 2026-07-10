@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pixel review</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="identity">
+      <h1 id="title">Pixel review</h1>
+      <span id="dimensions" class="muted"></span>
+    </div>
+    <div class="actions">
+      <button id="undo" type="button" title="Undo last stroke" disabled>Undo</button>
+      <button id="redo" type="button" title="Redo last stroke" disabled>Redo</button>
+      <button id="save" type="button">Save mask</button>
+      <button id="apply" type="button" class="primary">Save + apply</button>
+    </div>
+  </header>
+
+  <section class="toolbar" aria-label="Pixel tools">
+    <div class="segmented" role="group" aria-label="Edit mode">
+      <button type="button" data-mode="remove" class="active">Remove</button>
+      <button type="button" data-mode="restore">Restore</button>
+    </div>
+    <div class="segmented" role="group" aria-label="Brush size">
+      <button type="button" data-brush="1" class="active">1 px</button>
+      <button type="button" data-brush="3">3 px</button>
+      <button type="button" data-brush="5">5 px</button>
+    </div>
+    <label class="zoom-control">
+      <span>Zoom</span>
+      <input id="zoom" type="range" min="1" max="20" step="1" value="4">
+      <output id="zoomValue">4x</output>
+    </label>
+    <button id="fit" type="button">Fit</button>
+    <label class="check-control"><input id="grid" type="checkbox" checked> Grid</label>
+    <label class="check-control"><input id="marks" type="checkbox" checked> Marks</label>
+    <button id="clear" type="button" class="danger">Clear marks</button>
+  </section>
+
+  <main id="viewport" class="viewport">
+    <canvas id="canvas" aria-label="Texture pixel editor"></canvas>
+  </main>
+
+  <footer class="statusbar">
+    <span id="coordinate">x -, y -</span>
+    <span id="count">0 pixels marked</span>
+    <span id="status" class="status">Loading...</span>
+    <span id="maskPath" class="muted"></span>
+  </footer>
+
+  <script src="/app.js?v=2"></script>
+</body>
+</html>

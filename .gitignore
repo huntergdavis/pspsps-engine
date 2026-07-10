@@ -25,5 +25,7 @@
 .cache/
 .DS_Store
 compile_commands.json
+__pycache__/
+*.pyc
 ._*
 regtest-results/

@@ -10,6 +10,7 @@ Planned scripts:
 - `validate-artifacts.sh`
 - `run-duckstation.sh` — boot the built `pspsps.cue` in DuckStation (kills stale
   instances, `setsid` + `-fastboot -fullscreen -batch`, verifies it stays up)
+- `run-pixel-review.sh` — open the Level 1 bezel in the reusable pixel-mask editor
 - `run-emulator-smoke.sh` later/manual only
 - `build-all.sh`
 

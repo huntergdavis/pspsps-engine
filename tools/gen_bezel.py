@@ -15,14 +15,18 @@ Output: src/core/p3_tv_bezel.h. Dry-run (default) writes previews to scratchpad.
     python3 tools/gen_bezel.py --write    # also emit the header
 """
 import sys
+import json
 from collections import deque
+from pathlib import Path
 import numpy as np
 from PIL import Image, ImageFilter
 
 SHEET = "assets/raw/sprites/tv_bezels.png"
 OUT = "src/core/p3_tv_bezel.h"
-PREVIEW_DIR = ("/tmp/claude-1000/-home-hunter-workspace-pspsps-engine/"
-               "eea52eeb-5e5b-4023-9775-e08cc4df0328/scratchpad")
+PREVIEW_DIR = Path("scratch/bezel-previews")
+REMOVE_MASKS = {
+    "FIFTIES": Path("assets/raw/sprites/tv_bezel_fifties.mask.json"),
+}
 SCREEN_W, SCREEN_H = 320, 240
 CAB_COLORS = 14          # cabinet palette entries (CLUT 2..15); 0=transp,1=surround
 SURROUND = 0x0421        # near-black opaque BGR555 (rgb ~8,8,8)
@@ -105,8 +109,29 @@ def rgb15(r, g, b):
     return (int(r) >> 3) | ((int(g) >> 3) << 5) | ((int(b) >> 3) << 10)
 
 
+def load_remove_mask(name):
+    path = REMOVE_MASKS.get(name)
+    if path is None or not path.exists():
+        return []
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if data.get("version") != 1:
+        raise ValueError(f"unsupported review-mask version in {path}")
+    if data.get("width") != SCREEN_W or data.get("height") != SCREEN_H:
+        raise ValueError(f"review-mask dimensions do not match texture in {path}")
+    removed = data.get("removed", [])
+    for point in removed:
+        if (not isinstance(point, list) or len(point) != 2 or
+                not all(isinstance(v, int) and not isinstance(v, bool) for v in point)):
+            raise ValueError(f"invalid review-mask coordinate in {path}: {point!r}")
+        x, y = point
+        if not (0 <= x < SCREEN_W and 0 <= y < SCREEN_H):
+            raise ValueError(f"review-mask coordinate outside texture in {path}: {point!r}")
+    return removed
+
+
 def main():
     write = "--write" in sys.argv
+    PREVIEW_DIR.mkdir(parents=True, exist_ok=True)
     im = Image.open(SHEET).convert("RGBA")
     arr = np.asarray(im).copy()
     for gx0, gy0, gx1, gy1 in ERASE_BOXES:
@@ -139,6 +164,20 @@ def main():
 
     # blur slightly to anti-alias the ~4x downscale, then point-sample per pixel
     src = np.asarray(im.filter(ImageFilter.GaussianBlur(1.1))).astype(int)
+    # The 1950s cabinet has a hard pixel-art silhouette against the magenta
+    # extraction field. Blurring that boundary pulls magenta into the cabinet
+    # and creates a false grey/purple fringe along its lower edge. Keep the
+    # LCD/CRT antialiasing, but sample Level 1 from the cleaned source directly.
+    fifties_arr = np.asarray(im).copy()
+    edge = fifties_arr[880:1002, 2735:4106]
+    dark_magenta = (
+        (edge[..., 0] > 10) &
+        (edge[..., 2] > 10) &
+        (np.abs(edge[..., 0] - edge[..., 2]) <= 12) &
+        (edge[..., 1] <= 15)
+    )
+    edge[dark_magenta] = (255, 0, 255, 255)
+    src_fifties = fifties_arr.astype(int)
     srcH, srcW, _ = src.shape
     oy, ox = np.mgrid[0:SCREEN_H, 0:SCREEN_W]
 
@@ -166,7 +205,7 @@ def main():
         in_cab = (sx >= cx0) & (sx < cx1) & (sy >= cy0) & (sy < cy1)
         sxi = np.clip(sx, 0, srcW - 1).astype(int)
         syi = np.clip(sy, 0, srcH - 1).astype(int)
-        samp = src[syi, sxi]
+        samp = (src_fifties if name == "FIFTIES" else src)[syi, sxi]
         mag = is_mag(samp)
         rad = RADII[name]
         qx = np.clip(sx, ahx0 + rad, ahx1 - rad)
@@ -187,6 +226,10 @@ def main():
         v = rgb15(*pal[i])
         clut.append(v if v != 0 else SURROUND)
     clut_rgb = np.array([[(c & 31) << 3, ((c >> 5) & 31) << 3, ((c >> 10) & 31) << 3] for c in clut])
+    gray_edge_indices = np.where(
+        (clut_rgb.max(axis=1) - clut_rgb.min(axis=1) <= 32) &
+        (clut_rgb.max(axis=1) < 180)
+    )[0]
 
     tex_by = {}
     for name in ORDER:
@@ -197,6 +240,17 @@ def main():
         if len(cabpx):
             d = ((cabpx[:, None, :] - pal[None, :, :]) ** 2).sum(2)
             idx[cab_mask] = d.argmin(1).astype(np.uint8) + 2
+        if name == "FIFTIES":
+            # Keep the broad automatic cleanup conservative; individual edge
+            # pixels are reviewed and persisted through REMOVE_MASKS below.
+            lower_edge = oy >= SCREEN_H - 35
+            idx[lower_edge & np.isin(idx, gray_edge_indices)] = 1
+        removed = load_remove_mask(name)
+        if removed:
+            mx = np.fromiter((point[0] for point in removed), dtype=np.intp)
+            my = np.fromiter((point[1] for point in removed), dtype=np.intp)
+            idx[my, mx] = 1
+            print(f"{name}: applied {len(removed)} reviewed pixel removals")
         # pack 4bpp: 4 texels per 16-bit word, first texel in the low nibble
         p = idx.reshape(SCREEN_H, SCREEN_W // 4, 4).astype(np.uint16)
         words = p[..., 0] | (p[..., 1] << 4) | (p[..., 2] << 8) | (p[..., 3] << 12)
@@ -206,7 +260,7 @@ def main():
         for v in range(1, 16):
             prev[idx == v] = clut_rgb[v]
         Image.fromarray(prev, "RGB").resize((SCREEN_W * 2, SCREEN_H * 2), Image.NEAREST).save(
-            f"{PREVIEW_DIR}/bezel_{name}.png")
+            PREVIEW_DIR / f"bezel_{name}.png")
         print(f"{name}: texture {SCREEN_W}x{SCREEN_H} 4bpp ({len(tex_by[name])} words)")
 
     if not write:
