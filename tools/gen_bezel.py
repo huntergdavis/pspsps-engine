@@ -41,7 +41,7 @@ CLONE_ROWS = [
 # tier -> centred viewport the screen hole maps onto (px on the 320x240 screen).
 # Smaller hole -> more cabinet shows. Munchii sits at screen x~130
 # (CAMERA_LEFT_MARGIN), so centred holes this small still keep him on-screen.
-VIEWPORTS = {"LCD": (252, 154), "CRT": (168, 146), "FIFTIES": (124, 126)}
+VIEWPORTS = {"LCD": (252, 154), "CRT": (168, 146), "FIFTIES": (116, 100)}
 ORDER = ["LCD", "CRT", "FIFTIES"]
 # screen-corner radius (source px); the hole is an analytic rounded rect so ghost
 # junk inside/near the screen can't distort its shape
