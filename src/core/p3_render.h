@@ -38,6 +38,11 @@ typedef struct P3RenderList {
 #define P3_RENDER_LAYER_UI 0x8000u
 #define P3_RENDER_LAYER_BACKDROP 0x4000u
 
+/* SPRITE flag layout: low bits select fidelity; the outline bit applies only
+ * to Munchii and is ignored by other sprite ids. */
+#define P3_RENDER_SPRITE_FIDELITY_MASK 0x0003u
+#define P3_RENDER_SPRITE_MUNCHII_OUTLINE 0x0100u
+
 void p3_render_list_init(P3RenderList *list);
 int p3_render_push_clear(P3RenderList *list, uint16_t color);
 int p3_render_push_rect(P3RenderList *list, int16_t x, int16_t y, int16_t w, int16_t h, uint16_t color);
@@ -54,4 +59,3 @@ int p3_render_push_bezel(P3RenderList *list, uint16_t tier);
 uint32_t p3_render_list_hash(const P3RenderList *list);
 
 #endif
-

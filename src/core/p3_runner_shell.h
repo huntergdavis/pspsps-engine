@@ -42,6 +42,7 @@ typedef struct P3RunnerShell {
     uint8_t menu_index;
     uint8_t options_index;
     uint8_t pause_index;
+    uint8_t munchii_outline_enabled; /* cosmetic R1 toggle; defaults on */
     uint32_t credits_scroll;  /* film-roll offset while on the credits screen */
     uint64_t seed;            /* advanced per endless run for variety */
     P3Runner runner;

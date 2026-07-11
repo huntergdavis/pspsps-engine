@@ -31,6 +31,7 @@ static P3PadEvent g_events[PAD_SCRIPT_MAX_EVENTS];
 static int g_event_count = 0;
 static int g_enabled = 0;
 static uint32_t g_frame = 0;
+static uint32_t g_end_frame = 0;
 
 static char pad_upper(char c)
 {
@@ -147,6 +148,9 @@ static void add_event(uint32_t start, uint32_t end, uint32_t buttons, const char
     ev->end_frame = end;
     ev->buttons = buttons;
     ev->is_shot = is_shot ? 1u : 0u;
+    if ((is_shot ? start + 1u : end) > g_end_frame) {
+        g_end_frame = is_shot ? start + 1u : end;
+    }
     ev->label[0] = '\0';
     if (label) {
         for (i = 0; label[i] && i < PAD_SCRIPT_LABEL_LEN - 1; i++) {
@@ -247,6 +251,7 @@ void p3_pad_script_init(void)
     g_enabled = 0;
     g_frame = 0;
     g_event_count = 0;
+    g_end_frame = 0;
     if (P3_EMBEDDED_PAD_SCRIPT[0] == '\0') {
         return;
     }
@@ -279,5 +284,9 @@ uint32_t p3_pad_script_tick(void)
         }
     }
     g_frame++;
+    if (g_frame >= g_end_frame) {
+        g_enabled = 0;
+        printf("PSPSPS_PADSCRIPT complete; physical pad enabled\n");
+    }
     return buttons;
 }

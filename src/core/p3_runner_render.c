@@ -49,7 +49,7 @@ static uint16_t sky_color(uint16_t tier)
         return RGB15(40, 44, 84);   /* dusk blue */
     }
     if (tier == RT_COLOR_TEXT) {
-        return RGB15(8, 8, 20);     /* near-black so coloured text pops */
+        return RGB15(12, 14, 30);   /* faded analog blue-black */
     }
     return RGB15(0, 0, 0);          /* 1950s broadcast: true black field */
 }
@@ -60,7 +60,7 @@ static uint16_t body_color(uint16_t tier)
         return RGB15(58, 48, 78);
     }
     if (tier == RT_COLOR_TEXT) {
-        return RGB15(26, 26, 34);
+        return RGB15(38, 30, 44);   /* muted plum rooftop silhouette */
     }
     return RGB15(30, 30, 30);       /* charcoal rooftop silhouette */
 }
@@ -77,7 +77,7 @@ static uint16_t skyline_color(uint16_t tier)
         return RGB15(78, 78, 78);   /* silver city against the black field */
     }
     if (tier == RT_COLOR_TEXT) {
-        return RGB15(40, 42, 62);
+        return RGB15(48, 56, 88);   /* dusty indigo broadcast skyline */
     }
     return RGB15(58, 64, 104);
 }
@@ -87,7 +87,7 @@ static uint16_t window_color(uint16_t tier)
     if (tier == RT_BW_TEXT) {
         return RGB15(224, 224, 224); /* bright monochrome broadcast lights */
     }
-    return RGB15(236, 208, 96); /* warm lit windows */
+    return RGB15(210, 170, 92); /* softened amber CRT windows */
 }
 
 /* Scale a BGR555 colour's brightness by pct (0..100), so far layers are dimmer. */
@@ -186,9 +186,11 @@ static void draw_bezel(P3RenderList *out, uint8_t fidelity)
     p3_render_push_bezel(out, (uint16_t)(fidelity - 1u)); /* 3->LCD(2) 2->CRT(1) 1->50s(0) */
 }
 
-void p3_runner_build_render_list(const P3Runner *r, P3RenderList *out, uint32_t anim_frame)
+void p3_runner_build_render_list(const P3Runner *r, P3RenderList *out,
+                                 uint32_t anim_frame, uint8_t munchii_outline_enabled)
 {
     uint16_t tier = tier_flag(r->fidelity);
+    uint16_t munchii_flags = tier;
     int32_t cam = r->camera_x - viewport_world_inset(r->fidelity);
     int32_t rows = (int32_t)r->course.rows;
     int32_t tx0;
@@ -198,6 +200,9 @@ void p3_runner_build_render_list(const P3Runner *r, P3RenderList *out, uint32_t 
     char hud[24];
 
     p3_render_list_init(out);
+    if (munchii_outline_enabled != 0u) {
+        munchii_flags |= P3_RENDER_SPRITE_MUNCHII_OUTLINE;
+    }
     p3_render_push_clear(out, sky_color(tier));
     /* Parallax uses camera + accumulated loop shift so the backdrop scrolls
      * unbroken across practice wraps (foreground teleports; skyline pans on). */
@@ -265,7 +270,7 @@ void p3_runner_build_render_list(const P3Runner *r, P3RenderList *out, uint32_t 
             (int16_t)((p3_fixed_floor(r->player.x)) - cam),
             (int16_t)(p3_fixed_floor(r->player.y)),
             pid,
-            tier);
+            munchii_flags);
     }
 
     /* HUD: score (top-left) and fidelity pips (top-right), always full-colour,

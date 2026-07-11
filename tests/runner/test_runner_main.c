@@ -324,7 +324,7 @@ static void test_render_list(void)
     for (i = 0; i < 30; i++) {
         p3_runner_step(&r, &in);
     }
-    p3_runner_build_render_list(&r, &list, 0u);
+    p3_runner_build_render_list(&r, &list, 0u, 1u);
     EXPECT_TRUE(list.count > 0u);
     EXPECT_TRUE(list.overflowed == 0u);
     EXPECT_TRUE(list.count <= P3_RENDER_CAPACITY);
@@ -342,7 +342,7 @@ static void test_render_list(void)
     for (i = 0; i < 4000 && r.outcome == P3_RUN_RUNNING; i++) {
         set_input(&in, (i % 11) == 0, (i % 11) < 6, 0);
         p3_runner_step(&r, &in);
-        p3_runner_build_render_list(&r, &list, (uint32_t)i);
+        p3_runner_build_render_list(&r, &list, (uint32_t)i, 1u);
         EXPECT_TRUE(list.overflowed == 0u);
         EXPECT_TRUE(list.count <= P3_RENDER_CAPACITY);
     }
@@ -432,10 +432,12 @@ static void test_shell(void)
     P3RenderList rl;
     P3RunDifficulty d0;
     int i;
+    int found_munchii;
     uint8_t states[6];
 
     p3_runner_shell_init(&sh);
     EXPECT_TRUE(sh.state == P3RS_TITLE);
+    EXPECT_TRUE(sh.munchii_outline_enabled == 1u);
 
     shell_input(&in, P3_BUTTON_START);
     p3_runner_shell_step(&sh, &in);
@@ -463,10 +465,44 @@ static void test_shell(void)
     EXPECT_TRUE(sh.state == P3RS_PLAYING);
     EXPECT_TRUE(sh.mode == P3RS_MODE_PRACTICE);
     EXPECT_TRUE(sh.runner.loop == 1u);
+    found_munchii = 0;
+    p3_runner_shell_build_render_list(&sh, &rl, 1u);
+    for (i = 0; i < (int)rl.count; i++) {
+        if (rl.commands[i].type == P3_RENDER_SPRITE &&
+            (strcmp(rl.commands[i].id, "munchii") == 0 ||
+             strcmp(rl.commands[i].id, "munchii_jump") == 0)) {
+            found_munchii = 1;
+            EXPECT_TRUE((rl.commands[i].flags & P3_RENDER_SPRITE_MUNCHII_OUTLINE) != 0u);
+        }
+    }
+    EXPECT_TRUE(found_munchii);
+
+    /* R1 toggles the cosmetic outline without leaving or restarting play. */
+    shell_input(&in, P3_BUTTON_R1); p3_runner_shell_step(&sh, &in);
+    EXPECT_TRUE(sh.state == P3RS_PLAYING);
+    EXPECT_TRUE(sh.munchii_outline_enabled == 0u);
+    found_munchii = 0;
+    p3_runner_shell_build_render_list(&sh, &rl, 1u);
+    for (i = 0; i < (int)rl.count; i++) {
+        if (rl.commands[i].type == P3_RENDER_SPRITE &&
+            (strcmp(rl.commands[i].id, "munchii") == 0 ||
+             strcmp(rl.commands[i].id, "munchii_jump") == 0)) {
+            found_munchii = 1;
+            EXPECT_TRUE((rl.commands[i].flags & P3_RENDER_SPRITE_MUNCHII_OUTLINE) == 0u);
+        }
+    }
+    EXPECT_TRUE(found_munchii);
+    shell_input(&in, P3_BUTTON_R1); p3_runner_shell_step(&sh, &in);
+    EXPECT_TRUE(sh.munchii_outline_enabled == 1u);
 
     /* pause -> quit to title, then PLAY (index 0) an endless run */
     shell_input(&in, P3_BUTTON_START); p3_runner_shell_step(&sh, &in); /* pause */
     EXPECT_TRUE(sh.state == P3RS_PAUSED);
+    shell_input(&in, P3_BUTTON_R1); p3_runner_shell_step(&sh, &in);
+    EXPECT_TRUE(sh.state == P3RS_PAUSED);
+    EXPECT_TRUE(sh.munchii_outline_enabled == 0u);
+    shell_input(&in, P3_BUTTON_R1); p3_runner_shell_step(&sh, &in);
+    EXPECT_TRUE(sh.munchii_outline_enabled == 1u);
     sh.pause_index = 2u; /* QUIT TO TITLE */
     shell_input(&in, P3_BUTTON_CROSS); p3_runner_shell_step(&sh, &in);
     EXPECT_TRUE(sh.state == P3RS_TITLE);

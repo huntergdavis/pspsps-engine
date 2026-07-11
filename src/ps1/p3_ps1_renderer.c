@@ -1,7 +1,6 @@
 #include "p3_ps1_renderer.h"
 
 #include "p3_game.h"
-#include "p3_munchii.h"
 #include "p3_munchii_sprite.h"
 #include "p3_tv_bezel.h"
 
@@ -285,122 +284,65 @@ static uint16_t tile_color(const char *id, uint16_t tier)
     return tier_shade(tier, 82, 160, 76);
 }
 
-/* A 3x3 micro-glyph ('1' = on, row-major) for the characters in munchii's ASCII
- * frames, so the text tiers fit the SAME 3px cell as the pixel tiers. */
-/* Munchii across the fidelity ladder, from his ported ASCII frames, on a shared
- * 3px cell grid so his on-screen size is identical at every tier. SPRITE and
- * PIXEL fill each cell with a solid colour block; the text tiers fill each cell
- * with a 3x3 glyph of the frame character (beagle-coloured, or white for b&w). */
-/* All Munchii tiers come from the same commissioned beagle frame, so they share
- * his silhouette. tier 4 draws the fine runs; tiers 3/2/1 draw the coarse cell
- * grid as solid blocks / colour glyphs / white glyphs (all on a 3px cell so the
- * dog is the same size at every tier). Bottom-centred on the hitbox. */
-static void draw_munchii_tier(P3Ps1Renderer *renderer, int16_t sx, int16_t sy, int is_jump, uint16_t tier)
+/* Each fidelity tier owns distinct Munchii art. Apply the display-era colour
+ * treatment at draw time so the 1950s version stays monochrome and the CRT
+ * version keeps the same faded colour language as its world. */
+static uint16_t munchii_style_color(uint16_t color, uint16_t tier)
 {
-    /* Tier 4 (RT_SPRITE): the real 12-frame beagle sprite (run-length art from
-     * the commissioned sheet), ~15 fps (advance every 4th 60Hz field). */
-    if (tier == RT_SPRITE) {
-        uint16_t nf = is_jump ? P3_MUNCHII_SPR_JUMP_FRAMES : P3_MUNCHII_SPR_WALK_FRAMES;
-        uint16_t fi = (uint16_t)((renderer->frame_counter / 4u) % (nf == 0u ? 1u : nf));
-        const P3MunchiiSprFrame *f = is_jump ? &P3_MUNCHII_SPR_JUMP[fi] : &P3_MUNCHII_SPR_WALK[fi];
-        int ox = sx + MUNCHII_HITBOX_W / 2 - f->w / 2;
-        int oy = sy + MUNCHII_HITBOX_H - f->h;
-        uint16_t k;
-        for (k = 0; k < f->run_count; k++) {
-            const P3MunchiiRun *rn = &f->runs[k];
-            draw_rect(renderer, (int16_t)(ox + rn->x), (int16_t)(oy + rn->y),
-                      (int16_t)rn->len, 1, P3_MUNCHII_SPR_PALETTE[rn->color], 6);
+    uint8_t r;
+    uint8_t g;
+    uint8_t b;
+
+    ps1_color(color, &r, &g, &b);
+    if (tier == RT_BW_TEXT) {
+        uint8_t y = (uint8_t)((r * 30u + g * 59u + b * 11u) / 100u);
+        return rgb15(y, y, y);
+    }
+    if (tier == RT_COLOR_TEXT) {
+        return rgb15((uint8_t)(r * 3u / 4u),
+                     (uint8_t)(g * 3u / 4u),
+                     (uint8_t)(b * 3u / 4u));
+    }
+    return color;
+}
+
+static void draw_munchii_tier(P3Ps1Renderer *renderer, int16_t sx, int16_t sy,
+                              int is_jump, uint16_t tier, int outline_enabled)
+{
+    const P3MunchiiStyle *style;
+    const P3MunchiiSprFrame *frames;
+    const P3MunchiiSprFrame *frame;
+    uint16_t count;
+    uint16_t index;
+    uint16_t run;
+    int ox;
+    int oy;
+
+    if (tier >= P3_MUNCHII_STYLE_COUNT) {
+        tier = P3_MUNCHII_STYLE_REAL;
+    }
+    style = &P3_MUNCHII_STYLES[tier];
+    frames = is_jump ? style->jump : style->walk;
+    count = is_jump ? style->jump_count : style->walk_count;
+    index = (uint16_t)((renderer->frame_counter / (tier == RT_SPRITE ? 4u : 6u)) %
+                       (count == 0u ? 1u : count));
+    frame = &frames[index];
+    ox = sx + MUNCHII_HITBOX_W / 2 - frame->w / 2;
+    oy = sy + MUNCHII_HITBOX_H - frame->h;
+
+    if (outline_enabled) {
+        for (run = 0u; run < frame->outline_run_count; run++) {
+            const P3MunchiiRun *item = &frame->outline_runs[run];
+            draw_rect(renderer, (int16_t)(ox - 1 + item->x), (int16_t)(oy - 1 + item->y),
+                      (int16_t)item->len, 1, rgb15(255, 255, 255), 7);
         }
-        return;
     }
 
-    /* Tiers 1-2 (colour / b&w text): the frame drawn as ACTUAL characters via
-     * the 3x5 font -- readable letters and symbols, console / "matrix" style, so
-     * the game visibly degrades into text as health falls. Each frame char is a
-     * real glyph (adv px apart, rowh px per line), bottom-centred on the hitbox.
-     * b&w = white on the console; colour = the art's own palette. */
-    if (tier_is_text(tier)) {
-        const char *anim = is_jump ? "jump" : "walk";
-        uint16_t nf = p3_munchii_frame_count(anim);
-        uint16_t fi = (uint16_t)((renderer->frame_counter / 6u) % (nf == 0u ? 1u : nf));
-        /* Tight spacing so 19 cols x 6 rows fit the beagle's compact box
-         * (~38x24, same baseline as the sprite) -- all four tiers stay one
-         * size. Glyphs are 3x5, so adv 2 / rowh 4 packs them densely. */
-        const int adv = 2;
-        const int rowh = 4;
-        int ox = sx + MUNCHII_HITBOX_W / 2 - (P3_MUNCHII_COLS * adv) / 2;
-        int oy = sy + MUNCHII_HITBOX_H - P3_MUNCHII_ROWS * rowh;
-        int row;
-        int col;
-        for (row = 0; row < P3_MUNCHII_ROWS; row++) {
-            const char *rs = p3_munchii_row(anim, fi, (uint16_t)row);
-            for (col = 0; col < P3_MUNCHII_COLS; col++) {
-                char ch = rs[col];
-                uint16_t color;
-                uint8_t r;
-                uint8_t g;
-                uint8_t b;
-                if (ch == '\0' || ch == ' ') {
-                    continue;
-                }
-                if (tier == RT_BW_TEXT) {
-                    color = rgb15(220, 220, 220);
-                } else {
-                    p3_munchii_rgb(ch, &r, &g, &b);
-                    color = rgb15(r, g, b);
-                }
-                draw_char(renderer, ch, (int16_t)(ox + col * adv), (int16_t)(oy + row * rowh), 1, color);
-            }
-        }
-        return;
-    }
-
-    /* Tier 3 (pixel): the ORIGINAL munchii char art (19x6, the user's own art),
-     * stretched/skewed to the beagle's on-screen box so it shares the gold
-     * standard's proportions instead of being a flat loaf. The old art at a
-     * fixed 3px cell was ~57x18; mapping the 19x6 grid into the beagle box
-     * (~28x25) compresses it horizontally and stretches it vertically -> a
-     * taller, less-wide munchii, one solid colour block per cell. */
-    {
-        const char *anim = is_jump ? "jump" : "walk";
-        uint16_t nf = p3_munchii_frame_count(anim);
-        uint16_t fi = (uint16_t)((renderer->frame_counter / 6u) % (nf == 0u ? 1u : nf));
-        const P3MunchiiSprFrame *box = is_jump ? &P3_MUNCHII_SPR_JUMP[0] : &P3_MUNCHII_SPR_WALK[0];
-        int W = box->w;   /* target box = the beagle's footprint */
-        int H = box->h;
-        int bx = sx + MUNCHII_HITBOX_W / 2 - W / 2;
-        int by = sy + MUNCHII_HITBOX_H - H;
-        int row;
-        int col;
-
-        for (row = 0; row < P3_MUNCHII_ROWS; row++) {
-            const char *rs = p3_munchii_row(anim, fi, (uint16_t)row);
-            int y0 = by + row * H / P3_MUNCHII_ROWS;
-            int cellh = (by + (row + 1) * H / P3_MUNCHII_ROWS) - y0;
-            if (cellh < 1) {
-                cellh = 1;
-            }
-            for (col = 0; col < P3_MUNCHII_COLS; col++) {
-                char ch = rs[col];
-                int x0;
-                int cellw;
-                uint16_t color;
-                uint8_t r;
-                uint8_t g;
-                uint8_t b;
-                if (ch == '\0' || ch == ' ') {
-                    continue;
-                }
-                x0 = bx + col * W / P3_MUNCHII_COLS;
-                cellw = (bx + (col + 1) * W / P3_MUNCHII_COLS) - x0;
-                if (cellw < 1) {
-                    cellw = 1;
-                }
-                p3_munchii_rgb(ch, &r, &g, &b);
-                color = rgb15(r, g, b);
-                draw_rect(renderer, (int16_t)x0, (int16_t)y0, (int16_t)cellw, (int16_t)cellh, color, 6);
-            }
-        }
+    for (run = 0u; run < frame->run_count; run++) {
+        const P3MunchiiRun *item = &frame->runs[run];
+        draw_rect(renderer, (int16_t)(ox + item->x), (int16_t)(oy + item->y),
+                  (int16_t)item->len, 1,
+                  munchii_style_color(style->palette[item->color], tier), 6);
     }
 }
 
@@ -446,12 +388,13 @@ static void draw_swooper(P3Ps1Renderer *renderer, int16_t x, int16_t y, uint16_t
  * no VRAM/tpage/DMA transfer path here to harden — see docs/HARDWARE_HARDENING.md. */
 static void draw_sprite(P3Ps1Renderer *renderer, const P3RenderCommand *command)
 {
-    uint16_t tier = command->flags;
+    uint16_t tier = command->flags & P3_RENDER_SPRITE_FIDELITY_MASK;
+    int munchii_outline = (command->flags & P3_RENDER_SPRITE_MUNCHII_OUTLINE) != 0u;
 
     if (strcmp(command->id, "munchii") == 0) {
-        draw_munchii_tier(renderer, command->x, command->y, 0, tier);
+        draw_munchii_tier(renderer, command->x, command->y, 0, tier, munchii_outline);
     } else if (strcmp(command->id, "munchii_jump") == 0) {
-        draw_munchii_tier(renderer, command->x, command->y, 1, tier);
+        draw_munchii_tier(renderer, command->x, command->y, 1, tier, munchii_outline);
     } else if (strcmp(command->id, "prickle") == 0) {
         draw_prickle(renderer, command->x, command->y, tier);
     } else if (strcmp(command->id, "steak") == 0) {

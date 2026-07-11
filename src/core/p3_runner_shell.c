@@ -129,6 +129,7 @@ void p3_runner_shell_init(P3RunnerShell *s)
     s->mode = P3RS_MODE_ENDLESS;
     s->seed = 1u;
     s->last_rank = -1;
+    s->munchii_outline_enabled = 1u;
 }
 
 void p3_runner_shell_step(P3RunnerShell *s, const P3Input *input)
@@ -208,6 +209,9 @@ void p3_runner_shell_step(P3RunnerShell *s, const P3Input *input)
         break;
 
     case P3RS_PLAYING:
+        if (pressed(input, P3_BUTTON_R1)) {
+            s->munchii_outline_enabled ^= 1u;
+        }
         if (pressed(input, P3_BUTTON_START)) {
             s->state = P3RS_PAUSED;
             s->pause_index = 0u;
@@ -230,6 +234,9 @@ void p3_runner_shell_step(P3RunnerShell *s, const P3Input *input)
 
     case P3RS_PAUSED: {
         uint8_t idx;
+        if (pressed(input, P3_BUTTON_R1)) {
+            s->munchii_outline_enabled ^= 1u;
+        }
         if (pressed(input, P3_BUTTON_START)) {
             s->state = P3RS_PLAYING;
             break;
@@ -397,14 +404,14 @@ void p3_runner_shell_build_render_list(const P3RunnerShell *s, P3RenderList *out
 {
     switch (s->state) {
     case P3RS_PLAYING:
-        p3_runner_build_render_list(&s->runner, out, anim_frame);
+        p3_runner_build_render_list(&s->runner, out, anim_frame, s->munchii_outline_enabled);
         break;
     case P3RS_PAUSED:
-        p3_runner_build_render_list(&s->runner, out, anim_frame);
+        p3_runner_build_render_list(&s->runner, out, anim_frame, s->munchii_outline_enabled);
         draw_pause(s, out);
         break;
     case P3RS_RESULT:
-        p3_runner_build_render_list(&s->runner, out, anim_frame);
+        p3_runner_build_render_list(&s->runner, out, anim_frame, s->munchii_outline_enabled);
         draw_result(s, out);
         break;
     case P3RS_TITLE:

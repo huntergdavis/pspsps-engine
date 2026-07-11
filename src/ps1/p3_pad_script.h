@@ -15,6 +15,8 @@
  *
  * Call p3_pad_script_init() once at boot. Each frame, if p3_pad_script_active(),
  * feed p3_pad_script_tick() through p3_input_update() instead of reading the pad.
+ * The script deactivates after its last event so interactive launch helpers can
+ * hand control back to the physical pad.
  */
 #ifndef P3_PAD_SCRIPT_H
 #define P3_PAD_SCRIPT_H
