@@ -33,21 +33,24 @@ CAB_COLORS = 14          # cabinet palette entries (CLUT 2..15); 0=transp,1=surr
 SURROUND = 0x0421        # near-black opaque BGR555 (rgb ~8,8,8)
 # Clean the leftover hand/steak blur from the source art:
 #  - the gutter blob between the LCD and CRT -> background magenta
-ERASE_BOXES = [(1145, 0, 1408, 1024)]
-#  - fingers/smear over the LCD's right bezel and the CRT's left cheek: clone a
-#    clean row straight down over the affected band (x0,y0,x1,y1,src_y). Both
-#    edges are vertically uniform, so this restores them seamlessly (vs the old
-#    flat paint that showed as a square, or the erase that removed the bezel).
+ERASE_BOXES = [(1320, 0, 1408, 1024)]
+#  - fingers/smear over the CRT's left cheek: clone a clean row straight down
+#    over the affected band (x0,y0,x1,y1,src_y).
 CLONE_ROWS = [
-    (1035, 285, 1150, 762, 235),   # LCD right screen-edge + bezel (through the bottom nub)
     (1490, 300, 1556, 745, 270),   # CRT left cheek ONLY (x<screen; screen is overridden)
     (1554, 350, 1746, 720, 300),   # CRT ghost smear across the vertical cheek/screen bezel
+]
+# The LCD's right edge is missing from the source under the erased ghost. Its
+# left bezel is clean and symmetric, so mirror it onto the right side rather
+# than stretching a horizontal row into a fake open edge.
+MIRROR_COLUMNS = [
+    (1279, 1320, 28, 86, 39, 963),
 ]
 
 # tier -> centred viewport the screen hole maps onto (px on the 320x240 screen).
 # Smaller hole -> more cabinet shows. Munchii sits at screen x~130
 # (CAMERA_LEFT_MARGIN), so centred holes this small still keep him on-screen.
-VIEWPORTS = {"LCD": (252, 154), "CRT": (144, 126), "FIFTIES": (116, 100)}
+VIEWPORTS = {"LCD": (270, 139), "CRT": (144, 126), "FIFTIES": (116, 100)}
 ORDER = ["LCD", "CRT", "FIFTIES"]
 # screen-corner radius (source px); the hole is an analytic rounded rect so ghost
 # junk inside/near the screen can't distort its shape
@@ -57,7 +60,7 @@ RADII = {"LCD": 0, "CRT": 95, "FIFTIES": 70}
 # Override both the LCD and CRT screen rects to their true measured values so the
 # hole mapping is immune to the ghost blur AND to the cheek clone-stamps (the CRT
 # screen won't auto-detect once the clone touches its left edge).
-HOLE_OVERRIDE = {"LCD": (86, 155, 1085, 770), "CRT": (1746, 230, 2384, 787)}
+HOLE_OVERRIDE = {"LCD": (86, 155, 1279, 770), "CRT": (1746, 230, 2384, 787)}
 
 
 def is_mag(a):
@@ -140,6 +143,9 @@ def main():
         arr[gy0:gy1, gx0:gx1] = (255, 0, 255, 255)
     for x0, y0, x1, y1, sy in CLONE_ROWS:
         arr[y0:y1, x0:x1] = arr[sy:sy + 1, x0:x1]   # clone clean row down the band
+    for dx0, dx1, sx0, sx1, y0, y1 in MIRROR_COLUMNS:
+        sample_x = np.linspace(sx1 - 1, sx0, dx1 - dx0).round().astype(int)
+        arr[y0:y1, dx0:dx1] = arr[y0:y1, sample_x]
     im = Image.fromarray(arr, "RGBA")
     a = np.asarray(im).astype(int)
     H, W, _ = a.shape
