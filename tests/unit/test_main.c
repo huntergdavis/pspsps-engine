@@ -25,7 +25,7 @@ static int failures = 0;
 
 static void test_version_string(void)
 {
-    EXPECT_TRUE(strcmp(p3_version_string(), "0.1.0") == 0);
+    EXPECT_TRUE(strcmp(p3_version_string(), P3_VERSION_STRING) == 0);
 }
 
 static void test_input_edges(void)

@@ -5,6 +5,21 @@ cd "$(dirname "$0")/.."
 
 scamper_root="${PSPSPS_SCAMPER_ROOT:-../scamper-engine}"
 out_dir="${PSPSPS_ASSET_OUT_DIR:-build-assets}"
+project_dir="$(pwd -P)"
+out_dir="$(python3 - "$out_dir" <<'PY'
+from pathlib import Path
+import sys
+print(Path(sys.argv[1]).resolve())
+PY
+)"
+
+case "$out_dir" in
+    "$project_dir"/build-*) ;;
+    *)
+        echo "unsafe asset output directory (must be project-local build-*): $out_dir" >&2
+        exit 1
+        ;;
+esac
 
 rm -rf "$out_dir"
 mkdir -p "$out_dir"

@@ -2,6 +2,5 @@
 
 const char *p3_version_string(void)
 {
-    return "0.1.0";
+    return P3_VERSION_STRING;
 }
-

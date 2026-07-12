@@ -43,6 +43,15 @@ require_max() {
     fi
 }
 
+require_same() {
+    local expected="$1"
+    local actual="$2"
+    if ! cmp -s "$expected" "$actual"; then
+        echo "disc artifact differs from build output: $actual" >&2
+        exit 1
+    fi
+}
+
 require_file build-ps1/pspsps.exe
 require_file pspsps.bin
 require_file pspsps.cue
@@ -60,6 +69,11 @@ require_file src/ps1/generated/p3_ps1_audio_bank.h
 require_file tests/goldens/ps1_sprite_assets_manifest.json
 require_file tests/goldens/p2d_bundles_manifest.json
 require_file tests/goldens/ps1_resident_sfx_manifest.json
+require_file VERSION
+require_file config/ps1/zoomies_xa_sources.sha256
+require_file config/ps1/zoomies_xa_expected.sha256
+require_file config/ps1/zoomies_xa_disc_expected.sha256
+require_file config/ps1/scamper_asset_sources.sha256
 
 require_text "PSPSPS.EXE" config/ps1/SYSTEM.CNF
 require_text "PSPSPS.EXE" config/ps1/cd_layout.xml
@@ -68,6 +82,7 @@ require_text "LEVEL001.P2D" config/ps1/cd_layout.xml
 require_text "ZOOMIES.XA" config/ps1/cd_layout.xml
 require_text "TRACK 01 MODE2/2352" pspsps.cue
 reject_text "TRACK 02 AUDIO" pspsps.cue
+require_text 'P3_EMBEDDED_PAD_SCRIPT.*= "";' src/ps1/p3_padscript_embedded.h
 require_text "pspsps-ps1-sprite-assets-v1" tests/goldens/ps1_sprite_assets_manifest.json
 require_text "pspsps-p2d-bundles-v1" tests/goldens/p2d_bundles_manifest.json
 require_text "pspsps-ps1-resident-sfx-v1" tests/goldens/ps1_resident_sfx_manifest.json
@@ -137,6 +152,83 @@ require_text "CAM LOCK" src/core/p3_shell.c
 require_text "p3_game_set_reduced_camera_motion" src/core/p3_game.h
 require_text "test_game_reduced_camera_motion_locks_loaded_camera" tests/unit/test_main.c
 require_text "test_shell_camera_motion_applies_to_current_game" tests/unit/test_main.c
+
+python3 - <<'PY'
+from pathlib import Path
+import re
+
+version = Path("VERSION").read_text(encoding="utf-8").strip()
+if not re.fullmatch(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)", version):
+    raise SystemExit(f"invalid project VERSION: {version!r}")
+major, minor, patch = version.split(".")
+header = Path("src/core/p3_version.h").read_text(encoding="utf-8")
+expected = {
+    "P3_VERSION_MAJOR": major,
+    "P3_VERSION_MINOR": minor,
+    "P3_VERSION_PATCH": patch,
+    "P3_VERSION_STRING": f'"{version}"',
+}
+for name, value in expected.items():
+    match = re.search(rf"^#define {name} (.+)$", header, re.MULTILINE)
+    if match is None or match.group(1) != value:
+        raise SystemExit(f"{name} does not match VERSION={version}")
+exe = Path("build-ps1/pspsps.exe").read_bytes()
+if version.encode("ascii") not in exe:
+    raise SystemExit(f"PS1 executable does not contain VERSION={version}")
+print(f"project version: {version}")
+PY
+
+python3 - <<'PY'
+import csv
+import hashlib
+from pathlib import Path
+
+manifest_path = Path("build-assets/music/xa/MANIFEST.tsv")
+with manifest_path.open(encoding="utf-8", newline="") as handle:
+    rows = list(csv.DictReader(handle, delimiter="\t"))
+
+expected = [
+    ("1", "0", "4", "full_color_no_hiss", "Solace"),
+    ("1", "1", "3", "blocky_pixels_light_hiss", "Porcupine Rag"),
+    ("1", "2", "2", "color_text_more_hiss", "Black and White Rag"),
+    ("1", "3", "1", "bw_text_most_hiss", "Kitten on the Keys"),
+]
+if len(rows) != 5:
+    raise SystemExit(f"Zoomies XA manifest has {len(rows)} rows, expected 5")
+for row, values in zip(rows[:4], expected):
+    actual = tuple(row[key] for key in (
+        "xa_file", "xa_channel", "graphics_level", "slug", "title"
+    ))
+    if (
+        actual != values
+        or row["loop_seconds"] != "168"
+        or row["sample_rate"] != "37800"
+        or row["interleave_stride"] != "4"
+    ):
+        raise SystemExit(f"Zoomies XA channel mapping mismatch: {row}")
+
+mixed = rows[4]
+xa_path = Path("build-assets/music/xa/ZOOMIES.XA")
+xa_bytes = xa_path.stat().st_size
+xa_sha256 = hashlib.sha256(xa_path.read_bytes()).hexdigest()
+expected_sha256, expected_name = Path(
+    "config/ps1/zoomies_xa_expected.sha256"
+).read_text(encoding="utf-8").split()
+if (
+    mixed["xa_file"] != "mixed"
+    or mixed["slug"] != "interleaved"
+    or mixed["file"] != "ZOOMIES.XA"
+    or mixed["loop_seconds"] != "168"
+    or mixed["sample_rate"] != "37800"
+    or mixed["interleave_stride"] != "4"
+    or int(mixed["xa_bytes"]) != xa_bytes
+    or mixed["xa_sha256"] != xa_sha256
+    or expected_name != "ZOOMIES.XA"
+    or expected_sha256 != xa_sha256
+):
+    raise SystemExit("interleaved Zoomies XA manifest entry does not match ZOOMIES.XA")
+print(f"zoomies xa: channels=4 loop=168s bytes={xa_bytes} sha256={xa_sha256}")
+PY
 
 if [ -f build-ps1/pspsps.elf ]; then
     require_file build-ps1/pspsps.elf
@@ -320,11 +412,40 @@ print(
 )
 PY
 
+# Extract the just-built disc and prove mkpsxiso packed the exact executable and
+# P2D bundles plus the approved XA image (mkpsxiso normalizes terminal sectors).
+# shellcheck source=./docker-common.sh
+source scripts/docker-common.sh
+docker_init
+image="${PSPSPS_PS1_IMAGE:-pspsps-engine-ps1-dev:amd64}"
+disc_verify_dir="$(mktemp -d "${TMPDIR:-/tmp}/pspsps-disc-verify.XXXXXX")"
+cleanup_disc_verify() {
+    rm -rf "$disc_verify_dir"
+}
+trap cleanup_disc_verify EXIT
+"${DOCKER_CMD[@]}" run --rm --platform linux/amd64 \
+    --user "$(id -u):$(id -g)" \
+    -v "$PWD":/project \
+    -v "$disc_verify_dir":/verify \
+    --entrypoint dumpsxiso \
+    "$image" \
+    -x /verify /project/pspsps.bin >/dev/null
+require_same build-ps1/pspsps.exe "$disc_verify_dir/PSPSPS.EXE"
+require_same build-assets/COMMON.P2D "$disc_verify_dir/COMMON.P2D"
+require_same build-assets/LEVEL001.P2D "$disc_verify_dir/LEVEL001.P2D"
+disc_xa_sha256="$(sha256sum "$disc_verify_dir/ZOOMIES.XA" | awk '{print $1}')"
+read -r expected_disc_xa_sha256 expected_disc_xa_name \
+    < config/ps1/zoomies_xa_disc_expected.sha256
+if [[ "$expected_disc_xa_name" != "ZOOMIES.XA" \
+    || "$disc_xa_sha256" != "$expected_disc_xa_sha256" ]]; then
+    echo "disc XA extraction differs from approved hash: $disc_xa_sha256" >&2
+    exit 1
+fi
+rm -rf "$disc_verify_dir"
+trap - EXIT
+echo "disc contents: executable/P2D exact; XA extraction hash=$disc_xa_sha256"
+
 if [ -f build-ps1/pspsps.elf ]; then
-    # shellcheck source=./docker-common.sh
-    source scripts/docker-common.sh
-    docker_init
-    image="${PSPSPS_PS1_IMAGE:-pspsps-engine-ps1-dev:amd64}"
     size_output="$("${DOCKER_CMD[@]}" run --rm --platform linux/amd64 \
         --user "$(id -u):$(id -g)" \
         -v "$PWD":/project \

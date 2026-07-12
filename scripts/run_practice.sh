@@ -38,8 +38,9 @@ wait 60
 )
 PY
 
+./scripts/build-assets.sh
 PSPSPS_PADSCRIPT=1 ./scripts/build-ps1.sh
-./scripts/make-cd-image.sh
+./scripts/make-cd-image.sh --assets-ready
 
 # Keep the working tree's harness inputs unchanged; the built executable still
 # contains the temporary script and the newly packed image will boot into Practice.

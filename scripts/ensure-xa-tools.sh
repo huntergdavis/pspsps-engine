@@ -2,16 +2,30 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
+repo_root="$PWD"
 
 psxavenc_ref="${PSPSPS_PSXAVENC_REF:-82f3871c5fe5e82e71016a6636aba25ddddf2ca8}"
 interleaver_ref="${PSPSPS_XA_INTERLEAVER_REF:-af5aac63491fd20fca075227ffe720bd4ecc94eb}"
 
-src_root="${PSPSPS_XA_TOOL_SRC_DIR:-scratch/tool-src}"
-bin_root="${PSPSPS_XA_TOOL_BIN_DIR:-scratch/tools}"
+src_root="$(python3 - "${PSPSPS_XA_TOOL_SRC_DIR:-scratch/tool-src}" <<'PY'
+from pathlib import Path
+import sys
+print(Path(sys.argv[1]).resolve())
+PY
+)"
+bin_root="$(python3 - "${PSPSPS_XA_TOOL_BIN_DIR:-scratch/tools}" <<'PY'
+from pathlib import Path
+import sys
+print(Path(sys.argv[1]).resolve())
+PY
+)"
 psxavenc_src="$src_root/psxavenc"
 interleaver_src="$src_root/xa-interleaver"
 psxavenc_bin="$bin_root/psxavenc"
 interleaver_bin="$bin_root/xa-interleaver"
+psxavenc_patch="config/ps1/psxavenc-zero-xa-sector.patch"
+psxavenc_patch_stamp="$bin_root/.psxavenc-patch.sha256"
+psxavenc_patch_sha="$(sha256sum "$psxavenc_patch" | awk '{print $1}')"
 
 require_tool() {
     local name="$1"
@@ -56,12 +70,22 @@ require_pkg libswscale
 
 mkdir -p "$src_root" "$bin_root"
 
-if [ ! -x "$psxavenc_bin" ] || [ "${PSPSPS_REBUILD_XA_TOOLS:-0}" = "1" ]; then
+if [ ! -x "$psxavenc_bin" ] \
+    || [ "${PSPSPS_REBUILD_XA_TOOLS:-0}" = "1" ] \
+    || [ "$(cat "$psxavenc_patch_stamp" 2>/dev/null || true)" != "$psxavenc_patch_sha" ]; then
     clone_or_update "https://github.com/WonderfulToolchain/psxavenc.git" "$psxavenc_ref" "$psxavenc_src"
+    if git -C "$psxavenc_src" apply --unidiff-zero --reverse --check \
+        "$repo_root/$psxavenc_patch" >/dev/null 2>&1; then
+        : # Patch already applied in the reusable scratch checkout.
+    else
+        git -C "$psxavenc_src" apply --unidiff-zero --check "$repo_root/$psxavenc_patch"
+        git -C "$psxavenc_src" apply --unidiff-zero "$repo_root/$psxavenc_patch"
+    fi
     rm -rf "$psxavenc_src/build"
     meson setup "$psxavenc_src/build" "$psxavenc_src" --prefix "$bin_root/psxavenc-install"
     meson compile -C "$psxavenc_src/build"
     cp "$psxavenc_src/build/psxavenc" "$psxavenc_bin"
+    printf '%s\n' "$psxavenc_patch_sha" > "$psxavenc_patch_stamp"
 fi
 
 if [ ! -x "$interleaver_bin" ] || [ "${PSPSPS_REBUILD_XA_TOOLS:-0}" = "1" ]; then

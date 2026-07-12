@@ -1,5 +1,10 @@
 cmake_minimum_required(VERSION 3.21)
 
+file(STRINGS "${CMAKE_CURRENT_LIST_DIR}/VERSION" PSPSPS_PROJECT_VERSION LIMIT_COUNT 1)
+if(NOT PSPSPS_PROJECT_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+$")
+    message(FATAL_ERROR "VERSION must contain one X.Y.Z version")
+endif()
+
 if(PSPSPS_BUILD_PS1)
     if(NOT DEFINED ENV{PSN00BSDK})
         message(FATAL_ERROR "PSN00BSDK environment variable not set")
@@ -8,7 +13,7 @@ if(PSPSPS_BUILD_PS1)
     include(sdk)
 endif()
 
-project(pspsps_engine LANGUAGES C VERSION 0.1.0)
+project(pspsps_engine LANGUAGES C VERSION "${PSPSPS_PROJECT_VERSION}")
 
 set(CMAKE_C_STANDARD 99)
 set(CMAKE_C_STANDARD_REQUIRED ON)

@@ -1,0 +1,6 @@
+diff --git a/psxavenc/filefmt.c b/psxavenc/filefmt.c
+--- a/psxavenc/filefmt.c
++++ b/psxavenc/filefmt.c
+@@ -183 +183 @@ void encode_file_xa(const args_t *args, decoder_t *decoder, FILE *output) {
+-		uint8_t sector[PSX_CDROM_SECTOR_SIZE];
++		uint8_t sector[PSX_CDROM_SECTOR_SIZE] = {0};

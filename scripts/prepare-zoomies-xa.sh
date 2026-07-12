@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 repo_root="$PWD"
 
 source_dir="${ZOOMIES_XA_SOURCE_DIR:-scratch/zoomies_music_work/remapped_inverse_fidelity_audition_16bit}"
+source_hashes="config/ps1/zoomies_xa_sources.sha256"
 out_dir="${ZOOMIES_XA_OUT_DIR:-build-assets/music/xa}"
 loop_seconds="${ZOOMIES_XA_LOOP_SECONDS:-168}"
 file_number="${ZOOMIES_XA_FILE_NUMBER:-1}"
@@ -30,6 +31,8 @@ if [ ! -d "$source_dir" ]; then
     exit 1
 fi
 
+(cd "$source_dir" && sha256sum --check "$repo_root/$source_hashes")
+
 ./scripts/ensure-xa-tools.sh
 
 psxavenc="${PSPSPS_XA_TOOL_BIN_DIR:-scratch/tools}/psxavenc"
@@ -50,7 +53,7 @@ tracks=(
 manifest_csv="$tmp_dir/zoomies_xa_interleave.csv"
 manifest_tsv="$out_dir/MANIFEST.tsv"
 : > "$manifest_csv"
-printf "xa_file\txa_channel\tgraphics_level\tslug\ttitle\tloop_seconds\txa_bytes\txa_sha256\tfile\n" > "$manifest_tsv"
+printf "xa_file\txa_channel\tgraphics_level\tslug\ttitle\tloop_seconds\tsample_rate\tinterleave_stride\txa_bytes\txa_sha256\tfile\n" > "$manifest_tsv"
 
 for spec in "${tracks[@]}"; do
     IFS='|' read -r channel gfx slug title source_name <<< "$spec"
@@ -93,8 +96,9 @@ for spec in "${tracks[@]}"; do
     printf "1,xa,%s,20,%s,%s\n" "$xa_name" "$file_number" "$channel" >> "$manifest_csv"
     xa_bytes="$(wc -c < "$xa_path")"
     xa_sha="$(sha256sum "$xa_path" | awk '{ print $1 }')"
-    printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n" \
-        "$file_number" "$channel" "$gfx" "$slug" "$title" "$loop_seconds" "$xa_bytes" "$xa_sha" "$xa_name" >> "$manifest_tsv"
+    printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n" \
+        "$file_number" "$channel" "$gfx" "$slug" "$title" "$loop_seconds" \
+        "$sample_rate" "$stride" "$xa_bytes" "$xa_sha" "$xa_name" >> "$manifest_tsv"
 done
 
 (cd "$tmp_dir" && "$repo_root/$interleaver" "$(basename "$manifest_csv")" "$stride" 2336 ZOOMIES.XA)
@@ -102,8 +106,8 @@ done
 mv "$tmp_dir/ZOOMIES.XA" "$out_dir/ZOOMIES.XA"
 xa_bytes="$(wc -c < "$out_dir/ZOOMIES.XA")"
 xa_sha="$(sha256sum "$out_dir/ZOOMIES.XA" | awk '{ print $1 }')"
-printf "mixed\tmixed\tmixed\tinterleaved\tZOOMIES.XA\t%s\t%s\t%s\tZOOMIES.XA\n" \
-    "$loop_seconds" "$xa_bytes" "$xa_sha" >> "$manifest_tsv"
+printf "mixed\tmixed\tmixed\tinterleaved\tZOOMIES.XA\t%s\t%s\t%s\t%s\t%s\tZOOMIES.XA\n" \
+    "$loop_seconds" "$sample_rate" "$stride" "$xa_bytes" "$xa_sha" >> "$manifest_tsv"
 
 rm -rf "$tmp_dir"
 
