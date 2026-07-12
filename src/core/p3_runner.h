@@ -127,7 +127,8 @@ typedef struct P3Runner {
     int32_t loop_shift;    /* total px wrapped so far; added back for the parallax
                             * backdrop so it scrolls continuously across wraps */
     int32_t camera_x;      /* px, never backtracks */
-    /* one-shot event flags for this tick (renderer/audio/fx consume them) */
+    /* One-shot event flags for this tick. Hit/heal assert only when fidelity
+     * actually changes. */
     uint8_t event_hit;
     uint8_t event_heal;
     uint8_t event_jumped;
@@ -146,7 +147,7 @@ typedef struct P3RunInput {
 void p3_runner_init(P3Runner *r, uint64_t seed, P3RunDifficulty difficulty);
 
 /* Reset the runner onto the bespoke tutorial "level 1": a flat, fall-free intro
- * with 4 power-down hazards then 4 power-up steaks (all spaced past the i-frame
+ * with 3 power-down hazards then 3 power-up steaks (all spaced past the i-frame
  * window), then a short jumping section, then a solid finish. Non-lethal to
  * hazards (practice mode) so all four fidelity tiers can be walked down and back
  * up before any jump. Difficulty sets the auto-run speed ramp. */

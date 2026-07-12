@@ -1,7 +1,8 @@
 # Zoomies music plan
 
-Status: research record plus approved direction. CDDA playback is proven but
-too slow to switch tracks; the active implementation path is interleaved CD-XA.
+Status: superseded soundtrack research. The active four-era selection and
+rights record are in `docs/ZOOMIES_DECADE_SOUNDTRACK_PLAN.md` and
+`docs/MUSIC_CREDITS.md`. CD-XA remains the active playback architecture.
 
 Date researched: 2026-07-08.
 

@@ -1,7 +1,7 @@
 # Zoomies decade soundtrack plan
 
-Status: candidate research and local auditions only. No runtime music mapping has
-been changed by this document.
+Status: soundtrack selected and in implementation. The full audition library is
+preserved under `research/audio/decade_soundtrack/`.
 
 ## Direction
 
@@ -12,7 +12,7 @@ The four health/fidelity levels should have four unmistakable musical eras:
 | 1 | 1950s monochrome television | Up-tempo malt-shop rock and roll / rockabilly |
 | 2 | 1980s color CRT | Synthwave, DX7-style synths, gated/electronic drums |
 | 3 | Early-2000s LCD | Bright tracker/chiptune/electronica with a game-console feel |
-| 4 | Modern real world | Full-band or cinematic modern chase music |
+| 4 | Modern real world | Contemporary dubstep/electronica chase music |
 
 The current ragtime set remains a strong match for the monochrome presentation,
 but it does not distinguish the later decades. Actual commercial recordings
@@ -138,24 +138,22 @@ commercial record from the decade.
 - Fit: its rooftop-chase brief is extremely close to Zoomies, but the common
   stream must be at least 235 seconds to preserve the whole song.
 
-## Recommended first audition set
+## Approved soundtrack
 
 1. Level 1: `Malt Shop Bop`
 2. Level 2: `Cyber Runner`
-3. Level 3: `Elevate`
-4. Level 4: `Rock Theme 3`
+3. Level 3: `Shiny Tech`
+4. Level 4: `Jump, Slide, Race!`
 
-This set has one CC BY 4.0 track and three CC0 tracks. Every complete song fits
-inside the current 168-second channel duration. It is the lowest-risk set for a
-fast in-game audition, but it is not approved until all four have been heard
-against gameplay.
+The selected set has three CC BY 4.0 tracks and one CC0 track. Exact credit,
+source hashes, licenses, and modification notices are maintained in
+`docs/MUSIC_CREDITS.md`.
 
 ## XA arrangement requirement
 
-The current encoder uses `-stream_loop -1 -t 168`. For a song shorter than 168
-seconds, that starts a second play and then cuts it at the common stream end.
-That is not an acceptable final arrangement and can make the soundtrack feel
-broken even when channel switching itself is correct.
+The old encoder used `-stream_loop -1 -t 168`, which cut partial replays and was
+not an acceptable arrangement. The approved build uses a 256-second common
+timeline and preserves every complete source song before an authored extension.
 
 For each approved song:
 
@@ -170,17 +168,6 @@ For each approved song:
 7. Independently audit the health-to-fidelity mapping and the full-health edge
    case before calling the audio fix complete.
 
-If none of these tracks survives gameplay audition, commission four original
-168-second seamless arrangements. That is the cleanest way to guarantee four
-distinct eras, full-song playback, exact loop boundaries, and worldwide rights.
-
-## Approval sequence
-
-1. Audition the local candidates outside the game.
-2. Pick one track per level.
-3. Archive the exact source page/license and contact each CC0 uploader to
-   confirm ownership/no uncleared samples before shipping.
-4. Produce exact-duration lossless masters and update source hashes.
-5. Replace the XA mapping in one isolated audio commit.
-6. Test live fidelity changes, staying in each tier through at least one full
-   stream loop.
+Before a public commercial release, contact the selected uploaders to confirm
+ownership, uncleared-sample status, and Content ID policy, then retain replies
+with the rights record.

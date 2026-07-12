@@ -79,6 +79,7 @@ done
 for command in awk cmake ctest ffmpeg ffprobe git gh grep python3 sha256sum; do
     command -v "$command" >/dev/null 2>&1 || die "missing required command: $command"
 done
+git lfs version >/dev/null 2>&1 || die "missing required command: git lfs"
 
 cd "$PROJECT_DIR"
 
@@ -150,6 +151,7 @@ echo "  channel: $RELEASE_MODE"
 CURRENT_BRANCH="$(git symbolic-ref --quiet --short HEAD)" \
     || die "releases require a branch, not detached HEAD"
 REQUIRED_BRANCH="${PSPSPS_RELEASE_BRANCH:-zoomies-port}"
+RELEASE_MAIN_BRANCH="${PSPSPS_RELEASE_MAIN_BRANCH:-main}"
 [[ "$CURRENT_BRANCH" = "$REQUIRED_BRANCH" ]] \
     || die "release branch must be $REQUIRED_BRANCH (set PSPSPS_RELEASE_BRANCH to override)"
 UPSTREAM="$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null)" \
@@ -157,10 +159,12 @@ UPSTREAM="$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev
 [[ "$UPSTREAM" = "origin/$CURRENT_BRANCH" ]] \
     || die "expected upstream origin/$CURRENT_BRANCH, got $UPSTREAM"
 
-git fetch --quiet origin "$CURRENT_BRANCH" --tags
+git fetch --quiet origin "$CURRENT_BRANCH" "$RELEASE_MAIN_BRANCH" --tags
 read -r AHEAD BEHIND < <(git rev-list --left-right --count "$UPSTREAM...HEAD")
 [[ "$AHEAD" = "0" && "$BEHIND" = "0" ]] \
     || die "$CURRENT_BRANCH is not synchronized with $UPSTREAM (remote=$AHEAD local=$BEHIND)"
+git merge-base --is-ancestor "origin/$RELEASE_MAIN_BRANCH" HEAD \
+    || die "origin/$RELEASE_MAIN_BRANCH has changes not present on $CURRENT_BRANCH; merge main before releasing"
 
 git rev-parse --verify "refs/tags/$TAG_NAME" >/dev/null 2>&1 \
     && die "local tag already exists: $TAG_NAME"
@@ -180,26 +184,41 @@ import sys
 print(Path(sys.argv[1]).resolve())
 PY
 )"
-XA_SOURCE_DIR="$(python3 - "${ZOOMIES_XA_SOURCE_DIR:-scratch/zoomies_music_work/remapped_inverse_fidelity_audition_16bit}" <<'PY'
-from pathlib import Path
-import sys
-print(Path(sys.argv[1]).resolve())
-PY
-)"
+SOUNDTRACK_ARCHIVE_REL="research/audio/decade_soundtrack"
+SOUNDTRACK_SOURCE_DIR="$PROJECT_DIR/$SOUNDTRACK_ARCHIVE_REL/sources"
 [[ -d "$SCAMPER_ROOT" ]] || die "missing asset source tree: $SCAMPER_ROOT"
-[[ -d "$XA_SOURCE_DIR" ]] || die "missing Zoomies XA masters: $XA_SOURCE_DIR"
-for master in \
-    gfx_level_4_full_color_no_hiss__solace.wav \
-    gfx_level_3_blocky_pixels_light_hiss__porcupine_rag.wav \
-    gfx_level_2_color_text_more_hiss__black_and_white_rag.wav \
-    gfx_level_1_bw_text_most_hiss__kitten_on_the_keys.wav; do
-    [[ -s "$XA_SOURCE_DIR/$master" ]] || die "missing Zoomies XA master: $XA_SOURCE_DIR/$master"
-done
+[[ -d "$SOUNDTRACK_SOURCE_DIR" ]] || die "missing Zoomies soundtrack sources: $SOUNDTRACK_SOURCE_DIR"
 
 (cd "$SCAMPER_ROOT" && sha256sum --check "$PROJECT_DIR/config/ps1/scamper_asset_sources.sha256") \
     || die "Scamper asset sources do not match their approved hashes"
-(cd "$XA_SOURCE_DIR" && sha256sum --check "$PROJECT_DIR/config/ps1/zoomies_xa_sources.sha256") \
-    || die "Zoomies XA masters do not match their approved hashes"
+(cd "$SOUNDTRACK_SOURCE_DIR" && sha256sum --check "$PROJECT_DIR/config/ps1/zoomies_soundtrack_sources.sha256") \
+    || die "Zoomies soundtrack sources do not match their approved hashes"
+ARCHIVE_METADATA=(
+    .gitattributes
+    "$SOUNDTRACK_ARCHIVE_REL/README.md"
+    "$SOUNDTRACK_ARCHIVE_REL/ATTRIBUTION.md"
+    "$SOUNDTRACK_ARCHIVE_REL/SOURCES.tsv"
+    "$SOUNDTRACK_ARCHIVE_REL/playlists/LEVEL4_MODERN_AUDITIONS.m3u"
+    "$SOUNDTRACK_ARCHIVE_REL/playlists/LOCKED_LEVELS_1_TO_3.m3u"
+    "$SOUNDTRACK_ARCHIVE_REL/playlists/RECOMMENDED_AUDITION.m3u"
+)
+for archive_path in "${ARCHIVE_METADATA[@]}"; do
+    git ls-files --error-unmatch -- "$archive_path" >/dev/null 2>&1 \
+        || die "soundtrack archive metadata is not tracked: $archive_path"
+done
+while IFS=$'\t' read -r source_rel expected_sha; do
+    source_path="$SOUNDTRACK_ARCHIVE_REL/$source_rel"
+    git ls-files --error-unmatch -- "$source_path" >/dev/null 2>&1 \
+        || die "soundtrack research source is not tracked: $source_path"
+    [[ "$(git check-attr filter -- "$source_path")" = "$source_path: filter: lfs" ]] \
+        || die "soundtrack research source is not tracked by Git LFS: $source_path"
+    git cat-file -p "HEAD:$source_path" | grep -Fqx 'version https://git-lfs.github.com/spec/v1' \
+        || die "soundtrack research source is not stored as an LFS pointer in HEAD: $source_path"
+    [[ "$(sha256sum "$source_path" | awk '{print $1}')" = "$expected_sha" ]] \
+        || die "soundtrack research source hash mismatch: $source_path"
+done < <(awk -F '\t' 'NR > 1 { print $2 "\t" $8 }' "$SOUNDTRACK_ARCHIVE_REL/SOURCES.tsv")
+git -c lfs.fetchexclude= lfs fsck --objects --pointers HEAD \
+    || die "Git LFS objects failed integrity checks"
 SCAMPER_COMMIT="$(git -C "$SCAMPER_ROOT" rev-parse HEAD 2>/dev/null)" \
     || die "Scamper asset source must be a git checkout"
 
@@ -216,13 +235,15 @@ export PSPSPS_PS1_IMAGE="$PS1_IMAGE_TAG"
 export PSPSPS_SCAMPER_ROOT="$SCAMPER_ROOT"
 export PSPSPS_PSXAVENC_REF="82f3871c5fe5e82e71016a6636aba25ddddf2ca8"
 export PSPSPS_XA_INTERLEAVER_REF="af5aac63491fd20fca075227ffe720bd4ecc94eb"
+export PSPSPS_VGMSTREAM_REF="79fda53d6887e4a3dfe962c65c2e9291792da2fc"
 export PSPSPS_XA_TOOL_BIN_DIR="scratch/tools"
 export PSPSPS_XA_TOOL_SRC_DIR="scratch/tool-src"
 export ZOOMIES_XA_FILE_NUMBER=1
-export ZOOMIES_XA_LOOP_SECONDS=168
+export ZOOMIES_SOUNDTRACK_SOURCE_DIR="$SOUNDTRACK_SOURCE_DIR"
+export ZOOMIES_XA_BITS_PER_SAMPLE=8
+export ZOOMIES_XA_LOOP_SECONDS=256
 export ZOOMIES_XA_OUT_DIR="$PROJECT_DIR/build-assets/music/xa"
 export ZOOMIES_XA_SAMPLE_RATE=37800
-export ZOOMIES_XA_SOURCE_DIR="$XA_SOURCE_DIR"
 export ZOOMIES_XA_STRIDE=4
 
 # shellcheck source=./docker-common.sh
@@ -240,6 +261,7 @@ export PSPSPS_REBUILD_XA_TOOLS=1
 export PSPSPS_REBUILD_XA_TOOLS=0
 PSXAVENC_SHA256="$(sha256sum scratch/tools/psxavenc | awk '{print $1}')"
 XA_INTERLEAVER_SHA256="$(sha256sum scratch/tools/xa-interleaver | awk '{print $1}')"
+VGMSTREAM_SHA256="$(sha256sum scratch/tools/vgmstream-cli | awk '{print $1}')"
 
 ORIGINAL_HEAD="$(git rev-parse HEAD)"
 ROLLBACK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/pspsps-release.XXXXXX")"
@@ -399,12 +421,29 @@ git commit -m "release: $TAG_NAME - $RELEASE_MESSAGE"
 git tag -a "$TAG_NAME" -m "$RELEASE_MESSAGE" HEAD
 
 echo
-echo "=== Step 5: Atomically pushing branch and tag ==="
-git push --atomic origin "$CURRENT_BRANCH" "$TAG_NAME"
-
 RELEASE_COMMIT="$(git rev-parse HEAD)"
+echo "=== Step 5: Atomically pushing release branch, main, and tag ==="
+git -c lfs.fetchexclude= lfs fsck --objects --pointers "$RELEASE_COMMIT" \
+    || die "release commit Git LFS objects failed integrity checks"
+git lfs push origin "$RELEASE_COMMIT" \
+    || die "failed to upload release commit Git LFS objects"
+PUSH_REFS=(
+    "$RELEASE_COMMIT:refs/heads/$CURRENT_BRANCH"
+    "refs/tags/$TAG_NAME:refs/tags/$TAG_NAME"
+)
+if [[ "$RELEASE_MAIN_BRANCH" != "$CURRENT_BRANCH" ]]; then
+    PUSH_REFS+=("$RELEASE_COMMIT:refs/heads/$RELEASE_MAIN_BRANCH")
+fi
+git push --atomic origin "${PUSH_REFS[@]}"
+git fetch --quiet origin "$CURRENT_BRANCH" "$RELEASE_MAIN_BRANCH"
+[[ "$(git rev-parse "origin/$CURRENT_BRANCH")" = "$RELEASE_COMMIT" ]] \
+    || die "origin/$CURRENT_BRANCH did not reach release commit $RELEASE_COMMIT"
+[[ "$(git rev-parse "origin/$RELEASE_MAIN_BRANCH")" = "$RELEASE_COMMIT" ]] \
+    || die "origin/$RELEASE_MAIN_BRANCH did not reach release commit $RELEASE_COMMIT"
+
 SCAMPER_SOURCE_MANIFEST_SHA256="$(sha256sum config/ps1/scamper_asset_sources.sha256 | awk '{print $1}')"
 XA_SOURCE_MANIFEST_SHA256="$(sha256sum config/ps1/zoomies_xa_sources.sha256 | awk '{print $1}')"
+SOUNDTRACK_SOURCE_MANIFEST_SHA256="$(sha256sum config/ps1/zoomies_soundtrack_sources.sha256 | awk '{print $1}')"
 XA_EXPECTED_MANIFEST_SHA256="$(sha256sum config/ps1/zoomies_xa_expected.sha256 | awk '{print $1}')"
 XA_DISC_EXPECTED_MANIFEST_SHA256="$(sha256sum config/ps1/zoomies_xa_disc_expected.sha256 | awk '{print $1}')"
 cat > "$STAGING_DIR/BUILDINFO.txt" <<EOF
@@ -413,6 +452,7 @@ version=$NEW_VERSION
 tag=$TAG_NAME
 commit=$RELEASE_COMMIT
 branch=$CURRENT_BRANCH
+main_branch=$RELEASE_MAIN_BRANCH
 release_date=$RELEASE_DATE
 pspsps_exe_sha256=$SHA256_EXE
 ps1_image_tag=$PS1_IMAGE_TAG
@@ -420,13 +460,17 @@ ps1_image_id=$PS1_IMAGE_ID
 scamper_commit=$SCAMPER_COMMIT
 scamper_source_manifest_sha256=$SCAMPER_SOURCE_MANIFEST_SHA256
 xa_source_manifest_sha256=$XA_SOURCE_MANIFEST_SHA256
+soundtrack_source_manifest_sha256=$SOUNDTRACK_SOURCE_MANIFEST_SHA256
 xa_expected_manifest_sha256=$XA_EXPECTED_MANIFEST_SHA256
 xa_disc_expected_manifest_sha256=$XA_DISC_EXPECTED_MANIFEST_SHA256
 psxavenc_ref=$PSPSPS_PSXAVENC_REF
 psxavenc_sha256=$PSXAVENC_SHA256
 xa_interleaver_ref=$PSPSPS_XA_INTERLEAVER_REF
 xa_interleaver_sha256=$XA_INTERLEAVER_SHA256
+vgmstream_ref=$PSPSPS_VGMSTREAM_REF
+vgmstream_sha256=$VGMSTREAM_SHA256
 xa_sample_rate=$ZOOMIES_XA_SAMPLE_RATE
+xa_bits_per_sample=$ZOOMIES_XA_BITS_PER_SAMPLE
 xa_interleave_stride=$ZOOMIES_XA_STRIDE
 xa_loop_seconds=$ZOOMIES_XA_LOOP_SECONDS
 EOF
@@ -496,6 +540,7 @@ EXPECTED_PRERELEASE=false
 [[ "$RELEASE_MODE" = "prerelease" ]] && EXPECTED_PRERELEASE=true
 [[ "$FINAL_PRERELEASE" = "$EXPECTED_PRERELEASE" ]] \
     || die "GitHub Release channel does not match $RELEASE_MODE"
+
 echo
 echo "Release complete"
 echo "  version: $NEW_VERSION"

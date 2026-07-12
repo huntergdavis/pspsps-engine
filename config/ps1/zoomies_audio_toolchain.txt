@@ -1,0 +1,3 @@
+ffmpeg_version=ffmpeg version 8.0.1-3ubuntu2 Copyright (c) 2000-2025 the FFmpeg developers
+ffmpeg_sha256=bdf6aabffdba7411edff8d36c389d695257fcdf823d196020176e117612862f6
+ffprobe_sha256=a6dac1e9e8631e04075d06854cc4069308aec279bb04683b4a0bca5e4f54b2fe

@@ -59,6 +59,12 @@ require_file build-assets/COMMON.P2D
 require_file build-assets/LEVEL001.P2D
 require_file build-assets/music/xa/ZOOMIES.XA
 require_file build-assets/music/xa/MANIFEST.tsv
+require_file build-assets/music/masters/MASTERING.tsv
+require_file build-assets/music/masters/TOOLCHAIN.txt
+require_file build-assets/music/masters/gfx_level_1_1950s__malt_shop_bop.wav
+require_file build-assets/music/masters/gfx_level_2_1980s__cyber_runner.wav
+require_file build-assets/music/masters/gfx_level_3_2000s__shiny_tech.wav
+require_file build-assets/music/masters/gfx_level_4_modern__jump_slide_race.wav
 require_file build-assets/p2d_bundles_manifest.json
 require_file build-assets/ps1_resident_sfx_manifest.json
 require_file assets/raw/audio/resident_sfx.json
@@ -71,6 +77,8 @@ require_file tests/goldens/p2d_bundles_manifest.json
 require_file tests/goldens/ps1_resident_sfx_manifest.json
 require_file VERSION
 require_file config/ps1/zoomies_xa_sources.sha256
+require_file config/ps1/zoomies_soundtrack_sources.sha256
+require_file config/ps1/zoomies_audio_toolchain.txt
 require_file config/ps1/zoomies_xa_expected.sha256
 require_file config/ps1/zoomies_xa_disc_expected.sha256
 require_file config/ps1/scamper_asset_sources.sha256
@@ -178,57 +186,14 @@ if version.encode("ascii") not in exe:
 print(f"project version: {version}")
 PY
 
-python3 - <<'PY'
-import csv
-import hashlib
-from pathlib import Path
+./scripts/validate-zoomies-xa.py
 
-manifest_path = Path("build-assets/music/xa/MANIFEST.tsv")
-with manifest_path.open(encoding="utf-8", newline="") as handle:
-    rows = list(csv.DictReader(handle, delimiter="\t"))
-
-expected = [
-    ("1", "0", "4", "full_color_no_hiss", "Solace"),
-    ("1", "1", "3", "blocky_pixels_light_hiss", "Porcupine Rag"),
-    ("1", "2", "2", "color_text_more_hiss", "Black and White Rag"),
-    ("1", "3", "1", "bw_text_most_hiss", "Kitten on the Keys"),
-]
-if len(rows) != 5:
-    raise SystemExit(f"Zoomies XA manifest has {len(rows)} rows, expected 5")
-for row, values in zip(rows[:4], expected):
-    actual = tuple(row[key] for key in (
-        "xa_file", "xa_channel", "graphics_level", "slug", "title"
-    ))
-    if (
-        actual != values
-        or row["loop_seconds"] != "168"
-        or row["sample_rate"] != "37800"
-        or row["interleave_stride"] != "4"
-    ):
-        raise SystemExit(f"Zoomies XA channel mapping mismatch: {row}")
-
-mixed = rows[4]
-xa_path = Path("build-assets/music/xa/ZOOMIES.XA")
-xa_bytes = xa_path.stat().st_size
-xa_sha256 = hashlib.sha256(xa_path.read_bytes()).hexdigest()
-expected_sha256, expected_name = Path(
-    "config/ps1/zoomies_xa_expected.sha256"
-).read_text(encoding="utf-8").split()
-if (
-    mixed["xa_file"] != "mixed"
-    or mixed["slug"] != "interleaved"
-    or mixed["file"] != "ZOOMIES.XA"
-    or mixed["loop_seconds"] != "168"
-    or mixed["sample_rate"] != "37800"
-    or mixed["interleave_stride"] != "4"
-    or int(mixed["xa_bytes"]) != xa_bytes
-    or mixed["xa_sha256"] != xa_sha256
-    or expected_name != "ZOOMIES.XA"
-    or expected_sha256 != xa_sha256
-):
-    raise SystemExit("interleaved Zoomies XA manifest entry does not match ZOOMIES.XA")
-print(f"zoomies xa: channels=4 loop=168s bytes={xa_bytes} sha256={xa_sha256}")
-PY
+read -r expected_xa_sha256 expected_xa_name < config/ps1/zoomies_xa_expected.sha256
+actual_xa_sha256="$(sha256sum build-assets/music/xa/ZOOMIES.XA | awk '{print $1}')"
+if [[ "$expected_xa_name" != "ZOOMIES.XA" || "$expected_xa_sha256" != "$actual_xa_sha256" ]]; then
+    echo "interleaved Zoomies XA differs from approved hash: $actual_xa_sha256" >&2
+    exit 1
+fi
 
 if [ -f build-ps1/pspsps.elf ]; then
     require_file build-ps1/pspsps.elf
@@ -247,10 +212,13 @@ if [ -f build-ps1/pspsps.map ]; then
     require_text "p3_runner_build_render_list" build-ps1/pspsps.map
     require_text "p3_render_push_text" build-ps1/pspsps.map
     require_text "p3_ps1_cd_init" build-ps1/pspsps.map
-    require_text "p3_ps1_cd_wait_idle" build-ps1/pspsps.map
     require_text "p3_ps1_music_init" build-ps1/pspsps.map
     require_text "p3_ps1_music_update_for_fidelity" build-ps1/pspsps.map
+    require_text "p3_ps1_music_fidelity_for_shell_state" build-ps1/pspsps.map
+    require_text "checked_command" build-ps1/pspsps.map
     require_text "music_ready_callback" build-ps1/pspsps.map
+    require_text "music_autopause_callback" build-ps1/pspsps.map
+    require_text "p3_ps1_music_restart_latches" build-ps1/pspsps.map
     require_text "p3_audio_sfx_id_for_slot" build-ps1/pspsps.map
     require_text "p3_ps1_audio_init" build-ps1/pspsps.map
     require_text "p3_ps1_audio_upload" build-ps1/pspsps.map
@@ -433,6 +401,35 @@ trap cleanup_disc_verify EXIT
 require_same build-ps1/pspsps.exe "$disc_verify_dir/PSPSPS.EXE"
 require_same build-assets/COMMON.P2D "$disc_verify_dir/COMMON.P2D"
 require_same build-assets/LEVEL001.P2D "$disc_verify_dir/LEVEL001.P2D"
+python3 - build-assets/music/xa/ZOOMIES.XA "$disc_verify_dir/ZOOMIES.XA" <<'PY'
+from pathlib import Path
+import sys
+
+sector_bytes = 2336
+audio_sectors = 4 * 9600
+sentinel_sectors = 4 * 20
+form1_protected_offset = 2056
+
+source = Path(sys.argv[1]).read_bytes()
+disc = Path(sys.argv[2]).read_bytes()
+expected_size = (audio_sectors + sentinel_sectors) * sector_bytes
+if len(source) != expected_size or len(disc) != expected_size:
+    raise SystemExit(
+        f"disc XA size mismatch: source={len(source)} disc={len(disc)} expected={expected_size}"
+    )
+audio_bytes = audio_sectors * sector_bytes
+if source[:audio_bytes] != disc[:audio_bytes]:
+    raise SystemExit("disc XA audio sectors differ from the validated build output")
+for sector in range(audio_sectors, audio_sectors + sentinel_sectors):
+    start = sector * sector_bytes
+    protected_end = start + form1_protected_offset
+    if source[start:protected_end] != disc[start:protected_end]:
+        raise SystemExit(f"disc XA sentinel content differs at sector {sector}")
+print(
+    "disc XA structure: 38400 audio sectors exact; "
+    "80 sentinel sectors differ only in generated Form-1 protection bytes"
+)
+PY
 disc_xa_sha256="$(sha256sum "$disc_verify_dir/ZOOMIES.XA" | awk '{print $1}')"
 read -r expected_disc_xa_sha256 expected_disc_xa_name \
     < config/ps1/zoomies_xa_disc_expected.sha256

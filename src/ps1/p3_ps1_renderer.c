@@ -134,6 +134,7 @@ static const char *glyph_rows(char ch)
     case '/': return "001001010100100";
     case '-': return "000000111000000";
     case ':': return "000010000010000";
+    case '.': return "000000000000010";
     default: return 0;
     }
 }

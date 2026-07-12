@@ -50,7 +50,7 @@ int main(void)
         p3_runner_shell_step(&shell, &input);
         p3_ps1_music_update_for_fidelity(
             &music,
-            (shell.state == P3RS_PLAYING || shell.state == P3RS_PAUSED) ? shell.runner.fidelity : P3_RUN_MAX_FIDELITY
+            p3_ps1_music_fidelity_for_shell_state(shell.state, shell.runner.fidelity)
         );
         p3_runner_shell_build_render_list(&shell, &render_list, renderer.frame_counter);
         p3_ps1_renderer_render(&renderer, &render_list);

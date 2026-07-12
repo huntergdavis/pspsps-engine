@@ -348,7 +348,7 @@ static void test_render_list(void)
     }
 }
 
-/* The practice area: flat (no falls), 4 power-downs then 4 power-ups, non-lethal,
+/* The practice area: flat (no falls), 3 power-downs then 3 power-ups, non-lethal,
  * looping endlessly and seamlessly. */
 static void test_practice(void)
 {
@@ -364,8 +364,8 @@ static void test_practice(void)
     p3_runner_init_level1(&r, P3_RUN_STANDARD);
     EXPECT_TRUE(r.practice == 1u);
     EXPECT_TRUE(r.loop == 1u);
-    EXPECT_TRUE(r.course.obstacle_count == 4u); /* 4 power-downs */
-    EXPECT_TRUE(r.course.treat_count == 4u);    /* 4 power-ups */
+    EXPECT_TRUE(r.course.obstacle_count == 3u); /* 3 power-downs */
+    EXPECT_TRUE(r.course.treat_count == 3u);    /* 3 power-ups */
     EXPECT_TRUE(r.course.bird_count == 0u);
 
     /* Flat throughout — no gaps means no falls. */
@@ -395,7 +395,7 @@ static void test_practice(void)
     EXPECT_TRUE(healed_back);                   /* power-ups restore */
     EXPECT_TRUE(r.outcome == P3_RUN_RUNNING);   /* endless: never FELL or MAXED */
 
-    /* The fixed practice pace must let all 4 power-downs register (reach tier 1)
+    /* The fixed practice pace must let all 3 power-downs register (reach tier 1)
      * at EVERY difficulty, including Frantic (the ramping speed used to skip
      * hazards inside the i-frame window there). */
     {
@@ -416,6 +416,86 @@ static void test_practice(void)
     }
 }
 
+/* Practice emits one event per real tier transition, and nothing at either
+ * clamped boundary. These event flags directly drive fidelity-dependent FX. */
+static void test_practice_fidelity_boundaries(void)
+{
+    P3Runner r;
+    P3RunInput in;
+    uint8_t damage_tiers[4] = {0u};
+    uint8_t heal_tiers[4] = {0u};
+    int damage_count = 0;
+    int heal_count = 0;
+    int i;
+
+    p3_runner_init_level1(&r, P3_RUN_STANDARD);
+    set_input(&in, 0, 0, 0);
+    for (i = 0; i < 3000 && r.loop_shift == 0; i++) {
+        p3_runner_step(&r, &in);
+        if (r.event_hit) {
+            if (damage_count < (int)(sizeof(damage_tiers) / sizeof(damage_tiers[0]))) {
+                damage_tiers[damage_count] = r.fidelity;
+            }
+            damage_count++;
+        }
+        if (r.event_heal) {
+            if (heal_count < (int)(sizeof(heal_tiers) / sizeof(heal_tiers[0]))) {
+                heal_tiers[heal_count] = r.fidelity;
+            }
+            heal_count++;
+        }
+    }
+
+    EXPECT_TRUE(r.loop_shift != 0);
+    EXPECT_TRUE(damage_count == 3);
+    EXPECT_TRUE(damage_tiers[0] == 3u);
+    EXPECT_TRUE(damage_tiers[1] == 2u);
+    EXPECT_TRUE(damage_tiers[2] == 1u);
+    EXPECT_TRUE(heal_count == 3);
+    EXPECT_TRUE(heal_tiers[0] == 2u);
+    EXPECT_TRUE(heal_tiers[1] == 3u);
+    EXPECT_TRUE(heal_tiers[2] == 4u);
+
+    /* A practice hazard touching tier 1 cannot change fidelity. */
+    p3_runner_init_level1(&r, P3_RUN_STANDARD);
+    r.course.obstacle_count = 1u;
+    r.course.treat_count = 0u;
+    r.course.bird_count = 0u;
+    r.fidelity = 1u;
+    r.invuln = 0u;
+    r.course.obstacles[0].x = r.player.x;
+    r.course.obstacles[0].y = r.player.y;
+    r.course.obstacles[0].w = P3_RUN_PLAYER_W;
+    r.course.obstacles[0].h = P3_RUN_PLAYER_H;
+    p3_runner_step(&r, &in);
+    EXPECT_TRUE(r.fidelity == 1u);
+    EXPECT_TRUE(r.event_hit == 0u);
+    EXPECT_TRUE(r.invuln == 0u);
+
+    /* A treat touching tier 4 is consumed and still wins collision priority,
+     * but it is not a heal transition. */
+    p3_runner_init_level1(&r, P3_RUN_STANDARD);
+    r.course.obstacle_count = 1u;
+    r.course.treat_count = 1u;
+    r.course.bird_count = 0u;
+    r.fidelity = P3_RUN_MAX_FIDELITY;
+    r.invuln = 0u;
+    r.course.obstacles[0].x = r.player.x;
+    r.course.obstacles[0].y = r.player.y;
+    r.course.obstacles[0].w = P3_RUN_PLAYER_W;
+    r.course.obstacles[0].h = P3_RUN_PLAYER_H;
+    r.course.treats[0].x = r.player.x;
+    r.course.treats[0].y = r.player.y;
+    r.course.treats[0].w = P3_RUN_PLAYER_W;
+    r.course.treats[0].h = P3_RUN_PLAYER_H;
+    r.course.treats[0].taken = 0u;
+    p3_runner_step(&r, &in);
+    EXPECT_TRUE(r.fidelity == P3_RUN_MAX_FIDELITY);
+    EXPECT_TRUE(r.event_heal == 0u);
+    EXPECT_TRUE(r.event_hit == 0u);
+    EXPECT_TRUE(r.course.treats[0].taken == 1u);
+}
+
 /* The front-end state machine: title -> menu -> options / play -> pause ->
  * result, plus high-score recording and non-overflowing UI render lists. */
 static void shell_input(P3Input *in, uint32_t p)
@@ -433,7 +513,7 @@ static void test_shell(void)
     P3RunDifficulty d0;
     int i;
     int found_munchii;
-    uint8_t states[6];
+    uint8_t states[7];
 
     p3_runner_shell_init(&sh);
     EXPECT_TRUE(sh.state == P3RS_TITLE);
@@ -534,12 +614,52 @@ static void test_shell(void)
 
     /* every UI screen builds a valid, non-overflowing render list */
     states[0] = P3RS_TITLE; states[1] = P3RS_MENU; states[2] = P3RS_OPTIONS;
-    states[3] = P3RS_SCORES; states[4] = P3RS_PAUSED; states[5] = P3RS_RESULT;
-    for (i = 0; i < 6; i++) {
+    states[3] = P3RS_SCORES; states[4] = P3RS_CREDITS;
+    states[5] = P3RS_PAUSED; states[6] = P3RS_RESULT;
+    for (i = 0; i < 7; i++) {
         sh.state = states[i];
         p3_runner_shell_build_render_list(&sh, &rl, 0u);
         EXPECT_TRUE(rl.overflowed == 0u);
         EXPECT_TRUE(rl.count > 0u);
+    }
+
+    /* The full music credit roll exposes all selected titles and artists. */
+    {
+        const char *required[] = {
+            "MALT SHOP BOP", "KEVIN MACLEOD", "CYBER RUNNER", "ANSIMUZ",
+            "SHINY TECH", "JUMP SLIDE RACE", "UMPLIX", "CC BY 4.0"
+        };
+        uint8_t found[sizeof(required) / sizeof(required[0])] = {0u};
+        int frame;
+        size_t j;
+        uint32_t command;
+
+        sh.state = P3RS_CREDITS;
+        sh.credits_scroll = 0u;
+        shell_input(&in, 0u);
+        for (frame = 0; frame < 4000; frame++) {
+            p3_runner_shell_build_render_list(&sh, &rl, 0u);
+            EXPECT_TRUE(rl.overflowed == 0u);
+            for (command = 0u; command < rl.count; command++) {
+                if (rl.commands[command].type != P3_RENDER_TEXT) {
+                    continue;
+                }
+                for (j = 0u; j < sizeof(required) / sizeof(required[0]); j++) {
+                    if (strcmp(rl.commands[command].id, required[j]) == 0) {
+                        found[j] = 1u;
+                    }
+                }
+                EXPECT_TRUE(strcmp(rl.commands[command].id, "SOLACE") != 0);
+                EXPECT_TRUE(strcmp(rl.commands[command].id, "KITTEN ON THE KEYS") != 0);
+            }
+            p3_runner_shell_step(&sh, &in);
+        }
+        for (j = 0u; j < sizeof(required) / sizeof(required[0]); j++) {
+            EXPECT_TRUE(found[j] == 1u);
+        }
+        shell_input(&in, P3_BUTTON_CROSS);
+        p3_runner_shell_step(&sh, &in);
+        EXPECT_TRUE(sh.state == P3RS_MENU);
     }
 }
 
@@ -597,6 +717,7 @@ int main(void)
     test_post_end_is_noop();
     test_render_list();
     test_practice();
+    test_practice_fidelity_boundaries();
     test_shell();
     test_high_scores();
     test_zero_seed();

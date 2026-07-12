@@ -563,10 +563,8 @@ static void add_treat(P3RunCourse *course, int32_t col, int32_t roof)
 }
 
 /* The practice course (see p3_runner_init_level1). Hand-authored, no RNG: a flat
- * (fall-free) training area carrying 4 spaced power-down hazards then 4 spaced
- * power-up steaks, with empty flat runways at both ends so the endless loop wrap
- * lands on identical scenery and is invisible. Hazard spacing (24 tiles) exceeds
- * the distance covered during the 75-tick i-frame window, so each registers. */
+ * training area carrying the 3 power-downs and 3 power-ups needed to traverse
+ * all four tiers, with matching empty runways at both ends. */
 #define PRACTICE_WIDTH 320
 #define PRACTICE_ROOF 8
 /* Wrap when the player nears the end, teleporting back to a matching flat point.
@@ -578,8 +576,8 @@ static void add_treat(P3RunCourse *course, int32_t col, int32_t roof)
 static void build_practice_course(P3RunCourse *course)
 {
     const int32_t roof = PRACTICE_ROOF;
-    const int32_t hazards[4] = {48, 72, 96, 120};
-    const int32_t treats[4] = {152, 176, 200, 224};
+    const int32_t hazards[3] = {48, 72, 96};
+    const int32_t treats[3] = {152, 176, 200};
     int32_t i;
     int32_t c;
 
@@ -589,10 +587,10 @@ static void build_practice_course(P3RunCourse *course)
     for (c = 0; c < PRACTICE_WIDTH; c++) {
         course->roof[c] = (uint8_t)roof; /* flat throughout — no gaps, no falls */
     }
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < 3; i++) {
         add_hazard(course, hazards[i], roof);
     }
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < 3; i++) {
         add_treat(course, treats[i], roof);
     }
 
@@ -642,15 +640,15 @@ static void step_birds(P3Runner *r)
 
 static void apply_hit(P3Runner *r)
 {
+    if (r->practice && r->fidelity <= 1u) {
+        return;
+    }
+
     r->invuln = P3_RUN_HIT_GRACE;
     r->pristine = 0;
     r->event_hit = 1;
     if (r->practice) {
-        /* Tutorial level: hazards degrade fidelity but never kill (floor at 1),
-         * so all four tiers can be shown without ending the run. */
-        if (r->fidelity > 1) {
-            r->fidelity--;
-        }
+        r->fidelity--;
         return;
     }
     if (r->fidelity > 0) {
@@ -817,11 +815,11 @@ void p3_runner_step(P3Runner *r, const P3RunInput *input)
         }
         if (boxes_overlap(p->x, p->y, P3_RUN_PLAYER_W, P3_RUN_PLAYER_H, tr->x, tr->y, tr->w, tr->h)) {
             tr->taken = 1;
+            healed = 1;
             if (r->fidelity < P3_RUN_MAX_FIDELITY) {
                 r->fidelity++;
+                r->event_heal = 1;
             }
-            r->event_heal = 1;
-            healed = 1;
             break;
         }
     }

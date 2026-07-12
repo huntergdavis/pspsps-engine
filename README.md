@@ -32,8 +32,8 @@ The four fidelity tiers (health 4 → 1):
 | 1 | b&w text | the same, in monochrome — the game reduced to "the matrix" |
 
 The visual identity, art pipeline, and animation-frame guidance live in
-[`docs/ART_BIBLE.md`](docs/ART_BIBLE.md). Planned music is public-domain ragtime
-(see [`docs/ZOOMIES_MUSIC_PLAN.md`](docs/ZOOMIES_MUSIC_PLAN.md)).
+[`docs/ART_BIBLE.md`](docs/ART_BIBLE.md). Each visual era has its own licensed
+soundtrack track; see [`docs/MUSIC_CREDITS.md`](docs/MUSIC_CREDITS.md).
 
 ## Building & running
 

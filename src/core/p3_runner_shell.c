@@ -12,8 +12,7 @@
 #define TEXT_ADVANCE 8   /* matches the PS1 renderer's text advance */
 
 /* Credits roll. One editable table; emphasis picks the colour (2=title,
- * 1=accent, 0=dim), blank strings are spacers. Songs are the planned
- * public-domain ragtime identity (see docs/ZOOMIES_MUSIC_PLAN.md). */
+ * 1=accent, 0=dim), blank strings are spacers. */
 #define CREDITS_LINE_H 18
 #define CREDITS_SPEED 2   /* frames per pixel scrolled (~30 px/s at 60Hz) */
 
@@ -31,19 +30,34 @@ static const struct { const char *t; uint8_t emph; } CREDITS[] = {
     { "", 0 },
     { "", 0 },
     { "MUSIC", 0 },
-    { "PUBLIC DOMAIN RAGTIME", 1 },
+    { "FEATURED MUSIC", 1 },
     { "", 0 },
-    { "KITTEN ON THE KEYS", 1 },
-    { "ZEZ CONFREY  1921", 0 },
+    { "LEVEL 1", 0 },
+    { "MALT SHOP BOP", 1 },
+    { "KEVIN MACLEOD", 0 },
+    { "CC BY 4.0", 0 },
+    { "INCOMPETECH.COM", 0 },
     { "", 0 },
-    { "BLACK AND WHITE RAG", 1 },
-    { "GEORGE BOTSFORD  1913", 0 },
+    { "LEVEL 2", 0 },
+    { "CYBER RUNNER", 1 },
+    { "ANSIMUZ", 0 },
+    { "CC0 1.0", 0 },
+    { "OPENGAMEART.ORG", 0 },
     { "", 0 },
-    { "PORCUPINE RAG", 1 },
-    { "GEORGE BOTSFORD  1909", 0 },
+    { "LEVEL 3", 0 },
+    { "SHINY TECH", 1 },
+    { "KEVIN MACLEOD", 0 },
+    { "CC BY 4.0", 0 },
+    { "INCOMPETECH.COM", 0 },
     { "", 0 },
-    { "SOLACE", 1 },
-    { "SCOTT JOPLIN", 0 },
+    { "LEVEL 4", 0 },
+    { "JUMP SLIDE RACE", 1 },
+    { "UMPLIX", 0 },
+    { "CC BY 4.0", 0 },
+    { "OPENGAMEART.ORG", 0 },
+    { "", 0 },
+    { "ADAPTED FOR PS1 XA", 0 },
+    { "FULL LINKS IN MUSIC CREDITS", 0 },
     { "", 0 },
     { "", 0 },
     { "THANKS FOR PLAYING", 2 },
