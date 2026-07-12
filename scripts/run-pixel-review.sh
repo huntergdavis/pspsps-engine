@@ -15,8 +15,13 @@ case "${1:-FIFTIES}" in
         level="Level 2 / CRT bezel"
         mask="assets/raw/sprites/tv_bezel_crt.mask.json"
         ;;
+    3|LCD|lcd)
+        tier="LCD"
+        level="Level 3 / LCD bezel"
+        mask="assets/raw/sprites/tv_bezel_lcd.mask.json"
+        ;;
     *)
-        echo "Usage: $0 [1|FIFTIES|2|CRT]" >&2
+        echo "Usage: $0 [1|FIFTIES|2|CRT|3|LCD]" >&2
         exit 2
         ;;
 esac

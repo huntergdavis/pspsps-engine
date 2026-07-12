@@ -25,6 +25,7 @@ SHEET = "assets/raw/sprites/tv_bezels.png"
 OUT = "src/core/p3_tv_bezel.h"
 PREVIEW_DIR = Path("scratch/bezel-previews")
 REMOVE_MASKS = {
+    "LCD": Path("assets/raw/sprites/tv_bezel_lcd.mask.json"),
     "CRT": Path("assets/raw/sprites/tv_bezel_crt.mask.json"),
     "FIFTIES": Path("assets/raw/sprites/tv_bezel_fifties.mask.json"),
 }
