@@ -1,0 +1,7 @@
+#EXTM3U
+#EXTINF:166,Malt Shop Bop - Kevin MacLeod [Level 1 selected]
+../sources/level1_malt_shop_bop.mp3
+#EXTINF:98,Cyber Runner - Ansimuz [Level 2 selected]
+../sources/level2_cyber_runner_cc0.ogg
+#EXTINF:223,Shiny Tech - Kevin MacLeod [Level 3 selected]
+../sources/level3_shiny_tech.mp3

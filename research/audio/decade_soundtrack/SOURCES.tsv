@@ -1,0 +1,24 @@
+status	file	title	artist	license	source_page	duration_seconds	sha256
+selected	sources/level1_malt_shop_bop.mp3	Malt Shop Bop	Kevin MacLeod	CC-BY-4.0	https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100496	166.086556	532a02e4d534ca26dc8444d7535da6ce602357efd461660984c9e1b1086ee0b9
+selected-package	sources/cyber_runner_source_cc0.zip	Cyber Runner source package	ansimuz	CC0-1.0	https://opengameart.org/content/cyber-runner-music		6e77afa36edc7d0d82788e2722588f9719f2b39f46768dda309b3c6c75ebb825
+selected	sources/level2_cyber_runner_cc0.wav	Cyber Runner	ansimuz	CC0-1.0	https://opengameart.org/content/cyber-runner-music	98.000000	edd41877a1b3a4fd4f4afbc1b6d9ad483b210178ec52d2c533b6d0969efe9d3a
+selected-audition	sources/level2_cyber_runner_cc0.ogg	Cyber Runner	ansimuz	CC0-1.0	https://opengameart.org/content/cyber-runner-music	98.000000	2cf1ceb63bdcd989b8a2242d518d00140ef6678b9098cbeb5d2db32bf2c33bc0
+alternate	sources/level2_eighties_action.mp3	Eighties Action	Kevin MacLeod	CC-BY-4.0	https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100243	170.971425	ae418a7f7e1b4ed77b0b3edb9ae416b34936777fd262e4c30cfe7483a8da45dd
+alternate	sources/level2_puzzling_cc0.mp3	Puzzling	Ruskerdax	CC0-1.0	https://opengameart.org/content/puzzling	119.930875	30e0b3fb95445181250ae9a5c1a6932cb49cbfffaa6d8f06d7360fe88b601f98
+alternate	sources/level3_elevate_cc0.ogg	Elevate	Fupi	CC0-1.0	https://opengameart.org/content/elevate-instrument-tracks	161.378685	43eb131310a1a3def7186d5519406312b46113235376e5cd9bdb31558f4843c0
+selected	sources/level3_shiny_tech.mp3	Shiny Tech	Kevin MacLeod	CC-BY-4.0	https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100078	222.667778	1889779e953b392ae07c57219066e2a14407e796eaa5a167da5cea6fc622d357
+alternate	sources/level4_a_flawless_getaway_cc0.mp3	A Flawless Getaway	vitalezzz	CC0-1.0	https://opengameart.org/content/a-flawless-getaway	175.438350	da465b475c0b7cf3621be406fa2ae76f863ede253043b7a0daff2e3657ec8a7b
+alternate	sources/level4_canary_cc0.ogg	Canary	hatmix	CC0-1.0	https://opengameart.org/content/canary	84.375011	7391077636ba84ec0fab4a684d3c02b23dd3d3df971a1ca9dd139a5a0ed7af2e
+alternate	sources/level4_chase_cc0.mp3	Chase	Adiutorium	CC0-1.0	https://opengameart.org/content/chase-2	261.936000	f033d26bb2bb2e6b3fb7db60e491b4dbea0c32f3ac92e8c9b18718759410a601
+alternate	sources/level4_cosmic_dance_ccby4.mp3	Cosmic Dance.mp3	wekont	CC-BY-4.0	https://freemusicarchive.org/music/wekont/single/cosmic-dancemp3/	143.020400	d499b5a2c2b0f010b5ee5c4ce3e08d6f17c193222c682dfa71f84f66be16ba76
+alternate	sources/level4_drum_and_bass_cc0.wav	Drum and bass	bertsz	CC0-1.0	https://opengameart.org/content/drum-and-bass	96.000000	53530c0ccd9d2f8390d71487dfd31022b1bf4b0440b36e995be76cfa44d17f86
+alternate	sources/level4_electric_rock_cc0.mp3	Electric Rock	Pro Sensory / Alex McCulloch	CC0-1.0	https://opengameart.org/content/electric-rock	128.052208	871af00d2c13b72cbcc8c254cfed341f6f214b502edba7d7c82ab1de52627e07
+alternate	sources/level4_escape_velocity_ccby4.mp3	Escape Velocity	Scott Buckley	CC-BY-4.0	https://www.scottbuckley.com.au/library/escape-velocity/	270.534467	ce152c6a16b1ea8e12342783966df3be9b332ab713170b4e5c18f0245c609235
+alternate	sources/level4_hyperpop_cutie_cc0.mp3	can i turn this into a sweet hyperpop track later thx cutie	oji	CC0-1.0	https://freemusicarchive.org/music/oji/single/can-i-turn-this-into-a-sweet-hyperpop-track-later-thx-cutie/	96.857143	1aa449c0b0faadec6c74e87d5fd1529b5fcd8fe5ac50322b6d49b684ad7f4c5f
+selected	sources/level4_jump_slide_race_ccby4.wav	Jump Slide Race	Umplix	CC-BY-4.0	https://opengameart.org/content/jump-slide-race	64.000000	fe9e3bccd65a33f220d53a19016bffb831922facf66ad6e0004dd8b4ab23a581
+alternate	sources/level4_pursuit_ccby4.mp3	Pursuit	Scott Buckley	CC-BY-4.0	https://www.scottbuckley.com.au/library/pursuit/	164.910000	0d3029092d9bd501189ad353708c4453de0f912d45db0cc9a0eae572b7452c31
+alternate	sources/level4_rock_theme_3_cc0.wav	Rock Theme 3	Umplix	CC0-1.0	https://opengameart.org/content/rock-theme-3	69.119819	005ebd0dcd92fbc80f74b9f1bfbcd7117cd77e6a4701682cc06fa269980d8959
+alternate	sources/level4_simulacra.mp3	Simulacra	Scott Buckley	CC-BY-4.0	https://www.scottbuckley.com.au/library/simulacra/	234.307506	f65439c7685594e63a9e1d586dc9487b5ac231b3e210e0f5c39c7ee7ddd1a794
+alternate	sources/level4_singularity_action_cc0.mp3	Singularity action	vitalezzz	CC0-1.0	https://opengameart.org/content/singularity-0	203.911825	09c93408a9a4ef47b336d7009b8c8c85e6b8946a4bebff17bc43ece8381de310
+alternate	sources/level4_sneaker_stripes_ccby4.mp3	Sneaker Stripes	Bobjt and GLORYTOTHEMACHINE	CC-BY-4.0	https://opengameart.org/content/sneaker-stripes	180.048000	aaf3921a935555448dcf298fab073124b5980a08fc301a19acefe7f772e5a406
+alternate	sources/level4_try_me_cc0.mp3	Try me!	iamoneabe	CC0-1.0	https://opengameart.org/content/try-me	66.206893	9dd9c59a16cfc9a6c991c56448c5f33ed1af79f8720dc0c5e91166fded95e4b5
