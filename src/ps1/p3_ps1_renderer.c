@@ -3,6 +3,9 @@
 #include "p3_game.h"
 #include "p3_munchii_sprite.h"
 #include "p3_tv_bezel.h"
+#include "generated/p3_ps1_effect_assets.h"
+#include "generated/p3_ps1_gameplay_items.h"
+#include "generated/p3_ps1_rooftop_assets.h"
 
 #include <stddef.h>
 #include <string.h>
@@ -11,13 +14,57 @@
 #define P3_TEXT_SCALE 2
 #define P3_TEXT_ADVANCE 8
 
-/* Period-TV bezel textures live in free VRAM (the framebuffers occupy
- * x[0,320], y[0,480]). A 320-wide 4bpp texture is 80 VRAM columns. */
-#define BEZEL_TEX_VX 640
-#define BEZEL_TEX_VY 0
+/* Resident 4bpp presentation assets. Coordinates are 16-bit VRAM words; the
+ * framebuffers occupy x[0,320), y[0,480). */
+#define EFFECT_CLUT_VX 320
+#define EFFECT_CLUT_VY 240
+#define ITEM_CLUT_VX 320
+#define ITEM_CLUT_VY 248
+#define ITEM_TEX_VX 576
+#define ITEM_TEX_VY 0
+#define ROOFTOP_CLUT_VX 320
+#define ROOFTOP_CLUT_VY 256
+#define ROOFTOP_TEX_VX 608
+#define ROOFTOP_TEX_VY 0
+#define ROOFTOP_TPAGE_VX 576
+#define ROOFTOP_TPAGE_VY 0
 #define BEZEL_CLUT_VX 640
+#define BEZEL_TEX_VY 0
 #define BEZEL_CLUT_VY 256
 #define BEZEL_PAGE_COLS 64   /* VRAM cols per 4bpp texture page (256 texels) */
+
+#define OT_EFFECT 0
+#define OT_TEXT 1
+#define OT_UI 2
+#define OT_BEZEL 3
+
+typedef struct EffectVramSlot {
+    int16_t image_x;
+    int16_t image_y;
+    int16_t page_x;
+    int16_t page_y;
+    uint8_t u;
+    uint8_t v;
+} EffectVramSlot;
+
+static const int16_t BEZEL_TEX_VX[3] = {640, 768, 896};
+
+/* L1/L2 share one tpage per effect; L3/L4 get one page each. */
+static const EffectVramSlot EFFECT_VRAM[P3_PS1_EFFECT_ASSET_KIND_COUNT]
+                                          [P3_PS1_EFFECT_ASSET_STYLE_COUNT] = {
+    {
+        {320,   0, 320,   0, 0,   0},
+        {320, 120, 320,   0, 0, 120},
+        {448,   0, 448,   0, 0,   0},
+        {512,   0, 512,   0, 0,   0},
+    },
+    {
+        {384,   0, 384,   0, 0,   0},
+        {384, 120, 384,   0, 0, 120},
+        {448, 256, 448, 256, 0,   0},
+        {512, 256, 512, 256, 0,   0},
+    },
+};
 
 static void ps1_color(uint16_t color, uint8_t *r, uint8_t *g, uint8_t *b)
 {
@@ -43,6 +90,8 @@ static void reset_draw_buffer(P3Ps1Renderer *renderer)
     renderer->next_prim = (uint8_t *)buffer->prim_words;
     renderer->prim_limit = renderer->next_prim + P3_PS1_PRIM_BYTES;
     renderer->overflowed = 0u;
+    buffer->draw.ofs[0] = 0;
+    buffer->draw.ofs[1] = 0;
 }
 
 static void *alloc_prim(P3Ps1Renderer *renderer, int z, size_t size)
@@ -176,7 +225,7 @@ static void draw_text(P3Ps1Renderer *renderer, int16_t x, int16_t y, const char 
                             P3_TEXT_SCALE,
                             P3_TEXT_SCALE,
                             color,
-                            0
+                            OT_TEXT
                         );
                     }
                 }
@@ -307,6 +356,30 @@ static uint16_t munchii_style_color(uint16_t color, uint16_t tier)
     return color;
 }
 
+static uint16_t munchii_walk_frame(uint32_t frame_counter)
+{
+    uint16_t tick = (uint16_t)(frame_counter % 30u);
+
+    /* Preserve a 30-field gait while holding the two passing poses one field
+     * longer, where the rear legs have the clearest separation. */
+    if (tick < 4u) {
+        return 0u;
+    }
+    if (tick < 10u) {
+        return 1u;
+    }
+    if (tick < 15u) {
+        return 2u;
+    }
+    if (tick < 19u) {
+        return 3u;
+    }
+    if (tick < 25u) {
+        return 4u;
+    }
+    return 5u;
+}
+
 static void draw_munchii_tier(P3Ps1Renderer *renderer, int16_t sx, int16_t sy,
                               int is_jump, uint16_t tier, int outline_enabled)
 {
@@ -325,11 +398,16 @@ static void draw_munchii_tier(P3Ps1Renderer *renderer, int16_t sx, int16_t sy,
     style = &P3_MUNCHII_STYLES[tier];
     frames = is_jump ? style->jump : style->walk;
     count = is_jump ? style->jump_count : style->walk_count;
-    index = (uint16_t)((renderer->frame_counter / (tier == RT_SPRITE ? 4u : 6u)) %
-                       (count == 0u ? 1u : count));
+    /* Every style shares one clock so a fidelity switch keeps the same phase. */
+    if (!is_jump && count == 6u) {
+        index = munchii_walk_frame(renderer->frame_counter);
+    } else {
+        index = (uint16_t)((renderer->frame_counter / 5u) %
+                           (count == 0u ? 1u : count));
+    }
     frame = &frames[index];
-    ox = sx + MUNCHII_HITBOX_W / 2 - frame->w / 2;
-    oy = sy + MUNCHII_HITBOX_H - frame->h;
+    ox = sx + MUNCHII_HITBOX_W / 2 - frame->anchor_x;
+    oy = sy + MUNCHII_HITBOX_H - frame->anchor_y;
 
     if (outline_enabled) {
         for (run = 0u; run < frame->outline_run_count; run++) {
@@ -347,28 +425,126 @@ static void draw_munchii_tier(P3Ps1Renderer *renderer, int16_t sx, int16_t sy,
     }
 }
 
-static void draw_prickle(P3Ps1Renderer *renderer, int16_t x, int16_t y, uint16_t tier)
+static void draw_gameplay_item(P3Ps1Renderer *renderer, int16_t x, int16_t y,
+                               uint16_t tier, uint16_t kind)
 {
-    if (tier_is_text(tier)) {
-        uint16_t c = (tier == RT_BW_TEXT) ? rgb15(220, 220, 220) : rgb15(210, 110, 190);
-        draw_char(renderer, 'X', (int16_t)(x + 2), y, 3, c); /* a hazard reads as X */
+    POLY_FT4 *quad;
+    uint8_t u;
+    uint8_t v;
+
+    if (tier >= P3_PS1_ITEM_STYLE_COUNT) {
+        tier = P3_PS1_ITEM_STYLE_COUNT - 1u;
+    }
+    if (kind >= P3_PS1_ITEM_KIND_COUNT) {
         return;
     }
-    draw_rect(renderer, (int16_t)(x + 2), (int16_t)(y + 6), 14, 10, tier_shade(tier, 122, 60, 120), 6);
-    draw_rect(renderer, x, (int16_t)(y + 3), 4, 4, tier_shade(tier, 198, 90, 178), 5);
-    draw_rect(renderer, (int16_t)(x + 7), y, 4, 6, tier_shade(tier, 198, 90, 178), 5);
-    draw_rect(renderer, (int16_t)(x + 15), (int16_t)(y + 3), 4, 4, tier_shade(tier, 198, 90, 178), 5);
+
+    /* The gameplay collision box is 12x14. Center the larger resident cell on
+     * that unchanged box and keep both bottoms aligned to the roof. */
+    x = (int16_t)(x - 4);
+    y = (int16_t)(y - 2);
+
+    quad = (POLY_FT4 *)alloc_prim(renderer, 5, sizeof(POLY_FT4));
+    if (quad == 0) {
+        return;
+    }
+
+    u = (uint8_t)(tier * P3_PS1_ITEM_CELL_W);
+    v = (uint8_t)(kind * P3_PS1_ITEM_CELL_H);
+    setPolyFT4(quad);
+    setRGB0(quad, 128, 128, 128);
+    setXY4(quad,
+           x, y,
+           x + P3_PS1_ITEM_CELL_W, y,
+           x, y + P3_PS1_ITEM_CELL_H,
+           x + P3_PS1_ITEM_CELL_W, y + P3_PS1_ITEM_CELL_H);
+    setUV4(quad,
+           u, v,
+           u + P3_PS1_ITEM_CELL_W - 1u, v,
+           u, v + P3_PS1_ITEM_CELL_H - 1u,
+           u + P3_PS1_ITEM_CELL_W - 1u,
+           v + P3_PS1_ITEM_CELL_H - 1u);
+    quad->tpage = (uint16_t)getTPage(0, 0, ITEM_TEX_VX, ITEM_TEX_VY);
+    quad->clut = (uint16_t)getClut(
+        ITEM_CLUT_VX, ITEM_CLUT_VY + kind * P3_PS1_ITEM_STYLE_COUNT + tier
+    );
 }
 
-static void draw_steak(P3Ps1Renderer *renderer, int16_t x, int16_t y, uint16_t tier)
+static void draw_rooftop_tile(P3Ps1Renderer *renderer, int16_t x, int16_t y,
+                              uint16_t style, uint16_t tile)
 {
-    if (tier_is_text(tier)) {
-        uint16_t c = (tier == RT_BW_TEXT) ? rgb15(220, 220, 220) : rgb15(232, 120, 110);
-        draw_char(renderer, '=', (int16_t)(x + 2), (int16_t)(y + 2), 3, c);
+    const uint8_t *uv;
+    POLY_FT4 *quad;
+
+    if (style >= P3_PS1_ROOFTOP_STYLE_COUNT ||
+            tile >= P3_PS1_ROOFTOP_TILE_COUNT) {
         return;
     }
-    draw_rect(renderer, x, (int16_t)(y + 4), 18, 10, tier_shade(tier, 236, 214, 196), 6);
-    draw_rect(renderer, (int16_t)(x + 4), (int16_t)(y + 6), 10, 6, tier_shade(tier, 188, 64, 52), 5);
+    quad = (POLY_FT4 *)alloc_prim(renderer, 8, sizeof(POLY_FT4));
+    if (quad == 0) {
+        return;
+    }
+    uv = P3_PS1_ROOFTOP_UV[style][tile];
+    setPolyFT4(quad);
+    setRGB0(quad, 128, 128, 128);
+    setXY4(quad,
+           x, y,
+           x + P3_PS1_ROOFTOP_TILE_W, y,
+           x, y + P3_PS1_ROOFTOP_TILE_H,
+           x + P3_PS1_ROOFTOP_TILE_W, y + P3_PS1_ROOFTOP_TILE_H);
+    setUV4(quad,
+           uv[0], uv[1],
+           uv[0] + P3_PS1_ROOFTOP_TILE_W - 1u, uv[1],
+           uv[0], uv[1] + P3_PS1_ROOFTOP_TILE_H - 1u,
+           uv[0] + P3_PS1_ROOFTOP_TILE_W - 1u,
+           uv[1] + P3_PS1_ROOFTOP_TILE_H - 1u);
+    quad->tpage = (uint16_t)getTPage(
+        0, 0, ROOFTOP_TPAGE_VX, ROOFTOP_TPAGE_VY
+    );
+    quad->clut = (uint16_t)getClut(ROOFTOP_CLUT_VX,
+                                    ROOFTOP_CLUT_VY + style);
+}
+
+static void draw_building_column(P3Ps1Renderer *renderer,
+                                 const P3RenderCommand *command)
+{
+    uint16_t style = command->flags & P3_RENDER_BUILDING_FIDELITY_MASK;
+    uint16_t world_column = command->color;
+    uint16_t roof_tile;
+    int16_t offset;
+
+    if ((command->flags & P3_RENDER_BUILDING_EDGE_LEFT) != 0u &&
+            (command->flags & P3_RENDER_BUILDING_EDGE_RIGHT) != 0u) {
+        roof_tile = (world_column & 1u) != 0u
+            ? P3_PS1_ROOFTOP_LEFT_ROOF : P3_PS1_ROOFTOP_RIGHT_ROOF;
+    } else if ((command->flags & P3_RENDER_BUILDING_EDGE_LEFT) != 0u) {
+        roof_tile = P3_PS1_ROOFTOP_LEFT_ROOF;
+    } else if ((command->flags & P3_RENDER_BUILDING_EDGE_RIGHT) != 0u) {
+        roof_tile = P3_PS1_ROOFTOP_RIGHT_ROOF;
+    } else {
+        roof_tile = (world_column & 1u) != 0u
+            ? P3_PS1_ROOFTOP_ROOF_A : P3_PS1_ROOFTOP_ROOF_B;
+    }
+    draw_rooftop_tile(renderer, command->x, command->y, style, roof_tile);
+
+    for (offset = P3_PS1_ROOFTOP_TILE_H; offset < command->h;
+         offset = (int16_t)(offset + P3_PS1_ROOFTOP_TILE_H)) {
+        uint16_t row = (uint16_t)(offset / P3_PS1_ROOFTOP_TILE_H);
+        uint16_t selector = (uint16_t)((world_column * 13u + row * 7u) % 29u);
+        uint16_t facade_tile;
+        if (selector == 0u) {
+            facade_tile = P3_PS1_ROOFTOP_WINDOW;
+        } else if (selector == 1u) {
+            facade_tile = P3_PS1_ROOFTOP_SERVICE;
+        } else {
+            /* Keep each material for a broad run. Rapid A/B alternation reads
+             * as a checkerboard once these 16px tiles cover a tall building. */
+            facade_tile = ((world_column / 6u) & 1u) != 0u
+                ? P3_PS1_ROOFTOP_FACADE_B : P3_PS1_ROOFTOP_FACADE_A;
+        }
+        draw_rooftop_tile(renderer, command->x,
+                          (int16_t)(command->y + offset), style, facade_tile);
+    }
 }
 
 static void draw_swooper(P3Ps1Renderer *renderer, int16_t x, int16_t y, uint16_t tier)
@@ -385,8 +561,8 @@ static void draw_swooper(P3Ps1Renderer *renderer, int16_t x, int16_t y, uint16_t
     draw_rect(renderer, (int16_t)(x + 17), (int16_t)(y + 9), 2, 2, rgb15(20, 16, 24), 4);
 }
 
-/* The runner renders everything procedurally (no texture uploads), so there is
- * no VRAM/tpage/DMA transfer path here to harden — see docs/HARDWARE_HARDENING.md. */
+/* Gameplay items, takeover cards, and cabinets are resident boot textures;
+ * fidelity switches only select texture coordinates and never upload here. */
 static void draw_sprite(P3Ps1Renderer *renderer, const P3RenderCommand *command)
 {
     uint16_t tier = command->flags & P3_RENDER_SPRITE_FIDELITY_MASK;
@@ -397,9 +573,11 @@ static void draw_sprite(P3Ps1Renderer *renderer, const P3RenderCommand *command)
     } else if (strcmp(command->id, "munchii_jump") == 0) {
         draw_munchii_tier(renderer, command->x, command->y, 1, tier, munchii_outline);
     } else if (strcmp(command->id, "prickle") == 0) {
-        draw_prickle(renderer, command->x, command->y, tier);
+        draw_gameplay_item(renderer, command->x, command->y, tier,
+                           P3_PS1_ITEM_HAZARD);
     } else if (strcmp(command->id, "steak") == 0) {
-        draw_steak(renderer, command->x, command->y, tier);
+        draw_gameplay_item(renderer, command->x, command->y, tier,
+                           P3_PS1_ITEM_TREAT);
     } else if (strcmp(command->id, "swooper") == 0) {
         draw_swooper(renderer, command->x, command->y, tier);
     } else {
@@ -425,6 +603,69 @@ static void apply_clear_color(P3Ps1Renderer *renderer, const P3RenderList *list)
     buffer->draw.isbg = 1;
 }
 
+static void load_image_sync(int16_t x, int16_t y, int16_t w, int16_t h,
+                            const uint16_t *data)
+{
+    RECT rect;
+    rect.x = x;
+    rect.y = y;
+    rect.w = w;
+    rect.h = h;
+    LoadImage(&rect, (const uint32_t *)data);
+    DrawSync(0);
+}
+
+static void upload_resident_presentation_assets(void)
+{
+    uint16_t effect;
+    uint16_t style;
+
+    DrawSync(0);
+    for (effect = 0u; effect < P3_PS1_EFFECT_ASSET_KIND_COUNT; effect++) {
+        for (style = 0u; style < P3_PS1_EFFECT_ASSET_STYLE_COUNT; style++) {
+            const P3Ps1EffectAsset *asset = &P3_PS1_EFFECT_ASSETS[effect][style];
+            const EffectVramSlot *slot = &EFFECT_VRAM[effect][style];
+            load_image_sync(slot->image_x, slot->image_y,
+                            (int16_t)(asset->width / 4u), (int16_t)asset->height,
+                            asset->words);
+            load_image_sync(EFFECT_CLUT_VX,
+                            (int16_t)(EFFECT_CLUT_VY + effect * 4u + style),
+                            16, 1, asset->clut);
+        }
+    }
+
+    load_image_sync(ITEM_TEX_VX, ITEM_TEX_VY,
+                    P3_PS1_ITEM_ATLAS_W / 4, P3_PS1_ITEM_ATLAS_H,
+                    P3_PS1_ITEM_ATLAS_WORDS);
+    for (effect = 0u; effect < P3_PS1_ITEM_KIND_COUNT; effect++) {
+        for (style = 0u; style < P3_PS1_ITEM_STYLE_COUNT; style++) {
+            load_image_sync(
+                ITEM_CLUT_VX,
+                (int16_t)(ITEM_CLUT_VY +
+                          effect * P3_PS1_ITEM_STYLE_COUNT + style),
+                16, 1, P3_PS1_ITEM_CLUTS[effect][style]
+            );
+        }
+    }
+
+    load_image_sync(ROOFTOP_TEX_VX, ROOFTOP_TEX_VY,
+                    P3_PS1_ROOFTOP_ATLAS_W / 4,
+                    P3_PS1_ROOFTOP_ATLAS_H,
+                    P3_PS1_ROOFTOP_ATLAS_WORDS);
+    for (style = 0u; style < P3_PS1_ROOFTOP_STYLE_COUNT; style++) {
+        load_image_sync(ROOFTOP_CLUT_VX,
+                        (int16_t)(ROOFTOP_CLUT_VY + style),
+                        16, 1, P3_PS1_ROOFTOP_CLUTS[style]);
+    }
+
+    for (style = 0u; style < 3u; style++) {
+        load_image_sync(BEZEL_TEX_VX[style], BEZEL_TEX_VY,
+                        P3_TV_BEZEL_TEX_W / 4, P3_TV_BEZEL_TEX_H,
+                        P3_TV_BEZEL_TEX[style]);
+    }
+    load_image_sync(BEZEL_CLUT_VX, BEZEL_CLUT_VY, 16, 1, P3_TV_BEZEL_CLUT);
+}
+
 void p3_ps1_renderer_init(P3Ps1Renderer *renderer, const P3Ps1Assets *assets)
 {
     memset(renderer, 0, sizeof(*renderer));
@@ -439,40 +680,13 @@ void p3_ps1_renderer_init(P3Ps1Renderer *renderer, const P3Ps1Assets *assets)
     SetDefDispEnv(&renderer->buffers[1].disp, 0, P3_PS1_SCREEN_H, P3_PS1_SCREEN_W, P3_PS1_SCREEN_H);
 
     renderer->active_buffer = 0;
-    renderer->bezel_tier = 0xFFu; /* nothing uploaded yet */
     reset_draw_buffer(renderer);
+    upload_resident_presentation_assets();
     SetDispMask(1);
 }
 
-/* Upload a tier's full-res 4bpp cabinet texture + the shared CLUT to VRAM. Once
- * per tier change only. LoadImage drives DMA, so bracket it with DrawSync per
- * HARDWARE_HARDENING.md so it cannot race an in-flight OT. */
-static void upload_bezel_tier(P3Ps1Renderer *renderer, uint8_t tier)
-{
-    RECT tr;
-    RECT cr;
-
-    if (tier >= 3u || renderer->bezel_tier == tier) {
-        return;
-    }
-    DrawSync(0);
-    tr.x = BEZEL_TEX_VX;
-    tr.y = BEZEL_TEX_VY;
-    tr.w = P3_TV_BEZEL_TEX_W / 4; /* 4bpp: 4 texels per 16-bit VRAM word */
-    tr.h = P3_TV_BEZEL_TEX_H;
-    LoadImage(&tr, (const uint32_t *)P3_TV_BEZEL_TEX[tier]);
-    DrawSync(0);
-    cr.x = BEZEL_CLUT_VX;
-    cr.y = BEZEL_CLUT_VY;
-    cr.w = 16;
-    cr.h = 1;
-    LoadImage(&cr, (const uint32_t *)P3_TV_BEZEL_CLUT);
-    DrawSync(0);
-    renderer->bezel_tier = tier;
-}
-
 /* Draw the period bezel as two textured quads (split at the 256-texel 4bpp page
- * edge), z=1 so it occludes the world but sits behind the HUD text. CLUT index 0
+ * edge), behind HUD text but in front of the world. CLUT index 0
  * (0x0000) is transparent, so the screen hole shows the live game. */
 static void draw_bezel_tier(P3Ps1Renderer *renderer, uint8_t tier)
 {
@@ -485,10 +699,10 @@ static void draw_bezel_tier(P3Ps1Renderer *renderer, uint8_t tier)
     for (half = 0; half < 2; half++) {
         int sx0 = half ? 256 : 0;
         int sx1 = half ? P3_TV_BEZEL_TEX_W : 256;
-        int tpx = BEZEL_TEX_VX + (half ? BEZEL_PAGE_COLS : 0);
+        int tpx = BEZEL_TEX_VX[tier] + (half ? BEZEL_PAGE_COLS : 0);
         int umax = sx1 - sx0 - 1;
         int vmax = P3_TV_BEZEL_TEX_H - 1;
-        POLY_FT4 *q = (POLY_FT4 *)alloc_prim(renderer, 1, sizeof(POLY_FT4));
+        POLY_FT4 *q = (POLY_FT4 *)alloc_prim(renderer, OT_BEZEL, sizeof(POLY_FT4));
         if (q == 0) {
             return;
         }
@@ -501,27 +715,132 @@ static void draw_bezel_tier(P3Ps1Renderer *renderer, uint8_t tier)
     }
 }
 
+static void effect_transform(uint16_t kind, uint16_t age, int *scale,
+                             int16_t *shake_x, int16_t *shake_y)
+{
+    static const int8_t oops_shake[15][2] = {
+        {-3, 2}, {3, -2}, {-3, 2}, {3, -1}, {-2, 1},
+        {2, -1}, {-2, 1}, {2, -1}, {-1, 1}, {1, -1},
+        {-1, 0}, {1, 0}, {-1, 0}, {1, 0}, {0, 0},
+    };
+    static const int8_t good_shake[10][2] = {
+        {0, -2}, {-1, 1}, {1, -1}, {-1, 1}, {1, -1},
+        {-1, 0}, {1, 0}, {0, -1}, {0, 1}, {0, 0},
+    };
+
+    *scale = 100;
+    *shake_x = 0;
+    *shake_y = 0;
+    if (kind == P3_RENDER_EFFECT_OOPS) {
+        static const uint8_t zoom[15] = {
+            38u, 44u, 52u, 62u, 74u, 88u, 104u, 121u,
+            136u, 129u, 119u, 111u, 105u, 101u, 100u,
+        };
+        if (age < 15u) {
+            *scale = zoom[age];
+        }
+        if (age < 15u) {
+            *shake_x = oops_shake[age][0];
+            *shake_y = oops_shake[age][1];
+        }
+    } else if (kind == P3_RENDER_EFFECT_GOOD_BOY) {
+        static const uint8_t zoom[13] = {
+            40u, 47u, 56u, 67u, 80u, 95u, 111u,
+            124u, 119u, 112u, 106u, 102u, 100u,
+        };
+        if (age < 13u) {
+            *scale = zoom[age];
+        }
+        if (age < 10u) {
+            *shake_x = good_shake[age][0];
+            *shake_y = good_shake[age][1];
+        }
+    }
+}
+
+static const P3RenderCommand *find_takeover(const P3RenderList *list)
+{
+    uint32_t i;
+
+    for (i = 0u; i < list->count; i++) {
+        const P3RenderCommand *command = &list->commands[i];
+        if (command->type == P3_RENDER_EFFECT) {
+            return command;
+        }
+    }
+    return 0;
+}
+
+static void draw_takeover(P3Ps1Renderer *renderer, const P3RenderCommand *command)
+{
+    uint16_t kind = command->color;
+    uint16_t style = command->flags;
+    uint16_t asset_kind;
+    const P3Ps1EffectAsset *asset;
+    const EffectVramSlot *slot;
+    POLY_FT4 *quad;
+    int scale;
+    int16_t shake_x;
+    int16_t shake_y;
+    int width;
+    int height;
+    int x;
+    int y;
+    int clut;
+    int tpage;
+
+    if (kind == P3_RENDER_EFFECT_OOPS) {
+        asset_kind = P3_PS1_EFFECT_ASSET_OOPS;
+    } else if (kind == P3_RENDER_EFFECT_GOOD_BOY) {
+        asset_kind = P3_PS1_EFFECT_ASSET_GOOD_BOY;
+    } else {
+        return;
+    }
+    if (style >= P3_PS1_EFFECT_ASSET_STYLE_COUNT) {
+        style = P3_PS1_EFFECT_ASSET_STYLE_COUNT - 1u;
+    }
+
+    asset = &P3_PS1_EFFECT_ASSETS[asset_kind][style];
+    slot = &EFFECT_VRAM[asset_kind][style];
+    effect_transform(kind, (uint16_t)command->x, &scale, &shake_x, &shake_y);
+    width = P3_PS1_SCREEN_W * scale / 100;
+    height = P3_PS1_SCREEN_H * scale / 100;
+    x = (P3_PS1_SCREEN_W - width) / 2 + shake_x;
+    y = (P3_PS1_SCREEN_H - height) / 2 + shake_y;
+
+    quad = (POLY_FT4 *)alloc_prim(renderer, OT_EFFECT, sizeof(POLY_FT4));
+    if (quad == 0) {
+        return;
+    }
+    clut = getClut(EFFECT_CLUT_VX,
+                   EFFECT_CLUT_VY + asset_kind * 4u + style);
+    tpage = getTPage(0, 0, slot->page_x, slot->page_y);
+    setPolyFT4(quad);
+    setRGB0(quad, 128, 128, 128);
+    setXY4(quad, x, y, x + width, y, x, y + height, x + width, y + height);
+    setUV4(quad,
+           slot->u, slot->v,
+           slot->u + asset->width - 1u, slot->v,
+           slot->u, slot->v + asset->height - 1u,
+           slot->u + asset->width - 1u, slot->v + asset->height - 1u);
+    quad->tpage = (uint16_t)tpage;
+    quad->clut = (uint16_t)clut;
+}
+
 void p3_ps1_renderer_render(P3Ps1Renderer *renderer, const P3RenderList *list)
 {
     P3Ps1DrawBuffer *draw_buffer;
     P3Ps1DrawBuffer *disp_buffer;
+    const P3RenderCommand *takeover;
 
     reset_draw_buffer(renderer);
     apply_clear_color(renderer, list);
+    takeover = find_takeover(list);
 
-    /* Pre-pass: if a bezel tier is requested and differs from what's in VRAM,
-     * upload it before building the OT (keeps the DMA upload off the draw path). */
-    for (uint32_t i = 0u; i < list->count; i++) {
-        if (list->commands[i].type == P3_RENDER_BEZEL) {
-            upload_bezel_tier(renderer, (uint8_t)list->commands[i].flags);
-            break;
-        }
-    }
-
-    /* Surface a prim-buffer overflow (HARDWARE_HARDENING.md: a dropped-primitive
-     * frame must not be invisible) — a red corner marker if the last frame ran
-     * the prim buffer dry. */
-    if (renderer->last_overflowed != 0u) {
+    /* Surface a prim-buffer overflow (HARDWARE_HARDENING.md: a
+     * dropped-primitive frame must not be invisible). Keep diagnostics out of
+     * the presentation overlay itself. */
+    if (renderer->last_overflowed != 0u && takeover == 0) {
         draw_rect(renderer, 2, 2, 5, 5, rgb15(255, 0, 0), 0);
     }
 
@@ -531,30 +850,40 @@ void p3_ps1_renderer_render(P3Ps1Renderer *renderer, const P3RenderList *list)
         case P3_RENDER_CLEAR:
             break;
         case P3_RENDER_RECT:
-            /* Layered by flags: UI (menus/HUD) in front of the world, backdrop
-             * (parallax skyline) behind it, everything else the floor layer.
-             * Lower OT z = nearer the front. */
+            /* Layered by flags: UI (menus/HUD) in front of the world,
+             * backdrop behind it, and everything else on the floor. */
             {
                 int z = 7; /* world floor */
                 if ((command->flags & (uint16_t)P3_RENDER_LAYER_UI) != 0u) {
-                    z = 1;
-                } else if ((command->flags & (uint16_t)P3_RENDER_LAYER_BACKDROP) != 0u) {
+                    z = OT_UI;
+                } else if ((command->flags &
+                            (uint16_t)P3_RENDER_LAYER_BACKDROP) != 0u) {
                     z = 9;
                 }
-                draw_rect(renderer, command->x, command->y, command->w, command->h, command->color, z);
+                draw_rect(renderer, command->x, command->y,
+                          command->w, command->h, command->color, z);
             }
             break;
         case P3_RENDER_TEXT:
-            draw_text(renderer, command->x, command->y, command->id, command->color);
+            draw_text(renderer, command->x, command->y,
+                      command->id, command->color);
             break;
         case P3_RENDER_SPRITE:
             draw_sprite(renderer, command);
             break;
         case P3_RENDER_TILE:
-            draw_rect(renderer, command->x, command->y, P3_TILE_SIZE, P3_TILE_SIZE, tile_color(command->id, command->flags), 8);
+            draw_rect(renderer, command->x, command->y,
+                      P3_TILE_SIZE, P3_TILE_SIZE,
+                      tile_color(command->id, command->flags), 8);
+            break;
+        case P3_RENDER_BUILDING_COLUMN:
+            draw_building_column(renderer, command);
             break;
         case P3_RENDER_BEZEL:
             draw_bezel_tier(renderer, (uint8_t)command->flags);
+            break;
+        case P3_RENDER_EFFECT:
+            draw_takeover(renderer, command);
             break;
         }
     }
@@ -569,5 +898,7 @@ void p3_ps1_renderer_render(P3Ps1Renderer *renderer, const P3RenderList *list)
 
     renderer->last_overflowed = renderer->overflowed;
     renderer->active_buffer ^= 1;
-    renderer->frame_counter++;
+    if (takeover == 0) {
+        renderer->frame_counter++;
+    }
 }

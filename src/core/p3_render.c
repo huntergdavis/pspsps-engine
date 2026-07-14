@@ -139,12 +139,40 @@ int p3_render_push_tile(P3RenderList *list, int16_t x, int16_t y, const char *ti
     return push(list, &command);
 }
 
+int p3_render_push_building_column(P3RenderList *list, int16_t x, int16_t y,
+                                   int16_t height, uint16_t world_column,
+                                   uint16_t flags)
+{
+    P3RenderCommand command;
+    memset(&command, 0, sizeof(command));
+    command.type = P3_RENDER_BUILDING_COLUMN;
+    command.x = x;
+    command.y = y;
+    command.h = height;
+    command.color = world_column;
+    command.flags = flags;
+    return push(list, &command);
+}
+
 int p3_render_push_bezel(P3RenderList *list, uint16_t tier)
 {
     P3RenderCommand command;
     memset(&command, 0, sizeof(command));
     command.type = P3_RENDER_BEZEL;
     command.flags = tier;
+    return push(list, &command);
+}
+
+int p3_render_push_effect(P3RenderList *list, P3RenderEffectKind kind,
+                          uint16_t style, uint16_t age, uint16_t duration)
+{
+    P3RenderCommand command;
+    memset(&command, 0, sizeof(command));
+    command.type = P3_RENDER_EFFECT;
+    command.x = (int16_t)age;
+    command.y = (int16_t)duration;
+    command.color = (uint16_t)kind;
+    command.flags = style;
     return push(list, &command);
 }
 
@@ -168,4 +196,3 @@ uint32_t p3_render_list_hash(const P3RenderList *list)
     }
     return hash;
 }
-

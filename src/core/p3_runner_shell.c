@@ -125,12 +125,35 @@ static int insert_score(P3RunnerShell *s, P3RunDifficulty d, uint32_t score)
 
 static void start_run(P3RunnerShell *s)
 {
+    s->takeover_kind = P3_RENDER_EFFECT_NONE;
+    s->takeover_age = 0u;
+    s->takeover_style = 0u;
     if (s->mode == P3RS_MODE_PRACTICE) {
         p3_runner_init_level1(&s->runner, s->difficulty); /* seamless looping area */
     } else {
         s->seed++;
         p3_runner_init(&s->runner, s->seed, s->difficulty);
     }
+}
+
+static void finish_run(P3RunnerShell *s)
+{
+    s->last_score = s->runner.score;
+    s->last_outcome = s->runner.outcome;
+    s->last_rank = (int8_t)insert_score(s, s->difficulty, s->runner.score);
+    s->state = P3RS_RESULT;
+}
+
+static void begin_takeover(P3RunnerShell *s, P3RenderEffectKind kind, uint8_t fidelity)
+{
+    if (fidelity < 1u) {
+        fidelity = 1u;
+    } else if (fidelity > P3_RUN_MAX_FIDELITY) {
+        fidelity = P3_RUN_MAX_FIDELITY;
+    }
+    s->takeover_kind = (uint8_t)kind;
+    s->takeover_age = 0u;
+    s->takeover_style = (uint8_t)(fidelity - 1u);
 }
 
 /* ---- lifecycle ---- */
@@ -223,6 +246,21 @@ void p3_runner_shell_step(P3RunnerShell *s, const P3Input *input)
         break;
 
     case P3RS_PLAYING:
+        /* A takeover is true hit-stop: ignore all input and do not step any
+         * runner-owned state. The shell/music/render clocks continue. Age 0 is
+         * drawn on the triggering field, then the remaining ages are frozen. */
+        if (s->takeover_kind != P3_RENDER_EFFECT_NONE) {
+            if (s->takeover_age + 1u < P3RS_TAKEOVER_DURATION) {
+                s->takeover_age++;
+                break;
+            }
+            s->takeover_kind = P3_RENDER_EFFECT_NONE;
+            s->takeover_age = 0u;
+            if (s->runner.outcome != P3_RUN_RUNNING) {
+                finish_run(s);
+                break;
+            }
+        }
         if (pressed(input, P3_BUTTON_R1)) {
             s->munchii_outline_enabled ^= 1u;
         }
@@ -233,16 +271,24 @@ void p3_runner_shell_step(P3RunnerShell *s, const P3Input *input)
         }
         {
             P3RunInput ri;
+            uint8_t fidelity_before = s->runner.fidelity;
             ri.jump_pressed = (uint8_t)pressed(input, P3_BUTTON_CROSS);
             ri.jump_held = (input->held & P3_BUTTON_CROSS) != 0u ? 1u : 0u;
             ri.down_held = (input->held & P3_BUTTON_DOWN) != 0u ? 1u : 0u;
             p3_runner_step(&s->runner, &ri);
+            if (s->runner.event_hit != 0u) {
+                /* The impact belongs to the era visible immediately before
+                 * damage. This keeps all four OOPS cards reachable. */
+                begin_takeover(s, P3_RENDER_EFFECT_OOPS, fidelity_before);
+            } else if (s->runner.event_heal != 0u) {
+                /* Presentation art always belongs to the era visible when the
+                 * event occurred, before the fidelity change is applied. */
+                begin_takeover(s, P3_RENDER_EFFECT_GOOD_BOY, fidelity_before);
+            }
         }
-        if (s->runner.outcome != P3_RUN_RUNNING) {
-            s->last_score = s->runner.score;
-            s->last_outcome = s->runner.outcome;
-            s->last_rank = (int8_t)insert_score(s, s->difficulty, s->runner.score);
-            s->state = P3RS_RESULT;
+        if (s->runner.outcome != P3_RUN_RUNNING &&
+            s->takeover_kind == P3_RENDER_EFFECT_NONE) {
+            finish_run(s);
         }
         break;
 
@@ -418,7 +464,27 @@ void p3_runner_shell_build_render_list(const P3RunnerShell *s, P3RenderList *out
 {
     switch (s->state) {
     case P3RS_PLAYING:
-        p3_runner_build_render_list(&s->runner, out, anim_frame, s->munchii_outline_enabled);
+        if (s->takeover_kind != P3_RENDER_EFFECT_NONE) {
+            P3Runner source_scene = s->runner;
+            /* The simulation has already applied the power change. Freeze the
+             * scene in the fidelity that was visible at the instant of impact
+             * so both the game and its card belong to the same era. */
+            source_scene.fidelity = (uint8_t)(s->takeover_style + 1u);
+            p3_runner_build_render_list(
+                &source_scene, out, anim_frame, s->munchii_outline_enabled
+            );
+            p3_render_push_effect(
+                out,
+                (P3RenderEffectKind)s->takeover_kind,
+                s->takeover_style,
+                s->takeover_age,
+                P3RS_TAKEOVER_DURATION
+            );
+        } else {
+            p3_runner_build_render_list(
+                &s->runner, out, anim_frame, s->munchii_outline_enabled
+            );
+        }
         break;
     case P3RS_PAUSED:
         p3_runner_build_render_list(&s->runner, out, anim_frame, s->munchii_outline_enabled);

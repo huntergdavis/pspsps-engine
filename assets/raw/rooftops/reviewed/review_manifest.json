@@ -1,0 +1,1597 @@
+{
+  "schema": "zoomies-reviewed-rooftops-v1",
+  "tile_size": 16,
+  "tile_order": [
+    "left_roof",
+    "roof_a",
+    "roof_b",
+    "right_roof",
+    "facade_a",
+    "window",
+    "service",
+    "facade_b"
+  ],
+  "eras": [
+    {
+      "name": "1950s",
+      "source": "assets/raw/rooftops/masters/rooftops_1950s.png",
+      "source_sha256": "c3c66aefac7879c8782fb164bf457ec1f84cf0e852330e7a38ad7fbb923d63e4",
+      "source_size": [
+        2048,
+        2048
+      ],
+      "palette_cap": 4,
+      "palette": [
+        [
+          152,
+          152,
+          152
+        ],
+        [
+          96,
+          96,
+          96
+        ],
+        [
+          64,
+          64,
+          64
+        ],
+        [
+          40,
+          40,
+          40
+        ]
+      ],
+      "surface_palette_index": 1,
+      "surface_policy": "reviewed source coping at ROI top normalized to output row 0",
+      "tiles": [
+        {
+          "name": "left_roof",
+          "source_roi": [
+            16,
+            508,
+            432,
+            432
+          ],
+          "source_surface_y": 508,
+          "collision_row": 0,
+          "repair_pixels": 5,
+          "repair_coordinates": [
+            [
+              0,
+              0
+            ],
+            [
+              2,
+              0
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              4,
+              0
+            ],
+            [
+              5,
+              0
+            ]
+          ],
+          "sha256": "8c1fbfe454ea5dd8b9d45ba30e7eaf66521c433727b2895e51a40e8ff973b3c4"
+        },
+        {
+          "name": "roof_a",
+          "source_roi": [
+            552,
+            508,
+            432,
+            432
+          ],
+          "source_surface_y": 508,
+          "collision_row": 0,
+          "repair_pixels": 0,
+          "repair_coordinates": [],
+          "sha256": "3126e4670f9e58a200ef1203b93d2d258b4136c0d62e54fba9df5716e168ea7f"
+        },
+        {
+          "name": "roof_b",
+          "source_roi": [
+            1064,
+            508,
+            432,
+            432
+          ],
+          "source_surface_y": 508,
+          "collision_row": 0,
+          "repair_pixels": 4,
+          "repair_coordinates": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              9,
+              0
+            ],
+            [
+              10,
+              0
+            ]
+          ],
+          "sha256": "7764d08d7f1812a789a1b29bea0fefb61c68dafe3e8c77aaefce13c12c11ce9e"
+        },
+        {
+          "name": "right_roof",
+          "source_roi": [
+            1600,
+            508,
+            432,
+            432
+          ],
+          "source_surface_y": 508,
+          "collision_row": 0,
+          "repair_pixels": 7,
+          "repair_coordinates": [
+            [
+              9,
+              0
+            ],
+            [
+              10,
+              0
+            ],
+            [
+              11,
+              0
+            ],
+            [
+              12,
+              0
+            ],
+            [
+              13,
+              0
+            ],
+            [
+              14,
+              0
+            ],
+            [
+              15,
+              0
+            ]
+          ],
+          "sha256": "9530ab3f2594fde0e639e63468b5298ec9e6be77441b9b3df6dd926ff7f926f5"
+        },
+        {
+          "name": "facade_a",
+          "source_roi": [
+            48,
+            1040,
+            416,
+            416
+          ],
+          "source_surface_y": null,
+          "collision_row": null,
+          "repair_pixels": 0,
+          "repair_coordinates": [],
+          "sha256": "aadd87951d0687c37985533c03d7c0b96e91bf28c52ed86d1672a9882c567867"
+        },
+        {
+          "name": "window",
+          "source_roi": [
+            560,
+            1040,
+            416,
+            416
+          ],
+          "source_surface_y": null,
+          "collision_row": null,
+          "repair_pixels": 0,
+          "repair_coordinates": [],
+          "sha256": "035e006f243bb8a556c2a52da9a0af05ced6a984cbcfe5fd9fed8e7832adbc37"
+        },
+        {
+          "name": "service",
+          "source_roi": [
+            1056,
+            1040,
+            416,
+            416
+          ],
+          "source_surface_y": null,
+          "collision_row": null,
+          "repair_pixels": 0,
+          "repair_coordinates": [],
+          "sha256": "dd44162141118dd049acd85788f4aa8ce5822a2fbb3e198bc2ac5fe260f7d162"
+        },
+        {
+          "name": "facade_b",
+          "source_roi": [
+            1584,
+            1040,
+            416,
+            416
+          ],
+          "source_surface_y": null,
+          "collision_row": null,
+          "repair_pixels": 0,
+          "repair_coordinates": [],
+          "sha256": "02bc1332aaa570724f79e13d93a7821a41d7a25a44e7e50438a8b219364ed2e1"
+        }
+      ]
+    },
+    {
+      "name": "1980s",
+      "source": "assets/raw/rooftops/masters/rooftops_1980s.png",
+      "source_sha256": "4af0721d9269e31601753dbe88878ae5f168e1f08f4c3f13fd051c26de88f557",
+      "source_size": [
+        2912,
+        1440
+      ],
+      "palette_cap": 12,
+      "palette": [
+        [
+          208,
+          216,
+          184
+        ],
+        [
+          192,
+          192,
+          160
+        ],
+        [
+          152,
+          160,
+          160
+        ],
+        [
+          40,
+          184,
+          192
+        ],
+        [
+          80,
+          152,
+          168
+        ],
+        [
+          88,
+          144,
+          160
+        ],
+        [
+          176,
+          96,
+          120
+        ],
+        [
+          128,
+          112,
+          136
+        ],
+        [
+          144,
+          72,
+          96
+        ],
+        [
+          80,
+          112,
+          144
+        ],
+        [
+          48,
+          104,
+          144
+        ],
+        [
+          56,
+          80,
+          112
+        ]
+      ],
+      "surface_palette_index": 11,
+      "surface_policy": "reviewed source coping at ROI top normalized to output row 0",
+      "tiles": [
+        {
+          "name": "left_roof",
+          "source_roi": [
+            112,
+            133,
+            500,
+            500
+          ],
+          "source_surface_y": 133,
+          "collision_row": 0,
+          "repair_pixels": 16,
+          "repair_coordinates": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              0
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              4,
+              0
+            ],
+            [
+              5,
+              0
+            ],
+            [
+              6,
+              0
+            ],
+            [
+              7,
+              0
+            ],
+            [
+              8,
+              0
+            ],
+            [
+              9,
+              0
+            ],
+            [
+              10,
+              0
+            ],
+            [
+              11,
+              0
+            ],
+            [
+              12,
+              0
+            ],
+            [
+              13,
+              0
+            ],
+            [
+              14,
+              0
+            ],
+            [
+              15,
+              0
+            ]
+          ],
+          "sha256": "4a9de05751bd7b22ba19501ba13b86ac90e341d4e2790c34fbab4b9cb0e35667"
+        },
+        {
+          "name": "roof_a",
+          "source_roi": [
+            842,
+            133,
+            500,
+            500
+          ],
+          "source_surface_y": 133,
+          "collision_row": 0,
+          "repair_pixels": 16,
+          "repair_coordinates": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              0
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              4,
+              0
+            ],
+            [
+              5,
+              0
+            ],
+            [
+              6,
+              0
+            ],
+            [
+              7,
+              0
+            ],
+            [
+              8,
+              0
+            ],
+            [
+              9,
+              0
+            ],
+            [
+              10,
+              0
+            ],
+            [
+              11,
+              0
+            ],
+            [
+              12,
+              0
+            ],
+            [
+              13,
+              0
+            ],
+            [
+              14,
+              0
+            ],
+            [
+              15,
+              0
+            ]
+          ],
+          "sha256": "f6d9d8e5f46d732cf5e25ec8910fa9620a54e26665becf70aa0c99fd6f32bb80"
+        },
+        {
+          "name": "roof_b",
+          "source_roi": [
+            1570,
+            133,
+            500,
+            500
+          ],
+          "source_surface_y": 133,
+          "collision_row": 0,
+          "repair_pixels": 15,
+          "repair_coordinates": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              0
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              4,
+              0
+            ],
+            [
+              5,
+              0
+            ],
+            [
+              6,
+              0
+            ],
+            [
+              7,
+              0
+            ],
+            [
+              8,
+              0
+            ],
+            [
+              9,
+              0
+            ],
+            [
+              10,
+              0
+            ],
+            [
+              12,
+              0
+            ],
+            [
+              13,
+              0
+            ],
+            [
+              14,
+              0
+            ],
+            [
+              15,
+              0
+            ]
+          ],
+          "sha256": "c4066e92dedf858671f631ceb9d45acd9272a85d7cc9348936417979790f27b7"
+        },
+        {
+          "name": "right_roof",
+          "source_roi": [
+            2300,
+            133,
+            500,
+            500
+          ],
+          "source_surface_y": 133,
+          "collision_row": 0,
+          "repair_pixels": 16,
+          "repair_coordinates": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              0
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              4,
+              0
+            ],
+            [
+              5,
+              0
+            ],
+            [
+              6,
+              0
+            ],
+            [
+              7,
+              0
+            ],
+            [
+              8,
+              0
+            ],
+            [
+              9,
+              0
+            ],
+            [
+              10,
+              0
+            ],
+            [
+              11,
+              0
+            ],
+            [
+              12,
+              0
+            ],
+            [
+              13,
+              0
+            ],
+            [
+              14,
+              0
+            ],
+            [
+              15,
+              0
+            ]
+          ],
+          "sha256": "93af17bbf104a08f14ffc554a412f6acfa84e4149a74ac5983280656d5781247"
+        },
+        {
+          "name": "facade_a",
+          "source_roi": [
+            64,
+            744,
+            600,
+            600
+          ],
+          "source_surface_y": null,
+          "collision_row": null,
+          "repair_pixels": 0,
+          "repair_coordinates": [],
+          "sha256": "4e2861fb54b786a737fbe300b01f0a6ec270254695ddcbc1a0187d1f2a04cfc7"
+        },
+        {
+          "name": "window",
+          "source_roi": [
+            792,
+            744,
+            600,
+            600
+          ],
+          "source_surface_y": null,
+          "collision_row": null,
+          "repair_pixels": 0,
+          "repair_coordinates": [],
+          "sha256": "4859a8b26762587fcb22d6b8f3b7e3dbfb74d897152ad90c98170f761b2a6315"
+        },
+        {
+          "name": "service",
+          "source_roi": [
+            1520,
+            744,
+            600,
+            600
+          ],
+          "source_surface_y": null,
+          "collision_row": null,
+          "repair_pixels": 0,
+          "repair_coordinates": [],
+          "sha256": "74ac2d1588138befbd2fa292238d380944ae79e86557a00487f466ed5220c61d"
+        },
+        {
+          "name": "facade_b",
+          "source_roi": [
+            2188,
+            790,
+            230,
+            230
+          ],
+          "source_surface_y": null,
+          "collision_row": null,
+          "repair_pixels": 0,
+          "repair_coordinates": [],
+          "sha256": "bfcf438036dcc22ba40f9a154b31c667f3ef59e7021e88a27a1f8d0e68048f08"
+        }
+      ]
+    },
+    {
+      "name": "2000s",
+      "source": "assets/raw/rooftops/masters/rooftops_2000s.png",
+      "source_sha256": "a05fbf8e1d8f997296c38573d7fe9eec4b4b7dac7dbbd1b31be68ede500b938e",
+      "source_size": [
+        2912,
+        1440
+      ],
+      "palette_cap": 15,
+      "palette": [
+        [
+          152,
+          160,
+          176
+        ],
+        [
+          136,
+          144,
+          152
+        ],
+        [
+          128,
+          136,
+          152
+        ],
+        [
+          104,
+          128,
+          144
+        ],
+        [
+          112,
+          112,
+          120
+        ],
+        [
+          112,
+          112,
+          112
+        ],
+        [
+          104,
+          120,
+          128
+        ],
+        [
+          88,
+          112,
+          136
+        ],
+        [
+          104,
+          104,
+          112
+        ],
+        [
+          96,
+          96,
+          104
+        ],
+        [
+          88,
+          96,
+          112
+        ],
+        [
+          72,
+          96,
+          120
+        ],
+        [
+          72,
+          80,
+          96
+        ],
+        [
+          56,
+          72,
+          88
+        ],
+        [
+          48,
+          56,
+          72
+        ]
+      ],
+      "surface_palette_index": 14,
+      "surface_policy": "reviewed source coping at ROI top normalized to output row 0",
+      "tiles": [
+        {
+          "name": "left_roof",
+          "source_roi": [
+            42,
+            96,
+            448,
+            448
+          ],
+          "source_surface_y": 96,
+          "collision_row": 0,
+          "repair_pixels": 16,
+          "repair_coordinates": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              0
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              4,
+              0
+            ],
+            [
+              5,
+              0
+            ],
+            [
+              6,
+              0
+            ],
+            [
+              7,
+              0
+            ],
+            [
+              8,
+              0
+            ],
+            [
+              9,
+              0
+            ],
+            [
+              10,
+              0
+            ],
+            [
+              11,
+              0
+            ],
+            [
+              12,
+              0
+            ],
+            [
+              13,
+              0
+            ],
+            [
+              14,
+              0
+            ],
+            [
+              15,
+              0
+            ]
+          ],
+          "sha256": "bd4dacfdf6663666e489334b3e8517904e0d118e821b1aa0a42c09a738d5d846"
+        },
+        {
+          "name": "roof_a",
+          "source_roi": [
+            768,
+            96,
+            448,
+            448
+          ],
+          "source_surface_y": 96,
+          "collision_row": 0,
+          "repair_pixels": 16,
+          "repair_coordinates": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              0
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              4,
+              0
+            ],
+            [
+              5,
+              0
+            ],
+            [
+              6,
+              0
+            ],
+            [
+              7,
+              0
+            ],
+            [
+              8,
+              0
+            ],
+            [
+              9,
+              0
+            ],
+            [
+              10,
+              0
+            ],
+            [
+              11,
+              0
+            ],
+            [
+              12,
+              0
+            ],
+            [
+              13,
+              0
+            ],
+            [
+              14,
+              0
+            ],
+            [
+              15,
+              0
+            ]
+          ],
+          "sha256": "a33c3ba71fc5379033d821ed1ae541b9a41d21b3dc7030419df3663b3e2bcfb2"
+        },
+        {
+          "name": "roof_b",
+          "source_roi": [
+            1596,
+            96,
+            448,
+            448
+          ],
+          "source_surface_y": 96,
+          "collision_row": 0,
+          "repair_pixels": 16,
+          "repair_coordinates": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              0
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              4,
+              0
+            ],
+            [
+              5,
+              0
+            ],
+            [
+              6,
+              0
+            ],
+            [
+              7,
+              0
+            ],
+            [
+              8,
+              0
+            ],
+            [
+              9,
+              0
+            ],
+            [
+              10,
+              0
+            ],
+            [
+              11,
+              0
+            ],
+            [
+              12,
+              0
+            ],
+            [
+              13,
+              0
+            ],
+            [
+              14,
+              0
+            ],
+            [
+              15,
+              0
+            ]
+          ],
+          "sha256": "c18b792bf650c89136fd4f7e9b902136612dde3cd2519676a5611dbf89ad2066"
+        },
+        {
+          "name": "right_roof",
+          "source_roi": [
+            2412,
+            96,
+            448,
+            448
+          ],
+          "source_surface_y": 96,
+          "collision_row": 0,
+          "repair_pixels": 16,
+          "repair_coordinates": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              0
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              4,
+              0
+            ],
+            [
+              5,
+              0
+            ],
+            [
+              6,
+              0
+            ],
+            [
+              7,
+              0
+            ],
+            [
+              8,
+              0
+            ],
+            [
+              9,
+              0
+            ],
+            [
+              10,
+              0
+            ],
+            [
+              11,
+              0
+            ],
+            [
+              12,
+              0
+            ],
+            [
+              13,
+              0
+            ],
+            [
+              14,
+              0
+            ],
+            [
+              15,
+              0
+            ]
+          ],
+          "sha256": "1af52242b44172f84dee0d4efefc7653ca9d8095e58b15f75ef98f4c6b821b73"
+        },
+        {
+          "name": "facade_a",
+          "source_roi": [
+            140,
+            816,
+            448,
+            448
+          ],
+          "source_surface_y": null,
+          "collision_row": null,
+          "repair_pixels": 0,
+          "repair_coordinates": [],
+          "sha256": "4fe81831801c32ce753298fff8229d14e0d0ffa3fa138849fc77a3136e576852"
+        },
+        {
+          "name": "window",
+          "source_roi": [
+            868,
+            816,
+            448,
+            448
+          ],
+          "source_surface_y": null,
+          "collision_row": null,
+          "repair_pixels": 0,
+          "repair_coordinates": [],
+          "sha256": "19975c1fd3f85e5801501297ca3317199f16dc5f29557f9048c06b0be7f038b2"
+        },
+        {
+          "name": "service",
+          "source_roi": [
+            1596,
+            816,
+            448,
+            448
+          ],
+          "source_surface_y": null,
+          "collision_row": null,
+          "repair_pixels": 0,
+          "repair_coordinates": [],
+          "sha256": "7f4cd3529d63690c2ef7d3321093dd7a4577378bc261cb1c9350f5bc95587155"
+        },
+        {
+          "name": "facade_b",
+          "source_roi": [
+            2192,
+            816,
+            448,
+            448
+          ],
+          "source_surface_y": null,
+          "collision_row": null,
+          "repair_pixels": 0,
+          "repair_coordinates": [],
+          "sha256": "dedd2e9a0694d1fa4551502d154aa42b671d911ec3a62ca551ed74978ceb8486"
+        }
+      ]
+    },
+    {
+      "name": "modern",
+      "source": "assets/raw/rooftops/masters/rooftops_modern.png",
+      "source_sha256": "f18a39efda069d763716a9bfb050a2004cd4d30d6d0e4cab2658ff0b359bd34f",
+      "source_size": [
+        2912,
+        1440
+      ],
+      "palette_cap": 15,
+      "palette": [
+        [
+          200,
+          200,
+          200
+        ],
+        [
+          192,
+          192,
+          184
+        ],
+        [
+          184,
+          184,
+          184
+        ],
+        [
+          176,
+          176,
+          176
+        ],
+        [
+          160,
+          160,
+          160
+        ],
+        [
+          136,
+          136,
+          144
+        ],
+        [
+          112,
+          120,
+          120
+        ],
+        [
+          96,
+          112,
+          120
+        ],
+        [
+          88,
+          88,
+          88
+        ],
+        [
+          72,
+          72,
+          80
+        ],
+        [
+          64,
+          72,
+          80
+        ],
+        [
+          56,
+          56,
+          56
+        ],
+        [
+          56,
+          48,
+          48
+        ],
+        [
+          40,
+          40,
+          48
+        ],
+        [
+          32,
+          32,
+          40
+        ]
+      ],
+      "surface_palette_index": 14,
+      "surface_policy": "reviewed source coping at ROI top normalized to output row 0",
+      "tiles": [
+        {
+          "name": "left_roof",
+          "source_roi": [
+            155,
+            110,
+            448,
+            448
+          ],
+          "source_surface_y": 110,
+          "collision_row": 0,
+          "repair_pixels": 16,
+          "repair_coordinates": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              0
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              4,
+              0
+            ],
+            [
+              5,
+              0
+            ],
+            [
+              6,
+              0
+            ],
+            [
+              7,
+              0
+            ],
+            [
+              8,
+              0
+            ],
+            [
+              9,
+              0
+            ],
+            [
+              10,
+              0
+            ],
+            [
+              11,
+              0
+            ],
+            [
+              12,
+              0
+            ],
+            [
+              13,
+              0
+            ],
+            [
+              14,
+              0
+            ],
+            [
+              15,
+              0
+            ]
+          ],
+          "sha256": "25832762812cbd38ef6b368a1e48ae2e24729003b9b831f78114e1d852bb7ee0"
+        },
+        {
+          "name": "roof_a",
+          "source_roi": [
+            840,
+            82,
+            448,
+            448
+          ],
+          "source_surface_y": 82,
+          "collision_row": 0,
+          "repair_pixels": 16,
+          "repair_coordinates": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              0
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              4,
+              0
+            ],
+            [
+              5,
+              0
+            ],
+            [
+              6,
+              0
+            ],
+            [
+              7,
+              0
+            ],
+            [
+              8,
+              0
+            ],
+            [
+              9,
+              0
+            ],
+            [
+              10,
+              0
+            ],
+            [
+              11,
+              0
+            ],
+            [
+              12,
+              0
+            ],
+            [
+              13,
+              0
+            ],
+            [
+              14,
+              0
+            ],
+            [
+              15,
+              0
+            ]
+          ],
+          "sha256": "64be300d71d8b869b39d3b53cf2d1feb6e6f7aebe269371783e118b400a7fab7"
+        },
+        {
+          "name": "roof_b",
+          "source_roi": [
+            1596,
+            84,
+            448,
+            448
+          ],
+          "source_surface_y": 84,
+          "collision_row": 0,
+          "repair_pixels": 16,
+          "repair_coordinates": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              0
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              4,
+              0
+            ],
+            [
+              5,
+              0
+            ],
+            [
+              6,
+              0
+            ],
+            [
+              7,
+              0
+            ],
+            [
+              8,
+              0
+            ],
+            [
+              9,
+              0
+            ],
+            [
+              10,
+              0
+            ],
+            [
+              11,
+              0
+            ],
+            [
+              12,
+              0
+            ],
+            [
+              13,
+              0
+            ],
+            [
+              14,
+              0
+            ],
+            [
+              15,
+              0
+            ]
+          ],
+          "sha256": "1f78b8822bb7050c017f65a0a7e4a6e1c9e8808198176cfb8affc3051a00fed1"
+        },
+        {
+          "name": "right_roof",
+          "source_roi": [
+            2332,
+            110,
+            448,
+            448
+          ],
+          "source_surface_y": 110,
+          "collision_row": 0,
+          "repair_pixels": 15,
+          "repair_coordinates": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              0
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              4,
+              0
+            ],
+            [
+              5,
+              0
+            ],
+            [
+              6,
+              0
+            ],
+            [
+              7,
+              0
+            ],
+            [
+              8,
+              0
+            ],
+            [
+              9,
+              0
+            ],
+            [
+              10,
+              0
+            ],
+            [
+              11,
+              0
+            ],
+            [
+              12,
+              0
+            ],
+            [
+              13,
+              0
+            ],
+            [
+              14,
+              0
+            ]
+          ],
+          "sha256": "89ab7e9abd46737a06c6b34da1f8985e01994accdf341dd7cb100f86953bcd0d"
+        },
+        {
+          "name": "facade_a",
+          "source_roi": [
+            140,
+            724,
+            448,
+            448
+          ],
+          "source_surface_y": null,
+          "collision_row": null,
+          "repair_pixels": 0,
+          "repair_coordinates": [],
+          "sha256": "0ee6508ef6bc2cf9df304b806f6043ea1743bcd14c254548a6eb5b46a5636aa6"
+        },
+        {
+          "name": "window",
+          "source_roi": [
+            868,
+            724,
+            448,
+            448
+          ],
+          "source_surface_y": null,
+          "collision_row": null,
+          "repair_pixels": 0,
+          "repair_coordinates": [],
+          "sha256": "782b879f2b61e37d6a5763804024e36d2b9709fa4ae36b03ba86f749557350f4"
+        },
+        {
+          "name": "service",
+          "source_roi": [
+            1596,
+            724,
+            448,
+            448
+          ],
+          "source_surface_y": null,
+          "collision_row": null,
+          "repair_pixels": 0,
+          "repair_coordinates": [],
+          "sha256": "b86532cb61368ee3d92476cb183bac77ee3e2af94a855504462550eddc40c4fa"
+        },
+        {
+          "name": "facade_b",
+          "source_roi": [
+            2324,
+            724,
+            448,
+            448
+          ],
+          "source_surface_y": null,
+          "collision_row": null,
+          "repair_pixels": 0,
+          "repair_coordinates": [],
+          "sha256": "7410a1b024d3c9992f0404a4a98f7b6b8b69ee76e05a27aaa4c31dac3d9a5e10"
+        }
+      ]
+    }
+  ]
+}

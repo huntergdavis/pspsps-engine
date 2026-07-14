@@ -24,6 +24,10 @@ esac
 rm -rf "$out_dir"
 mkdir -p "$out_dir"
 
+python3 tools/gen_presentation_effects.py
+python3 tools/gen_gameplay_items.py
+python3 tools/gen_rooftop_tiles.py
+
 python3 tools/assetc/assetc.py p2d-bundles \
     --scamper-root "$scamper_root" \
     --out-dir "$out_dir" \

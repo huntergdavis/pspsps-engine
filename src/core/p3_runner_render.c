@@ -54,17 +54,6 @@ static uint16_t sky_color(uint16_t tier)
     return RGB15(0, 0, 0);          /* 1950s broadcast: true black field */
 }
 
-static uint16_t body_color(uint16_t tier)
-{
-    if (tier == RT_SPRITE || tier == RT_PIXEL) {
-        return RGB15(58, 48, 78);
-    }
-    if (tier == RT_COLOR_TEXT) {
-        return RGB15(38, 30, 44);   /* muted plum rooftop silhouette */
-    }
-    return RGB15(30, 30, 30);       /* charcoal rooftop silhouette */
-}
-
 /* Is a world-x within the visible camera window (with a tile of margin)? */
 static int visible_x(int32_t wx_px, int32_t cam)
 {
@@ -208,7 +197,9 @@ void p3_runner_build_render_list(const P3Runner *r, P3RenderList *out,
      * unbroken across practice wraps (foreground teleports; skyline pans on). */
     draw_skyline(out, cam + r->loop_shift, tier);
 
-    /* Rooftops: one tinted surface tile plus a body rect per visible column. */
+    /* Rooftops: collision stays in course.roof[]. One compact render command
+     * describes each visible solid column; the platform backend expands it
+     * into era-specific roof and facade tiles. */
     tx0 = cam / TILE;
     if (tx0 < 0) {
         tx0 = 0;
@@ -219,6 +210,7 @@ void p3_runner_build_render_list(const P3Runner *r, P3RenderList *out,
         int16_t sx;
         int16_t sy;
         int16_t body_h;
+        uint16_t building_flags = tier;
 
         if (roof >= rows) {
             continue; /* open gap */
@@ -229,9 +221,16 @@ void p3_runner_build_render_list(const P3Runner *r, P3RenderList *out,
         if (body_h > SCREEN_H) {
             body_h = SCREEN_H;
         }
-        /* Body first (lower priority), then the walkable surface tile on top. */
-        p3_render_push_rect(out, sx, (int16_t)(sy + TILE), TILE, (int16_t)(body_h - TILE), body_color(tier));
-        p3_render_push_tile(out, sx, sy, "brick", tier);
+        if (tx == 0 || r->course.roof[tx - 1] != roof) {
+            building_flags |= P3_RENDER_BUILDING_EDGE_LEFT;
+        }
+        if (tx + 1 >= (int32_t)r->course.width_tiles ||
+                r->course.roof[tx + 1] != roof) {
+            building_flags |= P3_RENDER_BUILDING_EDGE_RIGHT;
+        }
+        p3_render_push_building_column(
+            out, sx, sy, body_h, (uint16_t)tx, building_flags
+        );
     }
 
     /* Static hazards. */

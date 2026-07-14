@@ -27,6 +27,7 @@ typedef enum P3RunnerShellState {
 } P3RunnerShellState;
 
 #define P3RS_TOP_N 5u
+#define P3RS_TAKEOVER_DURATION 45u
 
 /* Play mode, chosen by the main-menu item (not an option): endless procedural
  * courses (Play), or the seamlessly-looping practice area (Practice). */
@@ -43,6 +44,9 @@ typedef struct P3RunnerShell {
     uint8_t options_index;
     uint8_t pause_index;
     uint8_t munchii_outline_enabled; /* cosmetic R1 toggle; defaults on */
+    uint8_t takeover_kind;  /* P3RenderEffectKind, or NONE */
+    uint8_t takeover_age;   /* rendered ages 0..P3RS_TAKEOVER_DURATION-1 */
+    uint8_t takeover_style; /* zero-based source/destination fidelity art */
     uint32_t credits_scroll;  /* film-roll offset while on the credits screen */
     uint64_t seed;            /* advanced per endless run for variety */
     P3Runner runner;

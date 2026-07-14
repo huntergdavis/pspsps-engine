@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Generate the four Munchii fidelity styles from their source sheets.
 
-Each style supplies 12 walk frames (two rows of six) and six jump frames (one
-row of six). The generated header contains per-tier run-length art and palettes:
+Each style supplies two rows of walk poses and one row of six jump frames. The
+generator selects one clean six-phase gait and emits per-frame anchors along
+with the per-tier run-length art and palettes:
 
   tier 1 (FIFTIES) : monochrome 1950s television cartoon
   tier 2 (CRT)     : faded 1980s broadcast cartoon
@@ -28,21 +29,21 @@ SHEETS = (
     ("REAL", "assets/raw/sprites/munchii_real.png"),
 )
 OUT = "src/core/p3_munchii_sprite.h"
-TARGET_WALK_H = 26   # on-screen height (px) of the standing/walking beagle (tier 4)
+TARGET_WALK_H = 26   # on-screen height (px) of the standing/walking beagle
 MAX_COLORS = 15      # palette entries 1..15; index 0 is transparent
 GRID_COLS = 6
-WALK_GRID_ROWS = 2
 PREVIEW_OUT = "build-assets/munchii_sprite_preview.png"
 
-# The source sheets repeat the running pose every third frame. Their last pose
-# in the first walk row is cut by the source canvas itself; REAL also cuts the
-# corresponding pose in row two. Substitute the complete matching pose instead
-# of inventing missing pixels.
-WALK_REPLACEMENTS = {
-    "FIFTIES": {5: 2},
-    "CRT": {5: 2},
-    "LCD": {5: 2},
-    "REAL": {5: 2, 11: 8},
+# The source sheets contain two three-pose half-cycles per row. Several poses in
+# the upper row touch the source canvas, while the old hard split at the walk
+# row boundary shaved the crowns from lower-row poses. Select six intact poses
+# already present in each sheet: contact, passing, reach, then alternate source
+# variants. This retains the authored rear-leg motion without inventing pixels.
+WALK_SEQUENCES = {
+    "FIFTIES": (0, 7, 8, 6, 10, 11),
+    "CRT": (0, 7, 8, 6, 10, 11),
+    "LCD": (0, 7, 8, 6, 10, 11),
+    "REAL": (0, 7, 8, 6, 1, 2),
 }
 
 
@@ -169,10 +170,13 @@ def extract_row(im, path, y0, y1, animation, frame_base):
         metadata.append({
             "animation": animation,
             "index": frame_base + offset,
+            "anchor_x": (offset + 0.5) * im.width / GRID_COLS - x0,
             "left": x0 == 0,
             "right": x1 == im.width,
             "top": y0 + y_min == 0,
             "bottom": y0 + y_max == im.height,
+            "crop_top": y_min == 0,
+            "crop_bottom": y_max == y1 - y0,
         })
     return frames, metadata
 
@@ -185,20 +189,27 @@ def build_style(name, path):
     im = Image.open(path).convert("RGBA")
     row_edges = [0, round(im.height / 4), round(im.height / 2), im.height]
     walk_top, top_meta = extract_row(im, path, row_edges[0], row_edges[1], "walk", 0)
-    walk_bottom, bottom_meta = extract_row(im, path, row_edges[1], row_edges[2], "walk", 6)
+    # Walk rows overlap by a few source pixels. Include that overlap so the
+    # lower-row heads are complete; the selected sequence avoids the one pose
+    # that touches an upper-row foot in these source sheets.
+    walk_overlap = max(1, round(im.height / 96))
+    walk_bottom, bottom_meta = extract_row(
+        im, path, row_edges[1] - walk_overlap,
+        min(im.height, row_edges[2] + walk_overlap), "walk", 6)
     jump_raw, jump_meta = extract_row(im, path, row_edges[2], row_edges[3], "jump", 0)
-    walk_raw = walk_top + walk_bottom
-    metadata = top_meta + bottom_meta + jump_meta
+    all_walk_raw = walk_top + walk_bottom
+    all_walk_meta = top_meta + bottom_meta
+    walk_indices = WALK_SEQUENCES[name]
+    walk_raw = [all_walk_raw[index] for index in walk_indices]
+    walk_meta = [all_walk_meta[index] for index in walk_indices]
 
-    replacements = WALK_REPLACEMENTS[name]
-    for meta in metadata:
-        if meta["animation"] == "walk" and (meta["left"] or meta["right"]):
-            if meta["index"] not in replacements:
-                sys.exit(f"{path}: walk frame {meta['index']} touches the source canvas horizontally")
+    for meta in walk_meta:
+        if (meta["left"] or meta["right"] or meta["top"] or meta["bottom"] or
+                meta["crop_top"] or meta["crop_bottom"]):
+            sys.exit(f"{path}: selected walk frame {meta['index']} is not fully contained")
+    for meta in jump_meta:
         if meta["top"] or meta["bottom"]:
-            print(f"warning: {path} {meta['animation']} frame {meta['index']} touches source canvas vertically")
-    for target, source in replacements.items():
-        walk_raw[target] = walk_raw[source].copy()
+            print(f"warning: {path} jump frame {meta['index']} touches source canvas vertically")
 
     scale = TARGET_WALK_H / max(frame.height for frame in walk_raw)
 
@@ -208,6 +219,17 @@ def build_style(name, path):
 
     walk = [fine(frame) for frame in walk_raw]
     jump = [fine(frame) for frame in jump_raw]
+    walk_keys = {(frame.shape, frame.tobytes()) for frame in walk}
+    if len(walk_keys) != len(walk):
+        sys.exit(f"{path}: selected walk cycle contains an exact duplicate pose")
+
+    walk_anchors = []
+    for frame, meta in zip(walk, walk_meta):
+        anchor_x = round(meta["anchor_x"] * scale)
+        if not 0 <= anchor_x <= frame.shape[1]:
+            sys.exit(f"{path}: walk frame {meta['index']} has an invalid horizontal anchor")
+        walk_anchors.append((anchor_x, frame.shape[0]))
+    jump_anchors = [(frame.shape[1] // 2, frame.shape[0]) for frame in jump]
     all_frames = walk + jump
     pixels = np.concatenate([frame[frame[..., 3] >= 128][:, :3] for frame in all_frames], axis=0)
     pal_img = Image.fromarray(pixels.reshape(1, -1, 3).astype(np.uint8), "RGB").quantize(
@@ -252,41 +274,44 @@ def build_style(name, path):
                         for x0, x1 in zip(starts, ends))
         return runs
 
-    def pack(frame):
+    def pack(frame, anchor):
         width, height, runs = rle(frame)
-        return width, height, runs, outline_rle(frame)
+        return width, height, anchor[0], anchor[1], runs, outline_rle(frame)
 
     return {
         "name": name,
         "tag": name.lower(),
         "palette": palette,
-        "walk": [pack(frame) for frame in walk],
-        "jump": [pack(frame) for frame in jump],
+        "walk": [pack(frame, anchor) for frame, anchor in zip(walk, walk_anchors)],
+        "jump": [pack(frame, anchor) for frame, anchor in zip(jump, jump_anchors)],
         "walk_images": walk,
         "jump_images": jump,
     }
 
 
 def write_preview(styles):
-    """Write a nearest-neighbour contact sheet of every emitted frame."""
+    """Write every emitted frame at its runtime anchor."""
     scale = 4
     cell_w = 40
     cell_h = 48
-    rows_per_style = 3
+    rows_per_style = 2
     canvas = Image.new("RGBA",
                        (GRID_COLS * cell_w * scale,
                         len(styles) * rows_per_style * cell_h * scale),
                        (28, 30, 42, 255))
     for style_index, style in enumerate(styles):
-        rows = [style["walk_images"][:6], style["walk_images"][6:], style["jump_images"]]
-        for row_index, frames in enumerate(rows):
-            for column, frame in enumerate(frames):
+        rows = ((style["walk_images"], style["walk"]),
+                (style["jump_images"], style["jump"]))
+        for row_index, (images, packed_frames) in enumerate(rows):
+            for column, (frame, packed) in enumerate(zip(images, packed_frames)):
                 image = Image.fromarray(frame, "RGBA").resize(
                     (frame.shape[1] * scale, frame.shape[0] * scale), Image.NEAREST)
+                anchor_x = packed[2]
+                anchor_y = packed[3]
                 cell_x = column * cell_w * scale
                 cell_y = (style_index * rows_per_style + row_index) * cell_h * scale
-                x = cell_x + (cell_w * scale - image.width) // 2
-                y = cell_y + cell_h * scale - image.height - 8
+                x = cell_x + cell_w * scale // 2 - anchor_x * scale
+                y = cell_y + cell_h * scale - anchor_y * scale - 8
                 canvas.alpha_composite(image, (x, y))
 
     output = Path(PREVIEW_OUT)
@@ -302,12 +327,12 @@ def main():
         "",
         "/* Per-fidelity Munchii art generated from assets/raw/sprites by",
         " * tools/gen_munchii_sprite.py. Each style has its own 15-colour palette",
-        " * and 12 walk + 6 jump run-length frames. Do not hand-edit. */",
+        " * and 6 walk + 6 jump run-length frames. Do not hand-edit. */",
         "",
         "#include <stdint.h>",
         "",
         "typedef struct { uint8_t y, x, len, color; } P3MunchiiRun;",
-        "typedef struct { uint8_t w, h; uint16_t run_count; const P3MunchiiRun *runs;",
+        "typedef struct { uint8_t w, h, anchor_x, anchor_y; uint16_t run_count; const P3MunchiiRun *runs;",
         "                 uint16_t outline_run_count; const P3MunchiiRun *outline_runs; } P3MunchiiSprFrame;",
         "typedef struct { const uint16_t *palette; const P3MunchiiSprFrame *walk;",
         "                 const P3MunchiiSprFrame *jump; uint16_t walk_count; uint16_t jump_count; } P3MunchiiStyle;",
@@ -325,7 +350,7 @@ def main():
         values = ["0"] + [str(rgb15(*palette[i])) for i in range(MAX_COLORS)]
         L.append(f"static const uint16_t p3_ms_{tag}_palette[{MAX_COLORS + 1}] = {{ {', '.join(values)} }};")
         for anim in ("walk", "jump"):
-            for index, (_, _, runs, outline_runs) in enumerate(style[anim]):
+            for index, (_, _, _, _, runs, outline_runs) in enumerate(style[anim]):
                 values = ", ".join(f"{{{y},{x},{length},{color}}}" for y, x, length, color in runs)
                 L.append(f"static const P3MunchiiRun p3_ms_{tag}_{anim}{index}_r[] = {{ {values} }};")
                 outline_values = ", ".join(
@@ -333,9 +358,9 @@ def main():
                 L.append(f"static const P3MunchiiRun p3_ms_{tag}_{anim}{index}_o[] = {{ {outline_values} }};")
         for anim in ("walk", "jump"):
             frames = style[anim]
-            entries = [f"{{ {w},{h},{len(runs)}u,p3_ms_{tag}_{anim}{index}_r,"
+            entries = [f"{{ {w},{h},{anchor_x},{anchor_y},{len(runs)}u,p3_ms_{tag}_{anim}{index}_r,"
                        f"{len(outline_runs)}u,p3_ms_{tag}_{anim}{index}_o }}"
-                       for index, (w, h, runs, outline_runs) in enumerate(frames)]
+                       for index, (w, h, anchor_x, anchor_y, runs, outline_runs) in enumerate(frames)]
             L.append(f"static const P3MunchiiSprFrame p3_ms_{tag}_{anim}[{len(frames)}] = {{ {', '.join(entries)} }};")
         L.append("")
 
@@ -351,9 +376,9 @@ def main():
     write_preview(styles)
 
     for style in styles:
-        runs = sum(len(frame[2]) for frame in style["walk"] + style["jump"])
-        outlines = sum(len(frame[3]) for frame in style["walk"] + style["jump"])
-        print(f"{style['name']}: 12 walk + 6 jump frames, {runs} fill + {outlines} outline runs")
+        runs = sum(len(frame[4]) for frame in style["walk"] + style["jump"])
+        outlines = sum(len(frame[5]) for frame in style["walk"] + style["jump"])
+        print(f"{style['name']}: 6 walk + 6 jump frames, {runs} fill + {outlines} outline runs")
     print("wrote", OUT)
     print("wrote", PREVIEW_OUT)
 

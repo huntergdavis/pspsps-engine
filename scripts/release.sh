@@ -547,3 +547,10 @@ echo "  version: $NEW_VERSION"
 echo "  tag:     $TAG_NAME"
 echo "  commit:  $RELEASE_COMMIT"
 echo "  URL:     $RELEASE_URL"
+
+if [[ "${PSPSPS_PUBLISH_PUBLIC_RELEASE:-1}" != "0" ]]; then
+    echo
+    echo "=== Step 7: Publishing public Zoomies downloads ==="
+    "$PROJECT_DIR/scripts/publish-public-zoomies.sh" \
+        --tag "$TAG_NAME" --notes-file "$NOTES_PATH"
+fi

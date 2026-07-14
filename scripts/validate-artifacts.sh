@@ -52,6 +52,72 @@ require_same() {
     fi
 }
 
+validate_rooftop_manifest() {
+    local path="$1"
+
+    python3 - "$path" <<'PY'
+import json
+import sys
+
+path = sys.argv[1]
+
+
+def fail(message):
+    raise SystemExit(f"invalid rooftop manifest {path}: {message}")
+
+
+try:
+    with open(path, "r", encoding="utf-8") as handle:
+        manifest = json.load(handle)
+except (OSError, json.JSONDecodeError) as error:
+    fail(str(error))
+
+expected_fields = {
+    ("schema",): "zoomies-ps1-rooftop-atlas-v1",
+    ("atlas", "width"): 64,
+    ("atlas", "height"): 128,
+    ("atlas", "bytes"): 4096,
+    ("atlas", "vram_words", "x"): 608,
+    ("atlas", "vram_words", "y"): 0,
+    ("atlas", "vram_words", "width"): 16,
+    ("atlas", "vram_words", "height"): 128,
+    ("atlas", "texture_page_words", "x"): 576,
+    ("atlas", "texture_page_words", "y"): 0,
+    ("atlas", "clut_words", "x"): 320,
+    ("atlas", "clut_words", "y"): 256,
+    ("atlas", "clut_words", "width"): 16,
+    ("atlas", "clut_words", "height"): 4,
+}
+
+for keys, expected in expected_fields.items():
+    value = manifest
+    try:
+        for key in keys:
+            value = value[key]
+    except (KeyError, TypeError):
+        fail(f"missing {'.'.join(keys)}")
+    if value != expected:
+        fail(f"{'.'.join(keys)} is {value!r}, expected {expected!r}")
+
+eras = manifest.get("eras")
+if not isinstance(eras, list) or len(eras) != 4:
+    fail("eras must contain exactly four entries")
+
+expected_names = ["1950s", "1980s", "2000s", "modern"]
+color_caps = [4, 12, 15, 15]
+names = [era.get("name") if isinstance(era, dict) else None for era in eras]
+if names != expected_names:
+    fail(f"era names are {names!r}, expected {expected_names!r}")
+
+for era, cap in zip(eras, color_caps):
+    colors = era.get("colors")
+    if not isinstance(colors, int) or isinstance(colors, bool):
+        fail(f"{era['name']}.colors must be an integer")
+    if colors < 1 or colors > cap:
+        fail(f"{era['name']}.colors is {colors}, expected 1..{cap}")
+PY
+}
+
 require_file build-ps1/pspsps.exe
 require_file pspsps.bin
 require_file pspsps.cue
@@ -72,6 +138,51 @@ require_file src/ps1/generated/p3_ps1_sprite_assets.c
 require_file src/ps1/generated/p3_ps1_sprite_assets.h
 require_file src/ps1/generated/p3_ps1_audio_bank.c
 require_file src/ps1/generated/p3_ps1_audio_bank.h
+require_file src/ps1/generated/p3_ps1_effect_assets.h
+require_file src/ps1/generated/p3_ps1_gameplay_items.h
+require_text "aligned(4)" src/ps1/generated/p3_ps1_gameplay_items.h
+require_file src/ps1/generated/p3_ps1_rooftop_assets.h
+require_text "P3_PS1_ROOFTOP_ATLAS_WORD_COUNT" src/ps1/generated/p3_ps1_rooftop_assets.h
+require_text "aligned(4)" src/ps1/generated/p3_ps1_rooftop_assets.h
+require_file assets/raw/rooftops/reviewed/review_manifest.json
+require_file build-assets/rooftops/packed_manifest.json
+require_file build-assets/rooftops/tiles.png
+require_file build-assets/rooftops/seams.png
+require_file build-assets/rooftops/collision.png
+require_file build-assets/rooftops/seam_heatmap.png
+validate_rooftop_manifest build-assets/rooftops/packed_manifest.json
+require_file assets/raw/effects/oops_1950s.png
+require_file assets/raw/effects/oops_1980s.png
+require_file assets/raw/effects/oops_2000s.png
+require_file assets/raw/effects/oops_modern.png
+require_file assets/raw/effects/good_boy_1950s.png
+require_file assets/raw/effects/good_boy_1980s.png
+require_file assets/raw/effects/good_boy_2000s.png
+require_file assets/raw/effects/good_boy_modern.png
+require_file assets/raw/effects/cleaned/oops_1950s.png
+require_file assets/raw/effects/cleaned/oops_1980s.png
+require_file assets/raw/effects/cleaned/oops_2000s.png
+require_file assets/raw/effects/cleaned/oops_modern.png
+require_file assets/raw/effects/cleaned/good_boy_1950s.png
+require_file assets/raw/effects/cleaned/good_boy_1980s.png
+require_file assets/raw/effects/cleaned/good_boy_2000s.png
+require_file assets/raw/effects/cleaned/good_boy_modern.png
+require_file assets/raw/gameplay-items/masters/treat_1950s.png
+require_file assets/raw/gameplay-items/masters/treat_1980s.png
+require_file assets/raw/gameplay-items/masters/treat_2000s.png
+require_file assets/raw/gameplay-items/masters/treat_modern.png
+require_file assets/raw/gameplay-items/masters/hazard_1950s.png
+require_file assets/raw/gameplay-items/masters/hazard_1980s.png
+require_file assets/raw/gameplay-items/masters/hazard_2000s.png
+require_file assets/raw/gameplay-items/masters/hazard_modern.png
+require_file assets/raw/gameplay-items/cleaned/treat_1950s.png
+require_file assets/raw/gameplay-items/cleaned/treat_1980s.png
+require_file assets/raw/gameplay-items/cleaned/treat_2000s.png
+require_file assets/raw/gameplay-items/cleaned/treat_modern.png
+require_file assets/raw/gameplay-items/cleaned/hazard_1950s.png
+require_file assets/raw/gameplay-items/cleaned/hazard_1980s.png
+require_file assets/raw/gameplay-items/cleaned/hazard_2000s.png
+require_file assets/raw/gameplay-items/cleaned/hazard_modern.png
 require_file tests/goldens/ps1_sprite_assets_manifest.json
 require_file tests/goldens/p2d_bundles_manifest.json
 require_file tests/goldens/ps1_resident_sfx_manifest.json
@@ -91,6 +202,15 @@ require_text "ZOOMIES.XA" config/ps1/cd_layout.xml
 require_text "TRACK 01 MODE2/2352" pspsps.cue
 reject_text "TRACK 02 AUDIO" pspsps.cue
 require_text 'P3_EMBEDDED_PAD_SCRIPT.*= "";' src/ps1/p3_padscript_embedded.h
+require_text "P3RS_TAKEOVER_DURATION 45u" src/core/p3_runner_shell.h
+require_text "upload_resident_presentation_assets" src/ps1/p3_ps1_renderer.c
+require_text "draw_gameplay_item" src/ps1/p3_ps1_renderer.c
+require_text "draw_building_column" src/ps1/p3_ps1_renderer.c
+require_text "static void test_building_column_render_commands(void)" tests/runner/test_runner_main.c
+require_text "test_building_column_render_commands();" tests/runner/test_runner_main.c
+reject_text "static void draw_prickle" src/ps1/p3_ps1_renderer.c
+reject_text "static void draw_steak" src/ps1/p3_ps1_renderer.c
+reject_text "upload_bezel_tier" src/ps1/p3_ps1_renderer.c
 require_text "pspsps-ps1-sprite-assets-v1" tests/goldens/ps1_sprite_assets_manifest.json
 require_text "pspsps-p2d-bundles-v1" tests/goldens/p2d_bundles_manifest.json
 require_text "pspsps-ps1-resident-sfx-v1" tests/goldens/ps1_resident_sfx_manifest.json

@@ -563,8 +563,9 @@ static void add_treat(P3RunCourse *course, int32_t col, int32_t roof)
 }
 
 /* The practice course (see p3_runner_init_level1). Hand-authored, no RNG: a flat
- * training area carrying the 3 power-downs and 3 power-ups needed to traverse
- * all four tiers, with matching empty runways at both ends. */
+ * training area carrying four power-downs and four power-ups. The fourth item
+ * at each boundary previews the clamped tier's presentation effect without
+ * changing fidelity, so all eight era-specific cards are reachable. */
 #define PRACTICE_WIDTH 320
 #define PRACTICE_ROOF 8
 /* Wrap when the player nears the end, teleporting back to a matching flat point.
@@ -576,8 +577,8 @@ static void add_treat(P3RunCourse *course, int32_t col, int32_t roof)
 static void build_practice_course(P3RunCourse *course)
 {
     const int32_t roof = PRACTICE_ROOF;
-    const int32_t hazards[3] = {48, 72, 96};
-    const int32_t treats[3] = {152, 176, 200};
+    const int32_t hazards[4] = {48, 72, 96, 120};
+    const int32_t treats[4] = {152, 176, 200, 224};
     int32_t i;
     int32_t c;
 
@@ -587,10 +588,10 @@ static void build_practice_course(P3RunCourse *course)
     for (c = 0; c < PRACTICE_WIDTH; c++) {
         course->roof[c] = (uint8_t)roof; /* flat throughout — no gaps, no falls */
     }
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < 4; i++) {
         add_hazard(course, hazards[i], roof);
     }
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < 4; i++) {
         add_treat(course, treats[i], roof);
     }
 
@@ -641,6 +642,11 @@ static void step_birds(P3Runner *r)
 static void apply_hit(P3Runner *r)
 {
     if (r->practice && r->fidelity <= 1u) {
+        /* Boundary showcase: keep level 1 active but still surface its OOPS
+         * card exactly once. Grace prevents retriggering while overlapping. */
+        r->invuln = P3_RUN_HIT_GRACE;
+        r->pristine = 0;
+        r->event_hit = 1;
         return;
     }
 
@@ -818,6 +824,10 @@ void p3_runner_step(P3Runner *r, const P3RunInput *input)
             healed = 1;
             if (r->fidelity < P3_RUN_MAX_FIDELITY) {
                 r->fidelity++;
+                r->event_heal = 1;
+            } else if (r->practice) {
+                /* Boundary showcase: consume the fourth treat and display the
+                 * level 4 GOOD BOY card without exceeding max fidelity. */
                 r->event_heal = 1;
             }
             break;

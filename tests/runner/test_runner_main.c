@@ -348,7 +348,85 @@ static void test_render_list(void)
     }
 }
 
-/* The practice area: flat (no falls), 3 power-downs then 3 power-ups, non-lethal,
+static const P3RenderCommand *find_building_column(const P3RenderList *list,
+                                                    uint16_t world_column)
+{
+    uint32_t i;
+    for (i = 0u; i < list->count; i++) {
+        if (list->commands[i].type == P3_RENDER_BUILDING_COLUMN &&
+                list->commands[i].color == world_column) {
+            return &list->commands[i];
+        }
+    }
+    return 0;
+}
+
+/* Building art derives exposed edge flags from the unchanged roof collision
+ * array, and carries stable world columns rather than screen positions. */
+static void test_building_column_render_commands(void)
+{
+    P3Runner r;
+    P3RenderList list;
+    const P3RenderCommand *command;
+
+    p3_runner_init_level1(&r, P3_RUN_STANDARD);
+    r.camera_x = 0;
+    p3_runner_build_render_list(&r, &list, 0u, 1u);
+    command = find_building_column(&list, 0u);
+    EXPECT_TRUE(command != 0);
+    if (command != 0) {
+        EXPECT_TRUE((command->flags & P3_RENDER_BUILDING_EDGE_LEFT) != 0u);
+        EXPECT_TRUE((command->flags & P3_RENDER_BUILDING_EDGE_RIGHT) == 0u);
+        EXPECT_TRUE(command->x == 0);
+    }
+    command = find_building_column(&list, 1u);
+    EXPECT_TRUE(command != 0);
+    if (command != 0) {
+        EXPECT_TRUE((command->flags &
+                     (P3_RENDER_BUILDING_EDGE_LEFT |
+                      P3_RENDER_BUILDING_EDGE_RIGHT)) == 0u);
+    }
+
+    /* A gap exposes the two neighboring building sides. */
+    r.course.roof[5] = (uint8_t)r.course.rows;
+    p3_runner_build_render_list(&r, &list, 0u, 1u);
+    command = find_building_column(&list, 4u);
+    EXPECT_TRUE(command != 0);
+    if (command != 0) {
+        EXPECT_TRUE((command->flags & P3_RENDER_BUILDING_EDGE_RIGHT) != 0u);
+    }
+    command = find_building_column(&list, 6u);
+    EXPECT_TRUE(command != 0);
+    if (command != 0) {
+        EXPECT_TRUE((command->flags & P3_RENDER_BUILDING_EDGE_LEFT) != 0u);
+    }
+
+    /* A one-column height change exposes both of its sides. */
+    r.course.roof[5] = r.course.roof[4];
+    r.course.roof[10] = (uint8_t)(r.course.roof[9] - 1u);
+    p3_runner_build_render_list(&r, &list, 0u, 1u);
+    command = find_building_column(&list, 10u);
+    EXPECT_TRUE(command != 0);
+    if (command != 0) {
+        EXPECT_TRUE((command->flags & P3_RENDER_BUILDING_EDGE_LEFT) != 0u);
+        EXPECT_TRUE((command->flags & P3_RENDER_BUILDING_EDGE_RIGHT) != 0u);
+    }
+
+    /* Camera movement changes only screen x; the stable world seed remains 6. */
+    r.course.roof[10] = r.course.roof[9];
+    r.camera_x = P3_RUN_TILE;
+    p3_runner_build_render_list(&r, &list, 0u, 1u);
+    command = find_building_column(&list, 6u);
+    EXPECT_TRUE(command != 0);
+    if (command != 0) {
+        EXPECT_TRUE(command->color == 6u);
+        EXPECT_TRUE(command->x == (int16_t)(5 * P3_RUN_TILE));
+    }
+
+    EXPECT_TRUE(list.overflowed == 0u);
+}
+
+/* The practice area: flat (no falls), 4 power-downs then 4 power-ups, non-lethal,
  * looping endlessly and seamlessly. */
 static void test_practice(void)
 {
@@ -364,8 +442,8 @@ static void test_practice(void)
     p3_runner_init_level1(&r, P3_RUN_STANDARD);
     EXPECT_TRUE(r.practice == 1u);
     EXPECT_TRUE(r.loop == 1u);
-    EXPECT_TRUE(r.course.obstacle_count == 3u); /* 3 power-downs */
-    EXPECT_TRUE(r.course.treat_count == 3u);    /* 3 power-ups */
+    EXPECT_TRUE(r.course.obstacle_count == 4u); /* includes tier-1 OOPS preview */
+    EXPECT_TRUE(r.course.treat_count == 4u);    /* includes tier-4 GOOD BOY preview */
     EXPECT_TRUE(r.course.bird_count == 0u);
 
     /* Flat throughout — no gaps means no falls. */
@@ -395,7 +473,7 @@ static void test_practice(void)
     EXPECT_TRUE(healed_back);                   /* power-ups restore */
     EXPECT_TRUE(r.outcome == P3_RUN_RUNNING);   /* endless: never FELL or MAXED */
 
-    /* The fixed practice pace must let all 3 power-downs register (reach tier 1)
+    /* The fixed practice pace must let all power-downs register (reach tier 1)
      * at EVERY difficulty, including Frantic (the ramping speed used to skip
      * hazards inside the i-frame window there). */
     {
@@ -416,8 +494,8 @@ static void test_practice(void)
     }
 }
 
-/* Practice emits one event per real tier transition, and nothing at either
- * clamped boundary. These event flags directly drive fidelity-dependent FX. */
+/* Practice emits one event for every source tier, including a final clamped
+ * boundary preview. These event flags directly drive fidelity-dependent FX. */
 static void test_practice_fidelity_boundaries(void)
 {
     P3Runner r;
@@ -447,16 +525,18 @@ static void test_practice_fidelity_boundaries(void)
     }
 
     EXPECT_TRUE(r.loop_shift != 0);
-    EXPECT_TRUE(damage_count == 3);
+    EXPECT_TRUE(damage_count == 4);
     EXPECT_TRUE(damage_tiers[0] == 3u);
     EXPECT_TRUE(damage_tiers[1] == 2u);
     EXPECT_TRUE(damage_tiers[2] == 1u);
-    EXPECT_TRUE(heal_count == 3);
+    EXPECT_TRUE(damage_tiers[3] == 1u);
+    EXPECT_TRUE(heal_count == 4);
     EXPECT_TRUE(heal_tiers[0] == 2u);
     EXPECT_TRUE(heal_tiers[1] == 3u);
     EXPECT_TRUE(heal_tiers[2] == 4u);
+    EXPECT_TRUE(heal_tiers[3] == 4u);
 
-    /* A practice hazard touching tier 1 cannot change fidelity. */
+    /* A practice hazard touching tier 1 previews OOPS without changing tier. */
     p3_runner_init_level1(&r, P3_RUN_STANDARD);
     r.course.obstacle_count = 1u;
     r.course.treat_count = 0u;
@@ -469,11 +549,11 @@ static void test_practice_fidelity_boundaries(void)
     r.course.obstacles[0].h = P3_RUN_PLAYER_H;
     p3_runner_step(&r, &in);
     EXPECT_TRUE(r.fidelity == 1u);
-    EXPECT_TRUE(r.event_hit == 0u);
-    EXPECT_TRUE(r.invuln == 0u);
+    EXPECT_TRUE(r.event_hit == 1u);
+    EXPECT_TRUE(r.invuln == P3_RUN_HIT_GRACE);
 
-    /* A treat touching tier 4 is consumed and still wins collision priority,
-     * but it is not a heal transition. */
+    /* A practice treat touching tier 4 is consumed, wins collision priority,
+     * and previews GOOD BOY without changing tier. */
     p3_runner_init_level1(&r, P3_RUN_STANDARD);
     r.course.obstacle_count = 1u;
     r.course.treat_count = 1u;
@@ -491,7 +571,7 @@ static void test_practice_fidelity_boundaries(void)
     r.course.treats[0].taken = 0u;
     p3_runner_step(&r, &in);
     EXPECT_TRUE(r.fidelity == P3_RUN_MAX_FIDELITY);
-    EXPECT_TRUE(r.event_heal == 0u);
+    EXPECT_TRUE(r.event_heal == 1u);
     EXPECT_TRUE(r.event_hit == 0u);
     EXPECT_TRUE(r.course.treats[0].taken == 1u);
 }
@@ -663,6 +743,276 @@ static void test_shell(void)
     }
 }
 
+static int render_effect_count(const P3RenderList *list, P3RenderEffectKind kind,
+                               uint16_t style, uint16_t age)
+{
+    int count = 0;
+    uint32_t i;
+    for (i = 0u; i < list->count; i++) {
+        const P3RenderCommand *command = &list->commands[i];
+        if (command->type == P3_RENDER_EFFECT &&
+            command->color == (uint16_t)kind) {
+            EXPECT_TRUE(command->flags == style);
+            EXPECT_TRUE(command->x == (int16_t)age);
+            EXPECT_TRUE(command->y == (int16_t)P3RS_TAKEOVER_DURATION);
+            count++;
+        }
+    }
+    return count;
+}
+
+static void expect_takeover_scene_style(const P3RenderList *list,
+                                        uint16_t source_style)
+{
+    int building_count = 0;
+    int munchii_count = 0;
+    int bezel_count = 0;
+    uint32_t i;
+
+    for (i = 0u; i < list->count; i++) {
+        const P3RenderCommand *command = &list->commands[i];
+        if (command->type == P3_RENDER_BUILDING_COLUMN) {
+            EXPECT_TRUE((command->flags & P3_RENDER_BUILDING_FIDELITY_MASK) ==
+                        source_style);
+            building_count++;
+        } else if (command->type == P3_RENDER_SPRITE) {
+            EXPECT_TRUE((command->flags & P3_RENDER_SPRITE_FIDELITY_MASK) ==
+                        source_style);
+            if (strcmp(command->id, "munchii") == 0 ||
+                strcmp(command->id, "munchii_jump") == 0) {
+                munchii_count++;
+            }
+        } else if (command->type == P3_RENDER_BEZEL) {
+            EXPECT_TRUE(command->flags == source_style);
+            bezel_count++;
+        }
+    }
+
+    EXPECT_TRUE(building_count > 0);
+    EXPECT_TRUE(munchii_count == 1);
+    EXPECT_TRUE(bezel_count == (source_style < 3u ? 1 : 0));
+}
+
+static void shell_place_hit(P3RunnerShell *sh, uint8_t fidelity, int practice)
+{
+    P3RunObstacle *obstacle;
+    p3_runner_init_level1(&sh->runner, P3_RUN_STANDARD);
+    sh->state = P3RS_PLAYING;
+    sh->runner.practice = (uint8_t)(practice != 0);
+    sh->runner.fidelity = fidelity;
+    sh->runner.invuln = 0u;
+    sh->runner.course.obstacle_count = 1u;
+    obstacle = &sh->runner.course.obstacles[0];
+    obstacle->x = sh->runner.player.x - p3_fixed_from_int(32);
+    obstacle->y = sh->runner.player.y - p3_fixed_from_int(32);
+    obstacle->w = 96;
+    obstacle->h = 96;
+}
+
+static void shell_place_heal(P3RunnerShell *sh, uint8_t fidelity)
+{
+    P3RunTreat *treat;
+    p3_runner_init_level1(&sh->runner, P3_RUN_STANDARD);
+    sh->state = P3RS_PLAYING;
+    sh->runner.fidelity = fidelity;
+    sh->runner.course.obstacle_count = 0u;
+    sh->runner.course.treat_count = 1u;
+    treat = &sh->runner.course.treats[0];
+    treat->x = sh->runner.player.x - p3_fixed_from_int(32);
+    treat->y = sh->runner.player.y - p3_fixed_from_int(32);
+    treat->w = 96;
+    treat->h = 96;
+    treat->taken = 0u;
+}
+
+static void test_shell_takeovers(void)
+{
+    P3RunnerShell sh;
+    P3Input in;
+    P3RenderList render;
+    uint32_t frozen_hash;
+    uint32_t first_render_hash;
+    int age;
+    uint8_t source_fidelity;
+
+    p3_runner_shell_init(&sh);
+    shell_input(&in, 0u);
+    shell_place_hit(&sh, 4u, 1);
+    p3_runner_shell_step(&sh, &in);
+    EXPECT_TRUE(sh.runner.fidelity == 3u);
+    EXPECT_TRUE(sh.takeover_kind == P3_RENDER_EFFECT_OOPS);
+    EXPECT_TRUE(sh.takeover_style == 3u); /* source tier: modern */
+    frozen_hash = p3_runner_state_hash(&sh.runner);
+    first_render_hash = 0u;
+    for (age = 0; age < (int)P3RS_TAKEOVER_DURATION; age++) {
+        p3_runner_shell_build_render_list(&sh, &render, 0u);
+        EXPECT_TRUE(render_effect_count(&render, P3_RENDER_EFFECT_OOPS, 3u,
+                                        (uint16_t)age) == 1);
+        if (age == 0) {
+            first_render_hash = p3_render_list_hash(&render);
+        } else if (age == 1) {
+            EXPECT_TRUE(p3_render_list_hash(&render) != first_render_hash);
+        }
+        EXPECT_TRUE(p3_runner_state_hash(&sh.runner) == frozen_hash);
+        p3_runner_shell_step(&sh, &in);
+    }
+    EXPECT_TRUE(sh.takeover_kind == P3_RENDER_EFFECT_NONE);
+    EXPECT_TRUE(p3_runner_state_hash(&sh.runner) != frozen_hash);
+
+    /* Power-ups and power-downs both use the source/current era, never the
+     * fidelity reached after the event. Cover every nonterminal mapping. */
+    for (source_fidelity = 1u; source_fidelity < P3_RUN_MAX_FIDELITY;
+         source_fidelity++) {
+        p3_runner_shell_init(&sh);
+        shell_place_heal(&sh, source_fidelity);
+        p3_runner_shell_step(&sh, &in);
+        EXPECT_TRUE(sh.runner.fidelity == source_fidelity + 1u);
+        EXPECT_TRUE(sh.takeover_kind == P3_RENDER_EFFECT_GOOD_BOY);
+        EXPECT_TRUE(sh.takeover_style == source_fidelity - 1u);
+        p3_runner_shell_build_render_list(&sh, &render, 0u);
+        EXPECT_TRUE(render_effect_count(
+            &render, P3_RENDER_EFFECT_GOOD_BOY,
+            (uint16_t)(source_fidelity - 1u), 0u) == 1);
+    }
+    for (source_fidelity = 2u; source_fidelity <= P3_RUN_MAX_FIDELITY;
+         source_fidelity++) {
+        p3_runner_shell_init(&sh);
+        shell_place_hit(&sh, source_fidelity, 1);
+        p3_runner_shell_step(&sh, &in);
+        EXPECT_TRUE(sh.runner.fidelity == source_fidelity - 1u);
+        EXPECT_TRUE(sh.takeover_kind == P3_RENDER_EFFECT_OOPS);
+        EXPECT_TRUE(sh.takeover_style == source_fidelity - 1u);
+        p3_runner_shell_build_render_list(&sh, &render, 0u);
+        EXPECT_TRUE(render_effect_count(
+            &render, P3_RENDER_EFFECT_OOPS,
+            (uint16_t)(source_fidelity - 1u), 0u) == 1);
+    }
+
+    /* Practice adds one clamped item at each boundary so the remaining source
+     * era cards are visible without changing fidelity. */
+    p3_runner_shell_init(&sh);
+    shell_place_hit(&sh, 1u, 1);
+    p3_runner_shell_step(&sh, &in);
+    EXPECT_TRUE(sh.runner.fidelity == 1u);
+    EXPECT_TRUE(sh.takeover_kind == P3_RENDER_EFFECT_OOPS);
+    EXPECT_TRUE(sh.takeover_style == 0u);
+    p3_runner_shell_build_render_list(&sh, &render, 0u);
+    EXPECT_TRUE(render_effect_count(
+        &render, P3_RENDER_EFFECT_OOPS, 0u, 0u) == 1);
+
+    p3_runner_shell_init(&sh);
+    shell_place_heal(&sh, P3_RUN_MAX_FIDELITY);
+    p3_runner_shell_step(&sh, &in);
+    EXPECT_TRUE(sh.runner.fidelity == P3_RUN_MAX_FIDELITY);
+    EXPECT_TRUE(sh.takeover_kind == P3_RENDER_EFFECT_GOOD_BOY);
+    EXPECT_TRUE(sh.takeover_style == 3u);
+    p3_runner_shell_build_render_list(&sh, &render, 0u);
+    EXPECT_TRUE(render_effect_count(
+        &render, P3_RENDER_EFFECT_GOOD_BOY, 3u, 0u) == 1);
+
+    /* Fatal damage shows the source-tier card before recording the result. */
+    p3_runner_shell_init(&sh);
+    shell_place_hit(&sh, 1u, 0);
+    p3_runner_shell_step(&sh, &in);
+    EXPECT_TRUE(sh.runner.outcome == P3_RUN_DOWNED);
+    EXPECT_TRUE(sh.state == P3RS_PLAYING);
+    EXPECT_TRUE(sh.takeover_kind == P3_RENDER_EFFECT_OOPS);
+    EXPECT_TRUE(sh.takeover_style == 0u);
+    for (age = 0; age < (int)P3RS_TAKEOVER_DURATION; age++) {
+        p3_runner_shell_build_render_list(&sh, &render, 0u);
+        EXPECT_TRUE(render_effect_count(&render, P3_RENDER_EFFECT_OOPS, 0u,
+                                        (uint16_t)age) == 1);
+        p3_runner_shell_step(&sh, &in);
+    }
+    EXPECT_TRUE(sh.state == P3RS_RESULT);
+    EXPECT_TRUE(sh.last_outcome == P3_RUN_DOWNED);
+    EXPECT_TRUE(sh.takeover_kind == P3_RENDER_EFFECT_NONE);
+}
+
+/* Drive the authored Practice layout through the shell, including its wrap and
+ * treat rearm. Each lap must emit every source-era card exactly once, in the
+ * physical course order, while the frozen game scene retains that source era. */
+static void test_practice_takeover_sequence(void)
+{
+    static const P3RenderEffectKind expected_kind[8] = {
+        P3_RENDER_EFFECT_OOPS,
+        P3_RENDER_EFFECT_OOPS,
+        P3_RENDER_EFFECT_OOPS,
+        P3_RENDER_EFFECT_OOPS,
+        P3_RENDER_EFFECT_GOOD_BOY,
+        P3_RENDER_EFFECT_GOOD_BOY,
+        P3_RENDER_EFFECT_GOOD_BOY,
+        P3_RENDER_EFFECT_GOOD_BOY
+    };
+    static const uint8_t expected_style[8] = {3u, 2u, 1u, 0u,
+                                              0u, 1u, 2u, 3u};
+    P3RunnerShell sh;
+    P3Input in;
+    P3RenderList render;
+    uint8_t seen[2][2][P3_RUN_MAX_FIDELITY] = {{{0u}}};
+    int event_count = 0;
+    int field;
+
+    p3_runner_shell_init(&sh);
+    sh.state = P3RS_MENU;
+    sh.menu_index = 1u;
+    shell_input(&in, P3_BUTTON_CROSS);
+    p3_runner_shell_step(&sh, &in);
+    EXPECT_TRUE(sh.state == P3RS_PLAYING);
+    EXPECT_TRUE(sh.mode == P3RS_MODE_PRACTICE);
+    EXPECT_TRUE(sh.runner.course.obstacle_count == 4u);
+    EXPECT_TRUE(sh.runner.course.treat_count == 4u);
+
+    shell_input(&in, 0u);
+    for (field = 0; field < 12000 && event_count < 16; field++) {
+        int lap;
+        int slot;
+        int kind_index;
+
+        p3_runner_shell_step(&sh, &in);
+        if (sh.takeover_kind == P3_RENDER_EFFECT_NONE ||
+            sh.takeover_age != 0u) {
+            continue;
+        }
+
+        lap = event_count / 8;
+        slot = event_count % 8;
+        kind_index = expected_kind[slot] == P3_RENDER_EFFECT_OOPS ? 0 : 1;
+        EXPECT_TRUE(sh.takeover_kind == (uint8_t)expected_kind[slot]);
+        EXPECT_TRUE(sh.takeover_style == expected_style[slot]);
+        seen[lap][kind_index][expected_style[slot]]++;
+        EXPECT_TRUE(seen[lap][kind_index][expected_style[slot]] == 1u);
+
+        p3_runner_shell_build_render_list(&sh, &render, 4u);
+        EXPECT_TRUE(render.overflowed == 0u);
+        EXPECT_TRUE(render_effect_count(
+            &render, expected_kind[slot], expected_style[slot], 0u) == 1);
+        expect_takeover_scene_style(&render, expected_style[slot]);
+
+        /* Non-boundary pickups have already mutated runner fidelity. The render
+         * assertions above therefore prove the shell restored source fidelity
+         * for the frozen scene rather than accidentally using current health. */
+        if (slot != 3 && slot != 7) {
+            EXPECT_TRUE(sh.runner.fidelity != expected_style[slot] + 1u);
+        }
+        event_count++;
+    }
+
+    EXPECT_TRUE(event_count == 16);
+    EXPECT_TRUE(sh.runner.loop_shift != 0);
+    EXPECT_TRUE(sh.runner.fidelity == P3_RUN_MAX_FIDELITY);
+    {
+        int lap;
+        int style;
+        for (lap = 0; lap < 2; lap++) {
+            for (style = 0; style < (int)P3_RUN_MAX_FIDELITY; style++) {
+                EXPECT_TRUE(seen[lap][0][style] == 1u);
+                EXPECT_TRUE(seen[lap][1][style] == 1u);
+            }
+        }
+    }
+}
+
 /* High-score table keeps the top-N in descending order. */
 static void test_high_scores(void)
 {
@@ -716,9 +1066,12 @@ int main(void)
     test_finish_no_softlock();
     test_post_end_is_noop();
     test_render_list();
+    test_building_column_render_commands();
     test_practice();
     test_practice_fidelity_boundaries();
     test_shell();
+    test_shell_takeovers();
+    test_practice_takeover_sequence();
     test_high_scores();
     test_zero_seed();
 

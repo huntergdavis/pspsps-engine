@@ -27,7 +27,6 @@ typedef struct P3Ps1Renderer {
     uint32_t overflowed;       /* prim buffer exhausted this frame */
     uint32_t last_overflowed;  /* ...on the previous frame (surfaced on screen) */
     uint32_t frame_counter;
-    uint8_t bezel_tier;        /* period-TV bezel currently uploaded to VRAM, or 0xFF */
     const P3Ps1Assets *assets;
 } P3Ps1Renderer;
 

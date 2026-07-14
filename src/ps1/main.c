@@ -16,9 +16,9 @@
  * bar), with Start to pause and a results screen. The sim advances one tick per
  * rendered NTSC field (60 Hz), matching SIM_DT.
  *
- * The runner renders entirely from procedural primitives (no P2D sprite/texture
- * assets), so there is deliberately no CD data-file load or VRAM upload at
- * boot. Music streams from a single interleaved CD-XA file whose channels
+ * World art renders from procedural primitives. Period cabinets and event
+ * takeover cards are resident textures uploaded once at boot; gameplay never
+ * uploads them. Music streams from one interleaved CD-XA file whose channels
  * follow the graphics fidelity ladder.
  */
 int main(void)
