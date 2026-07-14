@@ -17,6 +17,11 @@
 #define SCREEN_H 240
 #define TILE P3_RUN_TILE
 #define CRT_VIEWPORT_WORLD_INSET 24
+/* Rooftop choices repeat every lcm(12, 29) columns: roof/material selection
+ * has period 12 and window/service placement has period 29. Keeping the
+ * continuous key in this range also prevents a long-running practice loop from
+ * eventually wrapping the 16-bit render-command field at an arbitrary point. */
+#define BUILDING_PATTERN_PERIOD 348
 
 /* Health 4..1 maps onto the render tier: 4 -> sprite, 3 -> pixels, 2 -> colour
  * text, 1 -> b&w text. The HUD pips always show exact health. */
@@ -211,6 +216,7 @@ void p3_runner_build_render_list(const P3Runner *r, P3RenderList *out,
         int16_t sy;
         int16_t body_h;
         uint16_t building_flags = tier;
+        uint16_t pattern_column;
 
         if (roof >= rows) {
             continue; /* open gap */
@@ -228,8 +234,17 @@ void p3_runner_build_render_list(const P3Runner *r, P3RenderList *out,
                 r->course.roof[tx + 1] != roof) {
             building_flags |= P3_RENDER_BUILDING_EDGE_RIGHT;
         }
+        /* Practice wraps local collision coordinates back to its runway, but
+         * loop_shift preserves continuous travel. Seed facade art from that
+         * continuous coordinate so the identical foreground does not repaint
+         * itself on the wrap field. */
+        pattern_column = (uint16_t)(
+            ((uint32_t)tx % BUILDING_PATTERN_PERIOD +
+             (uint32_t)(r->loop_shift / TILE) % BUILDING_PATTERN_PERIOD) %
+            BUILDING_PATTERN_PERIOD
+        );
         p3_render_push_building_column(
-            out, sx, sy, body_h, (uint16_t)tx, building_flags
+            out, sx, sy, body_h, pattern_column, building_flags
         );
     }
 

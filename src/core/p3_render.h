@@ -52,7 +52,7 @@ typedef struct P3RenderList {
 #define P3_RENDER_SPRITE_MUNCHII_OUTLINE 0x0100u
 
 /* BUILDING_COLUMN flags: fidelity plus the exposed sides determined from
- * neighboring collision columns. `color` carries the stable world column. */
+ * neighboring collision columns. `color` carries a stable facade-pattern key. */
 #define P3_RENDER_BUILDING_FIDELITY_MASK 0x0003u
 #define P3_RENDER_BUILDING_EDGE_LEFT 0x0004u
 #define P3_RENDER_BUILDING_EDGE_RIGHT 0x0008u
@@ -68,7 +68,7 @@ int p3_render_push_text(P3RenderList *list, int16_t x, int16_t y, const char *te
 int p3_render_push_sprite(P3RenderList *list, int16_t x, int16_t y, const char *sprite_id, uint16_t flags);
 int p3_render_push_tile(P3RenderList *list, int16_t x, int16_t y, const char *tile_id, uint16_t flags);
 int p3_render_push_building_column(P3RenderList *list, int16_t x, int16_t y,
-                                   int16_t height, uint16_t world_column,
+                                   int16_t height, uint16_t pattern_column,
                                    uint16_t flags);
 /* Period TV bezel overlay; `tier` selects the cabinet (0=1950s,1=90s,2=LCD).
  * Expanded to its many run-length rects by the PS1 renderer (not the list). */

@@ -140,7 +140,7 @@ int p3_render_push_tile(P3RenderList *list, int16_t x, int16_t y, const char *ti
 }
 
 int p3_render_push_building_column(P3RenderList *list, int16_t x, int16_t y,
-                                   int16_t height, uint16_t world_column,
+                                   int16_t height, uint16_t pattern_column,
                                    uint16_t flags)
 {
     P3RenderCommand command;
@@ -149,7 +149,7 @@ int p3_render_push_building_column(P3RenderList *list, int16_t x, int16_t y,
     command.x = x;
     command.y = y;
     command.h = height;
-    command.color = world_column;
+    command.color = pattern_column;
     command.flags = flags;
     return push(list, &command);
 }

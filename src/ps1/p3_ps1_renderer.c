@@ -509,20 +509,20 @@ static void draw_building_column(P3Ps1Renderer *renderer,
                                  const P3RenderCommand *command)
 {
     uint16_t style = command->flags & P3_RENDER_BUILDING_FIDELITY_MASK;
-    uint16_t world_column = command->color;
+    uint16_t pattern_column = command->color;
     uint16_t roof_tile;
     int16_t offset;
 
     if ((command->flags & P3_RENDER_BUILDING_EDGE_LEFT) != 0u &&
             (command->flags & P3_RENDER_BUILDING_EDGE_RIGHT) != 0u) {
-        roof_tile = (world_column & 1u) != 0u
+        roof_tile = (pattern_column & 1u) != 0u
             ? P3_PS1_ROOFTOP_LEFT_ROOF : P3_PS1_ROOFTOP_RIGHT_ROOF;
     } else if ((command->flags & P3_RENDER_BUILDING_EDGE_LEFT) != 0u) {
         roof_tile = P3_PS1_ROOFTOP_LEFT_ROOF;
     } else if ((command->flags & P3_RENDER_BUILDING_EDGE_RIGHT) != 0u) {
         roof_tile = P3_PS1_ROOFTOP_RIGHT_ROOF;
     } else {
-        roof_tile = (world_column & 1u) != 0u
+        roof_tile = (pattern_column & 1u) != 0u
             ? P3_PS1_ROOFTOP_ROOF_A : P3_PS1_ROOFTOP_ROOF_B;
     }
     draw_rooftop_tile(renderer, command->x, command->y, style, roof_tile);
@@ -530,7 +530,7 @@ static void draw_building_column(P3Ps1Renderer *renderer,
     for (offset = P3_PS1_ROOFTOP_TILE_H; offset < command->h;
          offset = (int16_t)(offset + P3_PS1_ROOFTOP_TILE_H)) {
         uint16_t row = (uint16_t)(offset / P3_PS1_ROOFTOP_TILE_H);
-        uint16_t selector = (uint16_t)((world_column * 13u + row * 7u) % 29u);
+        uint16_t selector = (uint16_t)((pattern_column * 13u + row * 7u) % 29u);
         uint16_t facade_tile;
         if (selector == 0u) {
             facade_tile = P3_PS1_ROOFTOP_WINDOW;
@@ -539,7 +539,7 @@ static void draw_building_column(P3Ps1Renderer *renderer,
         } else {
             /* Keep each material for a broad run. Rapid A/B alternation reads
              * as a checkerboard once these 16px tiles cover a tall building. */
-            facade_tile = ((world_column / 6u) & 1u) != 0u
+            facade_tile = ((pattern_column / 6u) & 1u) != 0u
                 ? P3_PS1_ROOFTOP_FACADE_B : P3_PS1_ROOFTOP_FACADE_A;
         }
         draw_rooftop_tile(renderer, command->x,

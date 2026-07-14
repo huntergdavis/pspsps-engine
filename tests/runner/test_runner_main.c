@@ -349,12 +349,25 @@ static void test_render_list(void)
 }
 
 static const P3RenderCommand *find_building_column(const P3RenderList *list,
-                                                    uint16_t world_column)
+                                                    uint16_t pattern_column)
 {
     uint32_t i;
     for (i = 0u; i < list->count; i++) {
         if (list->commands[i].type == P3_RENDER_BUILDING_COLUMN &&
-                list->commands[i].color == world_column) {
+                list->commands[i].color == pattern_column) {
+            return &list->commands[i];
+        }
+    }
+    return 0;
+}
+
+static const P3RenderCommand *find_building_screen_x(const P3RenderList *list,
+                                                     int16_t screen_x)
+{
+    uint32_t i;
+    for (i = 0u; i < list->count; i++) {
+        if (list->commands[i].type == P3_RENDER_BUILDING_COLUMN &&
+                list->commands[i].x == screen_x) {
             return &list->commands[i];
         }
     }
@@ -362,11 +375,12 @@ static const P3RenderCommand *find_building_column(const P3RenderList *list,
 }
 
 /* Building art derives exposed edge flags from the unchanged roof collision
- * array, and carries stable world columns rather than screen positions. */
+ * array, and carries stable continuous pattern keys rather than screen positions. */
 static void test_building_column_render_commands(void)
 {
     P3Runner r;
     P3RenderList list;
+    P3RenderList wrapped_list;
     const P3RenderCommand *command;
 
     p3_runner_init_level1(&r, P3_RUN_STANDARD);
@@ -423,7 +437,44 @@ static void test_building_column_render_commands(void)
         EXPECT_TRUE(command->x == (int16_t)(5 * P3_RUN_TILE));
     }
 
+    /* Practice subtracts 276 local tiles at its seamless wrap. The same flat
+     * runway column at the same screen x must retain its facade pattern key. */
+    r.camera_x = 294 * P3_RUN_TILE;
+    r.loop_shift = 0;
+    p3_runner_build_render_list(&r, &list, 0u, 1u);
+    command = find_building_screen_x(&list, 96);
+    EXPECT_TRUE(command != 0);
+    if (command != 0) {
+        EXPECT_TRUE(command->color == 300u);
+    }
+    r.camera_x = 18 * P3_RUN_TILE;
+    r.loop_shift = 276 * P3_RUN_TILE;
+    p3_runner_build_render_list(&r, &wrapped_list, 0u, 1u);
+    command = find_building_screen_x(&wrapped_list, 96);
+    EXPECT_TRUE(command != 0);
+    if (command != 0) {
+        EXPECT_TRUE(command->color == 300u);
+    }
+    {
+        uint32_t i;
+        for (i = 0u; i < list.count; i++) {
+            const P3RenderCommand *before = &list.commands[i];
+            const P3RenderCommand *after;
+            if (before->type != P3_RENDER_BUILDING_COLUMN) {
+                continue;
+            }
+            after = find_building_screen_x(&wrapped_list, before->x);
+            EXPECT_TRUE(after != 0);
+            if (after != 0) {
+                EXPECT_TRUE(after->y == before->y);
+                EXPECT_TRUE(after->h == before->h);
+                EXPECT_TRUE(after->color == before->color);
+                EXPECT_TRUE(after->flags == before->flags);
+            }
+        }
+    }
     EXPECT_TRUE(list.overflowed == 0u);
+    EXPECT_TRUE(wrapped_list.overflowed == 0u);
 }
 
 /* The practice area: flat (no falls), 4 power-downs then 4 power-ups, non-lethal,
