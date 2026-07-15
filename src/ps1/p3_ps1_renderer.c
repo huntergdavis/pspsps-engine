@@ -13,6 +13,9 @@
 
 #define P3_TEXT_SCALE 2
 #define P3_TEXT_ADVANCE 8
+#define MUNCHII_RAINBOW_STRIPE_SHIFT 2u
+#define MUNCHII_RAINBOW_STRIPE_WIDTH (1u << MUNCHII_RAINBOW_STRIPE_SHIFT)
+#define MUNCHII_RAINBOW_STRIPE_MASK (MUNCHII_RAINBOW_STRIPE_WIDTH - 1u)
 
 /* Resident 4bpp presentation assets. Coordinates are 16-bit VRAM words; the
  * framebuffers occupy x[0,320), y[0,480). */
@@ -381,7 +384,7 @@ static uint16_t munchii_walk_frame(uint32_t frame_counter)
 }
 
 static uint16_t munchii_outline_color(uint16_t outline_flags,
-                                      const P3MunchiiRun *run)
+                                      uint16_t x, uint16_t y)
 {
     static const uint16_t rainbow[8] = {
         (uint16_t)((255u >> 3u) | ((70u >> 3u) << 5u) | ((70u >> 3u) << 10u)),
@@ -404,7 +407,7 @@ static uint16_t munchii_outline_color(uint16_t outline_flags,
         (outline_flags & P3_RENDER_SPRITE_MUNCHII_OUTLINE_PHASE_MASK) >>
         P3_RENDER_SPRITE_MUNCHII_OUTLINE_PHASE_SHIFT
     );
-    stripe = (uint16_t)(((uint16_t)run->x + run->y) >> 2u);
+    stripe = (uint16_t)((x + y) >> MUNCHII_RAINBOW_STRIPE_SHIFT);
     return rainbow[(phase + stripe) & 7u];
 }
 
@@ -417,6 +420,7 @@ static void draw_munchii_tier(P3Ps1Renderer *renderer, int16_t sx, int16_t sy,
     const P3MunchiiSprFrame *frame;
     uint16_t count;
     uint16_t index;
+    uint16_t outline_mode;
     uint16_t run;
     int ox;
     int oy;
@@ -438,13 +442,58 @@ static void draw_munchii_tier(P3Ps1Renderer *renderer, int16_t sx, int16_t sy,
     ox = sx + MUNCHII_HITBOX_W / 2 - frame->anchor_x;
     oy = sy + MUNCHII_HITBOX_H - frame->anchor_y;
 
-    if ((outline_flags & P3_RENDER_SPRITE_MUNCHII_OUTLINE_MASK) !=
-            P3_RENDER_SPRITE_MUNCHII_OUTLINE_NONE) {
+    outline_mode = (uint16_t)(
+        outline_flags & P3_RENDER_SPRITE_MUNCHII_OUTLINE_MASK
+    );
+    if (outline_mode != P3_RENDER_SPRITE_MUNCHII_OUTLINE_NONE) {
         for (run = 0u; run < frame->outline_run_count; run++) {
             const P3MunchiiRun *item = &frame->outline_runs[run];
-            draw_rect(renderer, (int16_t)(ox - 1 + item->x), (int16_t)(oy - 1 + item->y),
-                      (int16_t)item->len, 1,
-                      munchii_outline_color(outline_flags, item), 7);
+
+            if (outline_mode == P3_RENDER_SPRITE_MUNCHII_OUTLINE_RAINBOW) {
+                uint16_t offset = 0u;
+
+                /* RLE follows scanlines, so a long contour can otherwise
+                 * become one solid neon bar. Split only at the stable
+                 * four-pixel diagonal color-band boundaries. */
+                while (offset < item->len) {
+                    uint16_t remaining = (uint16_t)(item->len - offset);
+                    uint16_t stripe_offset = (uint16_t)(
+                        ((uint16_t)item->x + item->y + offset) &
+                        MUNCHII_RAINBOW_STRIPE_MASK
+                    );
+                    uint16_t segment = (uint16_t)(
+                        MUNCHII_RAINBOW_STRIPE_WIDTH - stripe_offset
+                    );
+
+                    if (segment > remaining) {
+                        segment = remaining;
+                    }
+                    draw_rect(
+                        renderer,
+                        (int16_t)(ox - 1 + item->x + offset),
+                        (int16_t)(oy - 1 + item->y),
+                        (int16_t)segment,
+                        1,
+                        munchii_outline_color(
+                            outline_flags,
+                            (uint16_t)(item->x + offset),
+                            item->y
+                        ),
+                        7
+                    );
+                    offset = (uint16_t)(offset + segment);
+                }
+            } else {
+                draw_rect(
+                    renderer,
+                    (int16_t)(ox - 1 + item->x),
+                    (int16_t)(oy - 1 + item->y),
+                    (int16_t)item->len,
+                    1,
+                    munchii_outline_color(outline_flags, item->x, item->y),
+                    7
+                );
+            }
         }
     }
 
