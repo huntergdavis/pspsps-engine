@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import ast
 import binascii
+import hashlib
 import json
 import re
 import struct
@@ -50,10 +51,19 @@ RESIDENT_SFX_IDS = (
     "stomp",
     "respawn",
     "goal",
+    "oops_1950s",
+    "oops_1980s",
+    "oops_2000s",
+    "oops_modern",
+    "good_boy_1950s",
+    "good_boy_1980s",
+    "good_boy_2000s",
+    "good_boy_modern",
 )
-RESIDENT_SFX_SAMPLE_BYTES = 64
-RESIDENT_SFX_CONTENT_BLOCKS = 3
-RESIDENT_SFX_BUDGET_BYTES = 96 * 1024
+RESIDENT_SFX_ALIGNMENT = 64
+RESIDENT_SFX_BUDGET_BYTES = 64 * 1024
+RESIDENT_SFX_SOURCE_FORMAT = "zoomies-resident-sfx-source-v2"
+RESIDENT_SFX_BANK_FORMAT = "zoomies-ps1-resident-sfx-v2"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -1329,39 +1339,74 @@ def export_p2d_bundles(
     return manifest
 
 
-def _adpcm_word(b0: int, b1: int, b2: int, b3: int) -> int:
-    return (b0 & 0xFF) | ((b1 & 0xFF) << 8) | ((b2 & 0xFF) << 16) | ((b3 & 0xFF) << 24)
-
-
-def _resident_sfx_block_words(control: int, flags: int, byte_value: int) -> list[int]:
-    return [
-        _adpcm_word(control, flags, byte_value, byte_value),
-        _adpcm_word(byte_value, byte_value, byte_value, byte_value),
-        _adpcm_word(byte_value, byte_value, byte_value, byte_value),
-        _adpcm_word(byte_value, byte_value, byte_value, byte_value),
-    ]
-
-
-def _resident_sfx_end_block_words() -> list[int]:
-    return [
-        _adpcm_word(0x00, 0x07, 0x00, 0x00),
-        _adpcm_word(0x00, 0x00, 0x00, 0x00),
-        _adpcm_word(0x00, 0x00, 0x00, 0x00),
-        _adpcm_word(0x00, 0x00, 0x00, 0x00),
-    ]
-
-
-def _resident_sfx_words_to_bytes(words: list[int]) -> bytes:
-    return b"".join(struct.pack("<I", word & 0xFFFFFFFF) for word in words)
-
-
 def _sample_symbol(sample_id: str) -> str:
     return "p3_ps1_audio_sample_" + re.sub(r"[^A-Za-z0-9_]", "_", sample_id)
 
 
+def _resident_sfx_encoded_path(source: Path, encoded_file: object, sample_id: str) -> tuple[Path, str]:
+    if not isinstance(encoded_file, str) or not encoded_file:
+        raise ValueError(f"{sample_id}: encoded_file must be a non-empty relative path")
+
+    relative = Path(encoded_file)
+    if relative.is_absolute():
+        raise ValueError(f"{sample_id}: encoded_file must be relative to the source spec")
+
+    source_dir = source.parent.resolve()
+    encoded_path = (source_dir / relative).resolve()
+    try:
+        encoded_path.relative_to(source_dir)
+    except ValueError as exc:
+        raise ValueError(f"{sample_id}: encoded_file escapes the source directory") from exc
+    if not encoded_path.is_file():
+        raise ValueError(f"{sample_id}: encoded_file does not exist: {encoded_file}")
+    return encoded_path, relative.as_posix()
+
+
+def _validate_resident_sfx_payload(sample_id: str, payload: bytes) -> tuple[int, int]:
+    reset_block = bytes(16)
+    terminal_block = bytes((0x00, 0x05)) + bytes(14)
+
+    if not payload:
+        raise ValueError(f"{sample_id}: encoded sample is empty")
+    if len(payload) > 0xFFFFFFFF:
+        raise ValueError(f"{sample_id}: encoded sample exceeds uint32 byte count")
+    if len(payload) % RESIDENT_SFX_ALIGNMENT != 0:
+        raise ValueError(
+            f"{sample_id}: encoded sample size {len(payload)} is not "
+            f"{RESIDENT_SFX_ALIGNMENT}-byte aligned"
+        )
+    if payload[:16] != reset_block:
+        raise ValueError(f"{sample_id}: encoded sample must start with a zero reset block")
+
+    terminal_offsets = [
+        offset
+        for offset in range(16, len(payload), 16)
+        if payload[offset:offset + 16] == terminal_block
+    ]
+    if len(terminal_offsets) != 1:
+        raise ValueError(
+            f"{sample_id}: encoded sample must contain exactly one terminal trap block (flags 0x05)"
+        )
+
+    terminal_offset = terminal_offsets[0]
+    for offset in range(16, terminal_offset, 16):
+        if payload[offset + 1] != 0:
+            raise ValueError(
+                f"{sample_id}: program block at byte {offset} has non-zero flags "
+                f"0x{payload[offset + 1]:02x}"
+            )
+    if any(payload[terminal_offset + 16:]):
+        raise ValueError(f"{sample_id}: terminal trap block must be followed only by zero padding")
+
+    program_blocks = terminal_offset // 16 - 1
+    if program_blocks <= 0:
+        raise ValueError(f"{sample_id}: encoded sample must contain at least one program block")
+    return terminal_offset, program_blocks * 28
+
+
 def _load_resident_sfx_samples(source: Path) -> list[dict[str, object]]:
     doc = json.loads(source.read_text(encoding="utf-8"))
-    if doc.get("format") != "pspsps-resident-sfx-source-v1":
+    if doc.get("format") != RESIDENT_SFX_SOURCE_FORMAT:
         raise ValueError("resident SFX source format mismatch")
     entries = doc.get("samples")
     if not isinstance(entries, list):
@@ -1388,40 +1433,41 @@ def _load_resident_sfx_samples(source: Path) -> list[dict[str, object]]:
         if sample_rate < 4000 or sample_rate > 44100:
             raise ValueError(f"{sample_id}: invalid sample rate {sample_rate}")
 
-        blocks = raw.get("blocks")
-        if not isinstance(blocks, list) or len(blocks) != RESIDENT_SFX_CONTENT_BLOCKS:
-            raise ValueError(f"{sample_id}: expected {RESIDENT_SFX_CONTENT_BLOCKS} content blocks")
+        encoded_path, encoded_file = _resident_sfx_encoded_path(
+            source, raw.get("encoded_file"), sample_id
+        )
+        payload = encoded_path.read_bytes()
+        terminal_offset, program_samples = _validate_resident_sfx_payload(sample_id, payload)
 
-        words: list[int] = []
-        for block in blocks:
-            if not isinstance(block, dict):
-                raise ValueError(f"{sample_id}: block must be an object")
-            control = int(block.get("control", -1))
-            flags = int(block.get("flags", -1))
-            byte_value = int(block.get("byte", -1))
-            if not (0 <= control <= 255 and 0 <= flags <= 255 and 0 <= byte_value <= 255):
-                raise ValueError(f"{sample_id}: block fields must be bytes")
-            words.extend(_resident_sfx_block_words(control, flags, byte_value))
-        words.extend(_resident_sfx_end_block_words())
+        expected_sha256 = raw.get("sha256")
+        if not isinstance(expected_sha256, str) or re.fullmatch(r"[0-9a-f]{64}", expected_sha256) is None:
+            raise ValueError(f"{sample_id}: sha256 must be 64 lowercase hexadecimal characters")
+        actual_sha256 = hashlib.sha256(payload).hexdigest()
+        if actual_sha256 != expected_sha256:
+            raise ValueError(
+                f"{sample_id}: sha256 mismatch: expected {expected_sha256}, got {actual_sha256}"
+            )
 
-        payload = _resident_sfx_words_to_bytes(words)
-        if len(payload) != RESIDENT_SFX_SAMPLE_BYTES:
-            raise ValueError(f"{sample_id}: generated sample is {len(payload)} bytes")
+        words = list(struct.unpack(f"<{len(payload) // 4}I", payload))
 
         samples.append(
             {
                 "id": sample_id,
                 "slot": slot,
                 "sample_rate": sample_rate,
+                "encoded_file": encoded_file,
+                "sha256": actual_sha256,
                 "words": words,
                 "byte_count": len(payload),
                 "crc32": _p2d_crc(payload),
+                "terminal_block_offset": terminal_offset,
+                "program_samples": program_samples,
             }
         )
     return samples
 
 
-def _emit_resident_sfx_header(path: Path) -> None:
+def _emit_resident_sfx_header(path: Path, bank_bytes: int) -> None:
     text = f"""#ifndef P3_PS1_AUDIO_BANK_H
 #define P3_PS1_AUDIO_BANK_H
 
@@ -1429,16 +1475,16 @@ def _emit_resident_sfx_header(path: Path) -> None:
 
 #include <stdint.h>
 
-#define P3_PS1_AUDIO_BANK_FORMAT "pspsps-ps1-resident-sfx-v1"
+#define P3_PS1_AUDIO_BANK_FORMAT "{RESIDENT_SFX_BANK_FORMAT}"
 #define P3_PS1_AUDIO_BANK_SLOT_COUNT {len(RESIDENT_SFX_IDS)}u
-#define P3_PS1_AUDIO_BANK_SAMPLE_BYTES {RESIDENT_SFX_SAMPLE_BYTES}u
-#define P3_PS1_AUDIO_BANK_BYTES {RESIDENT_SFX_SAMPLE_BYTES * len(RESIDENT_SFX_IDS)}u
+#define P3_PS1_AUDIO_BANK_BYTES {bank_bytes}u
+#define P3_PS1_AUDIO_BANK_MAX_BYTES {RESIDENT_SFX_BUDGET_BYTES}u
 
 typedef struct P3Ps1AudioResidentSample {{
     const uint32_t *words;
     const char *id;
-    uint16_t byte_count;
-    uint16_t sample_rate;
+    uint32_t byte_count;
+    uint32_t sample_rate;
 }} P3Ps1AudioResidentSample;
 
 extern const P3Ps1AudioResidentSample p3_ps1_audio_resident_bank[P3_AUDIO_SFX_SLOT_COUNT];
@@ -1461,9 +1507,25 @@ def _emit_resident_sfx_c(path: Path, header_path: Path, samples: list[dict[str, 
     ]
     for sample in samples:
         words = sample["words"]  # type: ignore[assignment]
-        lines.append(_c_array_u32(_sample_symbol(str(sample["id"])), words))
+        symbol = _sample_symbol(str(sample["id"]))
+        lines.append(_c_array_u32(symbol, words))
+        lines.append(
+            f"typedef char {symbol}_size_check["
+            f"(sizeof({symbol}) == {sample['byte_count']}u) ? 1 : -1];"
+        )
         lines.append("")
 
+    size_expression = " +\n        ".join(
+        f"sizeof({_sample_symbol(str(sample['id']))})" for sample in samples
+    )
+    lines.extend(
+        [
+            "typedef char P3Ps1AudioBankByteCountCheck[",
+            f"    ({size_expression} == P3_PS1_AUDIO_BANK_BYTES) ? 1 : -1",
+            "];",
+            "",
+        ]
+    )
     lines.append("const P3Ps1AudioResidentSample p3_ps1_audio_resident_bank[P3_AUDIO_SFX_SLOT_COUNT] = {")
     for sample in samples:
         sample_id = str(sample["id"])
@@ -1481,10 +1543,9 @@ def export_resident_sfx_bank(source: Path, c_out: Path, h_out: Path, manifest_ou
     samples = _load_resident_sfx_samples(source)
     bank_bytes = sum(int(sample["byte_count"]) for sample in samples)
     manifest = {
-        "format": "pspsps-ps1-resident-sfx-v1",
-        "source_format": "pspsps-resident-sfx-source-v1",
-        "sample_bytes": RESIDENT_SFX_SAMPLE_BYTES,
-        "alignment": 64,
+        "format": RESIDENT_SFX_BANK_FORMAT,
+        "source_format": RESIDENT_SFX_SOURCE_FORMAT,
+        "alignment": RESIDENT_SFX_ALIGNMENT,
         "budgets": {
             "max_bank_bytes": RESIDENT_SFX_BUDGET_BYTES,
             "max_slots": len(RESIDENT_SFX_IDS),
@@ -1500,17 +1561,21 @@ def export_resident_sfx_bank(source: Path, c_out: Path, h_out: Path, manifest_ou
                 "sample_rate": int(sample["sample_rate"]),
                 "byte_count": int(sample["byte_count"]),
                 "crc32": int(sample["crc32"]),
+                "sha256": str(sample["sha256"]),
+                "encoded_file": str(sample["encoded_file"]),
+                "terminal_block_offset": int(sample["terminal_block_offset"]),
+                "program_samples": int(sample["program_samples"]),
             }
             for sample in samples
         ],
     }
 
-    if bank_bytes > RESIDENT_SFX_BUDGET_BYTES:
-        raise ValueError("resident SFX bank exceeds phase-1 budget")
-    if bank_bytes % 64 != 0:
+    if bank_bytes <= 0 or bank_bytes > RESIDENT_SFX_BUDGET_BYTES:
+        raise ValueError("resident SFX bank exceeds 64 KiB budget")
+    if bank_bytes % RESIDENT_SFX_ALIGNMENT != 0:
         raise ValueError("resident SFX bank is not SPU DMA aligned")
 
-    _emit_resident_sfx_header(h_out)
+    _emit_resident_sfx_header(h_out, bank_bytes)
     _emit_resident_sfx_c(c_out, h_out, samples)
     write_json(manifest, str(manifest_out))
     return manifest

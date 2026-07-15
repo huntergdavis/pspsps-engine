@@ -1,174 +1,102 @@
 {
-  "description": "Phase-1 generated resident SFX placeholders for PS1 SPU playback.",
-  "format": "pspsps-resident-sfx-source-v1",
+  "description": "File-backed resident SPU-ADPCM bank for Zoomies PS1 playback.",
+  "format": "zoomies-resident-sfx-source-v2",
   "samples": [
     {
-      "blocks": [
-        {
-          "byte": 34,
-          "control": 12,
-          "flags": 0
-        },
-        {
-          "byte": 119,
-          "control": 12,
-          "flags": 0
-        },
-        {
-          "byte": 136,
-          "control": 12,
-          "flags": 0
-        }
-      ],
+      "encoded_file": "sfx/encoded/ui_move.spu",
       "id": "ui_move",
-      "sample_rate": 14000
+      "sample_rate": 14000,
+      "sha256": "8eaaf754ebf49169c66cf45043123863031cdf01956a933257b259860abcb56b"
     },
     {
-      "blocks": [
-        {
-          "byte": 51,
-          "control": 12,
-          "flags": 0
-        },
-        {
-          "byte": 85,
-          "control": 12,
-          "flags": 0
-        },
-        {
-          "byte": 170,
-          "control": 12,
-          "flags": 0
-        }
-      ],
+      "encoded_file": "sfx/encoded/ui_confirm.spu",
       "id": "ui_confirm",
-      "sample_rate": 16000
+      "sample_rate": 16000,
+      "sha256": "fc94d49783cfb580aabde0278a60210494f228aeddedea3112217fcfafc0656b"
     },
     {
-      "blocks": [
-        {
-          "byte": 17,
-          "control": 13,
-          "flags": 0
-        },
-        {
-          "byte": 102,
-          "control": 13,
-          "flags": 0
-        },
-        {
-          "byte": 153,
-          "control": 13,
-          "flags": 0
-        }
-      ],
+      "encoded_file": "sfx/encoded/ui_back.spu",
       "id": "ui_back",
-      "sample_rate": 9000
+      "sample_rate": 9000,
+      "sha256": "2fdd162c10e1cee73a472f1e82b3593231cef0ef5d6bcdf5b898d602be5c436a"
     },
     {
-      "blocks": [
-        {
-          "byte": 51,
-          "control": 12,
-          "flags": 0
-        },
-        {
-          "byte": 85,
-          "control": 12,
-          "flags": 0
-        },
-        {
-          "byte": 170,
-          "control": 12,
-          "flags": 0
-        }
-      ],
+      "encoded_file": "sfx/encoded/jump.spu",
       "id": "jump",
-      "sample_rate": 15000
+      "sample_rate": 15000,
+      "sha256": "bd83c1952f3d221cb1d1cbaa412e9219ed7fbe3fca85abdc001204f5a5660a05"
     },
     {
-      "blocks": [
-        {
-          "byte": 34,
-          "control": 12,
-          "flags": 0
-        },
-        {
-          "byte": 119,
-          "control": 12,
-          "flags": 0
-        },
-        {
-          "byte": 136,
-          "control": 12,
-          "flags": 0
-        }
-      ],
+      "encoded_file": "sfx/encoded/pickup.spu",
       "id": "pickup",
-      "sample_rate": 12000
+      "sample_rate": 12000,
+      "sha256": "97dd176763c2cf27f8bac8ef463e3462118b343fb81669ba93da1c4c0da6bb65"
     },
     {
-      "blocks": [
-        {
-          "byte": 17,
-          "control": 14,
-          "flags": 0
-        },
-        {
-          "byte": 68,
-          "control": 14,
-          "flags": 0
-        },
-        {
-          "byte": 204,
-          "control": 14,
-          "flags": 0
-        }
-      ],
+      "encoded_file": "sfx/encoded/stomp.spu",
       "id": "stomp",
-      "sample_rate": 8000
+      "sample_rate": 8000,
+      "sha256": "30d54d09ac6836facc01ce0dae74b9c0c9196c770509445d4b288b293b63e7de"
     },
     {
-      "blocks": [
-        {
-          "byte": 17,
-          "control": 14,
-          "flags": 0
-        },
-        {
-          "byte": 68,
-          "control": 14,
-          "flags": 0
-        },
-        {
-          "byte": 204,
-          "control": 14,
-          "flags": 0
-        }
-      ],
+      "encoded_file": "sfx/encoded/respawn.spu",
       "id": "respawn",
-      "sample_rate": 7000
+      "sample_rate": 7000,
+      "sha256": "3be8af7782fa1ef824a780fcbdff8e9161a65b968a6ad19a752e1888b4eb8826"
     },
     {
-      "blocks": [
-        {
-          "byte": 51,
-          "control": 12,
-          "flags": 0
-        },
-        {
-          "byte": 85,
-          "control": 12,
-          "flags": 0
-        },
-        {
-          "byte": 170,
-          "control": 12,
-          "flags": 0
-        }
-      ],
+      "encoded_file": "sfx/encoded/goal.spu",
       "id": "goal",
-      "sample_rate": 18000
+      "sample_rate": 18000,
+      "sha256": "81674c7fbf66a198c70f921cc016978325ac9ebfa65869a6091a7f48b7a94c51"
+    },
+    {
+      "encoded_file": "sfx/encoded/oops_1950s.spu",
+      "id": "oops_1950s",
+      "sample_rate": 22050,
+      "sha256": "56ae96a6b2a81b12499954a81ca100f07bdf48e83d250a81a025d65fb0bd5d67"
+    },
+    {
+      "encoded_file": "sfx/encoded/oops_1980s.spu",
+      "id": "oops_1980s",
+      "sample_rate": 22050,
+      "sha256": "a3abf6297c98cdd30b0585753f9d7ccdc08de3971e68c3118fe5685d26d06249"
+    },
+    {
+      "encoded_file": "sfx/encoded/oops_2000s.spu",
+      "id": "oops_2000s",
+      "sample_rate": 22050,
+      "sha256": "68e70826fedd25cbb9945bf99d361aa78b9ebad34391080cf68fbf98a2d37b2f"
+    },
+    {
+      "encoded_file": "sfx/encoded/oops_modern.spu",
+      "id": "oops_modern",
+      "sample_rate": 32000,
+      "sha256": "b8f706cb5aa48973bc9a5669d2516934c5a665a6167efd307dea83e1389a6498"
+    },
+    {
+      "encoded_file": "sfx/encoded/good_boy_1950s.spu",
+      "id": "good_boy_1950s",
+      "sample_rate": 22050,
+      "sha256": "78c0a11aa23f734eb1185022f27cbfe8ede49f2f3e005f819d83059536faa395"
+    },
+    {
+      "encoded_file": "sfx/encoded/good_boy_1980s.spu",
+      "id": "good_boy_1980s",
+      "sample_rate": 22050,
+      "sha256": "2b2ca083aebfb7b2c092be74082d3f6dd5480f16451a4573ad88f7fc04b8070b"
+    },
+    {
+      "encoded_file": "sfx/encoded/good_boy_2000s.spu",
+      "id": "good_boy_2000s",
+      "sample_rate": 22050,
+      "sha256": "2a489266b3d1aaf42fdf308c6a7f64b559c55a59ad6e4785bc411b09d91f3d3f"
+    },
+    {
+      "encoded_file": "sfx/encoded/good_boy_modern.spu",
+      "id": "good_boy_modern",
+      "sample_rate": 32000,
+      "sha256": "2ffeceff3e6ccb475119d5ae30b32944bcbcbd426833922fcb7e358f5470151f"
     }
   ]
 }

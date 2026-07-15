@@ -3245,9 +3245,17 @@ static void test_audio_sfx_slot_mapping(void)
         {P3_AUDIO_SFX_STOMP, P3_AUDIO_SFX_SLOT_STOMP},
         {P3_AUDIO_SFX_RESPAWN, P3_AUDIO_SFX_SLOT_RESPAWN},
         {P3_AUDIO_SFX_GOAL, P3_AUDIO_SFX_SLOT_GOAL},
+        {P3_AUDIO_SFX_OOPS_1950S, P3_AUDIO_SFX_SLOT_OOPS_1950S},
+        {P3_AUDIO_SFX_OOPS_1980S, P3_AUDIO_SFX_SLOT_OOPS_1980S},
+        {P3_AUDIO_SFX_OOPS_2000S, P3_AUDIO_SFX_SLOT_OOPS_2000S},
+        {P3_AUDIO_SFX_OOPS_MODERN, P3_AUDIO_SFX_SLOT_OOPS_MODERN},
+        {P3_AUDIO_SFX_GOOD_BOY_1950S, P3_AUDIO_SFX_SLOT_GOOD_BOY_1950S},
+        {P3_AUDIO_SFX_GOOD_BOY_1980S, P3_AUDIO_SFX_SLOT_GOOD_BOY_1980S},
+        {P3_AUDIO_SFX_GOOD_BOY_2000S, P3_AUDIO_SFX_SLOT_GOOD_BOY_2000S},
+        {P3_AUDIO_SFX_GOOD_BOY_MODERN, P3_AUDIO_SFX_SLOT_GOOD_BOY_MODERN},
     };
 
-    EXPECT_TRUE(P3_AUDIO_SFX_SLOT_COUNT == 8u);
+    EXPECT_TRUE(P3_AUDIO_SFX_SLOT_COUNT == 16u);
     for (uint32_t i = 0u; i < (uint32_t)(sizeof(cases) / sizeof(cases[0])); i++) {
         EXPECT_TRUE(p3_audio_sfx_slot_for_id(cases[i].id) == cases[i].slot);
         EXPECT_TRUE(strcmp(p3_audio_sfx_id_for_slot(cases[i].slot), cases[i].id) == 0);

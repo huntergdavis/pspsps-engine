@@ -5,14 +5,12 @@
 #include <psxspu.h>
 
 typedef char P3Ps1AudioBankSizeCheck[
-    (P3_PS1_AUDIO_RESIDENT_BANK_BYTES == P3_AUDIO_SFX_SLOT_COUNT * P3_PS1_AUDIO_SAMPLE_BYTES &&
-     P3_PS1_AUDIO_RESIDENT_BANK_BYTES == P3_PS1_AUDIO_BANK_BYTES) ? 1 : -1
+    (P3_PS1_AUDIO_BANK_SLOT_COUNT == P3_AUDIO_SFX_SLOT_COUNT &&
+     P3_PS1_AUDIO_RESIDENT_BANK_BYTES == P3_PS1_AUDIO_BANK_BYTES &&
+     P3_PS1_AUDIO_RESIDENT_BANK_BYTES > 0u &&
+     P3_PS1_AUDIO_RESIDENT_BANK_BYTES <= P3_PS1_AUDIO_RESIDENT_BANK_MAX_BYTES &&
+     (P3_PS1_AUDIO_RESIDENT_BANK_BYTES % 64u) == 0u) ? 1 : -1
 ];
-
-static uint32_t align_spu_dma(uint32_t value)
-{
-    return (value + 63u) & ~63u;
-}
 
 static void key_off(uint32_t voice_mask)
 {
@@ -66,37 +64,50 @@ void p3_ps1_audio_init(P3Ps1Audio *audio)
 void p3_ps1_audio_upload(P3Ps1Audio *audio)
 {
     uint32_t spu_addr;
+    uint32_t planned_bytes = 0u;
     uint8_t loaded_count = 0u;
 
     if (audio == 0 || audio->initialized == 0u) {
         return;
     }
 
-    spu_addr = P3_PS1_AUDIO_SPU_DATA_START;
+    audio->uploaded = 0u;
+    memset(audio->sample_loaded, 0, sizeof(audio->sample_loaded));
+
     for (uint8_t slot = 0u; slot < (uint8_t)P3_AUDIO_SFX_SLOT_COUNT; slot++) {
         const P3Ps1AudioResidentSample *sample = &p3_ps1_audio_resident_bank[slot];
-        uint32_t byte_count = align_spu_dma(sample->byte_count);
         const char *expected_id = p3_audio_sfx_id_for_slot(slot);
 
         if (sample->words == 0 || sample->id == 0 || expected_id == 0 ||
-            strcmp(sample->id, expected_id) != 0 || sample->byte_count != P3_PS1_AUDIO_SAMPLE_BYTES) {
+            strcmp(sample->id, expected_id) != 0 || sample->byte_count == 0u ||
+            (sample->byte_count % 64u) != 0u || sample->sample_rate < 4000u ||
+            sample->sample_rate > 44100u ||
+            sample->byte_count > P3_PS1_AUDIO_RESIDENT_BANK_BYTES - planned_bytes) {
             audio->dropped_events++;
-            break;
+            return;
         }
-        if (spu_addr + byte_count > P3_PS1_AUDIO_SPU_RAM_BYTES) {
-            audio->dropped_events++;
-            break;
-        }
+        planned_bytes += sample->byte_count;
+    }
+    if (planned_bytes != P3_PS1_AUDIO_RESIDENT_BANK_BYTES ||
+        P3_PS1_AUDIO_SPU_DATA_START > P3_PS1_AUDIO_SPU_RAM_BYTES ||
+        planned_bytes > P3_PS1_AUDIO_SPU_RAM_BYTES - P3_PS1_AUDIO_SPU_DATA_START) {
+        audio->dropped_events++;
+        return;
+    }
+
+    spu_addr = P3_PS1_AUDIO_SPU_DATA_START;
+    for (uint8_t slot = 0u; slot < (uint8_t)P3_AUDIO_SFX_SLOT_COUNT; slot++) {
+        const P3Ps1AudioResidentSample *sample = &p3_ps1_audio_resident_bank[slot];
 
         SpuSetTransferMode(SPU_TRANSFER_BY_DMA);
         SpuSetTransferStartAddr(spu_addr);
-        SpuWrite(sample->words, byte_count);
+        SpuWrite(sample->words, sample->byte_count);
         SpuIsTransferCompleted(SPU_TRANSFER_WAIT);
 
         audio->sample_spu_addr[slot] = spu_addr;
         audio->sample_pitch[slot] = getSPUSampleRate(sample->sample_rate);
         audio->sample_loaded[slot] = 1u;
-        spu_addr += byte_count;
+        spu_addr += sample->byte_count;
         loaded_count++;
     }
 

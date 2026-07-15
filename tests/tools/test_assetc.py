@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import binascii
+import hashlib
 import subprocess
 import sys
 import tempfile
@@ -67,6 +68,14 @@ def main(argv: list[str]) -> int:
         "stomp",
         "respawn",
         "goal",
+        "oops_1950s",
+        "oops_1980s",
+        "oops_2000s",
+        "oops_modern",
+        "good_boy_1950s",
+        "good_boy_1980s",
+        "good_boy_2000s",
+        "good_boy_modern",
     ]
     with tempfile.TemporaryDirectory() as tmp:
         tmp_path = Path(tmp)
@@ -91,15 +100,116 @@ def main(argv: list[str]) -> int:
         actual_manifest = json.loads(manifest_out.read_text(encoding="utf-8"))
         golden_manifest = json.loads(resident_sfx_golden_path.read_text(encoding="utf-8"))
         assert actual_manifest == golden_manifest
-        assert actual_manifest["format"] == "pspsps-ps1-resident-sfx-v1"
-        assert actual_manifest["sample_bytes"] == 64
-        assert actual_manifest["stats"] == {"bank_bytes": 512, "slots": 8}
+        assert actual_manifest["format"] == "zoomies-ps1-resident-sfx-v2"
+        assert actual_manifest["source_format"] == "zoomies-resident-sfx-source-v2"
+        assert "sample_bytes" not in actual_manifest
+        assert actual_manifest["stats"] == {"bank_bytes": 60288, "slots": 16}
         assert [sample["id"] for sample in actual_manifest["samples"]] == expected_sfx_ids
-        assert all(sample["byte_count"] == 64 for sample in actual_manifest["samples"])
+        assert len({sample["byte_count"] for sample in actual_manifest["samples"]}) > 2
+        assert all(sample["byte_count"] > 0 for sample in actual_manifest["samples"])
+        assert all(sample["byte_count"] % 64 == 0 for sample in actual_manifest["samples"])
         assert all(4000 <= sample["sample_rate"] <= 44100 for sample in actual_manifest["samples"])
+        assert all(sample["terminal_block_offset"] % 16 == 0 for sample in actual_manifest["samples"])
+        assert all(sample["program_samples"] > 0 for sample in actual_manifest["samples"])
+        for sample in actual_manifest["samples"]:
+            encoded = resident_sfx_source.parent / sample["encoded_file"]
+            assert sample["sha256"] == hashlib.sha256(encoded.read_bytes()).hexdigest()
         assert actual_manifest["stats"]["bank_bytes"] <= actual_manifest["budgets"]["max_bank_bytes"]
         assert "p3_ps1_audio_resident_bank" in c_out.read_text(encoding="utf-8")
-        assert "#define P3_PS1_AUDIO_BANK_BYTES 512u" in h_out.read_text(encoding="utf-8")
+        assert "_size_check" in c_out.read_text(encoding="utf-8")
+        assert "#define P3_PS1_AUDIO_BANK_BYTES 60288u" in h_out.read_text(encoding="utf-8")
+        assert "#define P3_PS1_AUDIO_BANK_MAX_BYTES 65536u" in h_out.read_text(encoding="utf-8")
+        assert "uint32_t byte_count;" in h_out.read_text(encoding="utf-8")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_path = Path(tmp)
+        source = tmp_path / "resident_sfx.json"
+        encoded_dir = tmp_path / "encoded"
+        encoded_dir.mkdir()
+        terminal = bytes((0x00, 0x05)) + bytes(14)
+        payloads: dict[str, bytes] = {}
+        entries = []
+        for index, sample_id in enumerate(expected_sfx_ids):
+            program = bytes((0x0C, 0x00)) + bytes(((index + 1) & 0xFF,)) * 14
+            payload = bytes(16) + program + terminal + bytes(16)
+            payloads[sample_id] = payload
+            encoded_path = encoded_dir / f"{sample_id}.spu"
+            encoded_path.write_bytes(payload)
+            entries.append(
+                {
+                    "encoded_file": f"encoded/{sample_id}.spu",
+                    "id": sample_id,
+                    "sample_rate": 22050,
+                    "sha256": hashlib.sha256(payload).hexdigest(),
+                }
+            )
+
+        def write_source() -> None:
+            source.write_text(
+                json.dumps(
+                    {
+                        "format": "zoomies-resident-sfx-source-v2",
+                        "samples": entries,
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+        def rejected(message: str) -> None:
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    str(assetc),
+                    "resident-sfx-bank",
+                    "--source",
+                    str(source),
+                    "--c-out",
+                    str(tmp_path / "bad.c"),
+                    "--h-out",
+                    str(tmp_path / "bad.h"),
+                    "--manifest-out",
+                    str(tmp_path / "bad.json"),
+                ],
+                capture_output=True,
+                text=True,
+            )
+            assert result.returncode != 0
+            assert message in result.stderr
+
+        target = encoded_dir / f"{expected_sfx_ids[0]}.spu"
+        write_source()
+        entries[0]["sha256"] = "0" * 64
+        write_source()
+        rejected("sha256 mismatch")
+
+        entries[0]["sha256"] = hashlib.sha256(payloads[expected_sfx_ids[0]]).hexdigest()
+        bad = bytearray(payloads[expected_sfx_ids[0]])
+        bad[0] = 1
+        target.write_bytes(bad)
+        write_source()
+        rejected("zero reset block")
+
+        bad = bytearray(payloads[expected_sfx_ids[0]])
+        bad[33] = 7
+        target.write_bytes(bad)
+        rejected("terminal trap block")
+
+        bad = bytearray(payloads[expected_sfx_ids[0]])
+        bad[-1] = 1
+        target.write_bytes(bad)
+        rejected("followed only by zero padding")
+
+        bad = bytearray(payloads[expected_sfx_ids[0]])
+        bad[17] = 1
+        target.write_bytes(bad)
+        rejected("program block at byte 16 has non-zero flags")
+
+        target.write_bytes(payloads[expected_sfx_ids[0]][:-1])
+        rejected("is not 64-byte aligned")
+
+        empty_program = bytes(16) + terminal + bytes(32)
+        target.write_bytes(empty_program)
+        rejected("at least one program block")
 
     scamper_root = repo.parent / "scamper-engine"
     if not scamper_root.exists():

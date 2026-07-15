@@ -1,72 +1,191 @@
 {
   "alignment": 64,
   "budgets": {
-    "max_bank_bytes": 98304,
-    "max_slots": 8
+    "max_bank_bytes": 65536,
+    "max_slots": 16
   },
-  "format": "pspsps-ps1-resident-sfx-v1",
-  "sample_bytes": 64,
+  "format": "zoomies-ps1-resident-sfx-v2",
   "samples": [
     {
       "byte_count": 64,
-      "crc32": 1650201619,
+      "crc32": 4284132141,
+      "encoded_file": "sfx/encoded/ui_move.spu",
       "id": "ui_move",
+      "program_samples": 28,
       "sample_rate": 14000,
-      "slot": 0
+      "sha256": "8eaaf754ebf49169c66cf45043123863031cdf01956a933257b259860abcb56b",
+      "slot": 0,
+      "terminal_block_offset": 32
     },
     {
       "byte_count": 64,
-      "crc32": 1296950988,
+      "crc32": 1901047261,
+      "encoded_file": "sfx/encoded/ui_confirm.spu",
       "id": "ui_confirm",
+      "program_samples": 28,
       "sample_rate": 16000,
-      "slot": 1
+      "sha256": "fc94d49783cfb580aabde0278a60210494f228aeddedea3112217fcfafc0656b",
+      "slot": 1,
+      "terminal_block_offset": 32
     },
     {
       "byte_count": 64,
-      "crc32": 3824506062,
+      "crc32": 3925219359,
+      "encoded_file": "sfx/encoded/ui_back.spu",
       "id": "ui_back",
+      "program_samples": 28,
       "sample_rate": 9000,
-      "slot": 2
+      "sha256": "2fdd162c10e1cee73a472f1e82b3593231cef0ef5d6bcdf5b898d602be5c436a",
+      "slot": 2,
+      "terminal_block_offset": 32
     },
     {
       "byte_count": 64,
-      "crc32": 1296950988,
+      "crc32": 2169324291,
+      "encoded_file": "sfx/encoded/jump.spu",
       "id": "jump",
+      "program_samples": 28,
       "sample_rate": 15000,
-      "slot": 3
+      "sha256": "bd83c1952f3d221cb1d1cbaa412e9219ed7fbe3fca85abdc001204f5a5660a05",
+      "slot": 3,
+      "terminal_block_offset": 32
     },
     {
       "byte_count": 64,
-      "crc32": 1650201619,
+      "crc32": 3437165776,
+      "encoded_file": "sfx/encoded/pickup.spu",
       "id": "pickup",
+      "program_samples": 28,
       "sample_rate": 12000,
-      "slot": 4
+      "sha256": "97dd176763c2cf27f8bac8ef463e3462118b343fb81669ba93da1c4c0da6bb65",
+      "slot": 4,
+      "terminal_block_offset": 32
     },
     {
       "byte_count": 64,
-      "crc32": 1353646450,
+      "crc32": 2348106364,
+      "encoded_file": "sfx/encoded/stomp.spu",
       "id": "stomp",
+      "program_samples": 28,
       "sample_rate": 8000,
-      "slot": 5
+      "sha256": "30d54d09ac6836facc01ce0dae74b9c0c9196c770509445d4b288b293b63e7de",
+      "slot": 5,
+      "terminal_block_offset": 32
     },
     {
       "byte_count": 64,
-      "crc32": 1353646450,
+      "crc32": 548922624,
+      "encoded_file": "sfx/encoded/respawn.spu",
       "id": "respawn",
+      "program_samples": 28,
       "sample_rate": 7000,
-      "slot": 6
+      "sha256": "3be8af7782fa1ef824a780fcbdff8e9161a65b968a6ad19a752e1888b4eb8826",
+      "slot": 6,
+      "terminal_block_offset": 32
     },
     {
       "byte_count": 64,
-      "crc32": 1296950988,
+      "crc32": 1712562253,
+      "encoded_file": "sfx/encoded/goal.spu",
       "id": "goal",
+      "program_samples": 28,
       "sample_rate": 18000,
-      "slot": 7
+      "sha256": "81674c7fbf66a198c70f921cc016978325ac9ebfa65869a6091a7f48b7a94c51",
+      "slot": 7,
+      "terminal_block_offset": 32
+    },
+    {
+      "byte_count": 7616,
+      "crc32": 2580356569,
+      "encoded_file": "sfx/encoded/oops_1950s.spu",
+      "id": "oops_1950s",
+      "program_samples": 13244,
+      "sample_rate": 22050,
+      "sha256": "56ae96a6b2a81b12499954a81ca100f07bdf48e83d250a81a025d65fb0bd5d67",
+      "slot": 8,
+      "terminal_block_offset": 7584
+    },
+    {
+      "byte_count": 6592,
+      "crc32": 3365185241,
+      "encoded_file": "sfx/encoded/oops_1980s.spu",
+      "id": "oops_1980s",
+      "program_samples": 11424,
+      "sample_rate": 22050,
+      "sha256": "a3abf6297c98cdd30b0585753f9d7ccdc08de3971e68c3118fe5685d26d06249",
+      "slot": 9,
+      "terminal_block_offset": 6544
+    },
+    {
+      "byte_count": 8256,
+      "crc32": 3597317288,
+      "encoded_file": "sfx/encoded/oops_2000s.spu",
+      "id": "oops_2000s",
+      "program_samples": 14336,
+      "sample_rate": 22050,
+      "sha256": "68e70826fedd25cbb9945bf99d361aa78b9ebad34391080cf68fbf98a2d37b2f",
+      "slot": 10,
+      "terminal_block_offset": 8208
+    },
+    {
+      "byte_count": 8832,
+      "crc32": 3366834195,
+      "encoded_file": "sfx/encoded/oops_modern.spu",
+      "id": "oops_modern",
+      "program_samples": 15372,
+      "sample_rate": 32000,
+      "sha256": "b8f706cb5aa48973bc9a5669d2516934c5a665a6167efd307dea83e1389a6498",
+      "slot": 11,
+      "terminal_block_offset": 8800
+    },
+    {
+      "byte_count": 4992,
+      "crc32": 4103305231,
+      "encoded_file": "sfx/encoded/good_boy_1950s.spu",
+      "id": "good_boy_1950s",
+      "program_samples": 8624,
+      "sample_rate": 22050,
+      "sha256": "78c0a11aa23f734eb1185022f27cbfe8ede49f2f3e005f819d83059536faa395",
+      "slot": 12,
+      "terminal_block_offset": 4944
+    },
+    {
+      "byte_count": 6912,
+      "crc32": 3732789020,
+      "encoded_file": "sfx/encoded/good_boy_1980s.spu",
+      "id": "good_boy_1980s",
+      "program_samples": 12040,
+      "sample_rate": 22050,
+      "sha256": "2b2ca083aebfb7b2c092be74082d3f6dd5480f16451a4573ad88f7fc04b8070b",
+      "slot": 13,
+      "terminal_block_offset": 6896
+    },
+    {
+      "byte_count": 8256,
+      "crc32": 3891344668,
+      "encoded_file": "sfx/encoded/good_boy_2000s.spu",
+      "id": "good_boy_2000s",
+      "program_samples": 14336,
+      "sample_rate": 22050,
+      "sha256": "2a489266b3d1aaf42fdf308c6a7f64b559c55a59ad6e4785bc411b09d91f3d3f",
+      "slot": 14,
+      "terminal_block_offset": 8208
+    },
+    {
+      "byte_count": 8320,
+      "crc32": 2522766077,
+      "encoded_file": "sfx/encoded/good_boy_modern.spu",
+      "id": "good_boy_modern",
+      "program_samples": 14420,
+      "sample_rate": 32000,
+      "sha256": "2ffeceff3e6ccb475119d5ae30b32944bcbcbd426833922fcb7e358f5470151f",
+      "slot": 15,
+      "terminal_block_offset": 8256
     }
   ],
-  "source_format": "pspsps-resident-sfx-source-v1",
+  "source_format": "zoomies-resident-sfx-source-v2",
   "stats": {
-    "bank_bytes": 512,
-    "slots": 8
+    "bank_bytes": 60288,
+    "slots": 16
   }
 }

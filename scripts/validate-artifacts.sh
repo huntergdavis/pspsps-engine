@@ -273,7 +273,7 @@ reject_text "static void draw_steak" src/ps1/p3_ps1_renderer.c
 reject_text "upload_bezel_tier" src/ps1/p3_ps1_renderer.c
 require_text "pspsps-ps1-sprite-assets-v1" tests/goldens/ps1_sprite_assets_manifest.json
 require_text "pspsps-p2d-bundles-v1" tests/goldens/p2d_bundles_manifest.json
-require_text "pspsps-ps1-resident-sfx-v1" tests/goldens/ps1_resident_sfx_manifest.json
+require_text "zoomies-ps1-resident-sfx-v2" tests/goldens/ps1_resident_sfx_manifest.json
 require_text "P3_SHELL_RUN_COMPLETE" src/core/p3_shell.h
 require_text "run_complete" src/core/p3_shell.c
 require_text "RUN COMPLETE" src/core/p3_shell.c
@@ -432,26 +432,28 @@ if manifest != golden:
 spu_start = define_int("P3_PS1_AUDIO_SPU_DATA_START", header)
 voice_count = define_int("P3_PS1_AUDIO_VOICE_COUNT", header)
 slot_count = define_int("P3_PS1_AUDIO_BANK_SLOT_COUNT", bank_header)
-sample_bytes = define_int("P3_PS1_AUDIO_BANK_SAMPLE_BYTES", bank_header)
 bank_bytes = define_int("P3_PS1_AUDIO_BANK_BYTES", bank_header)
+max_bank_bytes = define_int("P3_PS1_AUDIO_BANK_MAX_BYTES", bank_header)
 
 if spu_start < 0x1010:
     raise SystemExit(f"audio SPU start overlaps reserved region: 0x{spu_start:x}")
 if voice_count > 8:
     raise SystemExit(f"resident audio voice pool too large: {voice_count}")
-if slot_count != 8 or manifest["stats"]["slots"] != slot_count:
+if slot_count != 16 or manifest["stats"]["slots"] != slot_count:
     raise SystemExit(f"resident audio slot mismatch: {slot_count}")
-if sample_bytes % 64 != 0 or bank_bytes % 64 != 0:
-    raise SystemExit("resident audio samples must stay 64-byte DMA aligned")
-if bank_bytes != sample_bytes * slot_count:
-    raise SystemExit(f"resident audio bank mismatch: {bank_bytes} != {sample_bytes} * {slot_count}")
-if manifest["sample_bytes"] != sample_bytes or manifest["stats"]["bank_bytes"] != bank_bytes:
+if bank_bytes <= 0 or bank_bytes % 64 != 0:
+    raise SystemExit("resident audio bank must stay non-empty and 64-byte DMA aligned")
+if manifest["stats"]["bank_bytes"] != bank_bytes:
     raise SystemExit("resident audio manifest/header byte mismatch")
+manifest_bytes = 0
 for index, sample in enumerate(manifest["samples"]):
-    if sample["slot"] != index or sample["byte_count"] != sample_bytes:
+    if sample["slot"] != index or sample["byte_count"] <= 0 or sample["byte_count"] % 64 != 0:
         raise SystemExit(f"resident audio sample mismatch at slot {index}")
-if bank_bytes > manifest["budgets"]["max_bank_bytes"] or bank_bytes > 96 * 1024:
-    raise SystemExit(f"resident audio bank over phase-1 UI/player budget: {bank_bytes}")
+    manifest_bytes += sample["byte_count"]
+if manifest_bytes != bank_bytes:
+    raise SystemExit(f"resident audio sample bytes do not sum to bank: {manifest_bytes} != {bank_bytes}")
+if bank_bytes > manifest["budgets"]["max_bank_bytes"] or bank_bytes > max_bank_bytes or max_bank_bytes > 64 * 1024:
+    raise SystemExit(f"resident audio bank over 64 KiB budget: {bank_bytes}")
 
 source = Path("src/ps1/p3_ps1_audio.c").read_text(encoding="utf-8")
 for forbidden in ("p3_ps1_cd_", "CdRead", "CdControl", "XA", "stream"):
@@ -464,7 +466,7 @@ for forbidden in ("P3_PS1_AUDIO_BLOCK", "sample_click_high", "sample_click_low",
 print(
     "ps1 resident audio: "
     f"spu_start=0x{spu_start:x} voices={voice_count} "
-    f"sample={sample_bytes}B bank={bank_bytes}B"
+    f"slots={slot_count} bank={bank_bytes}B"
 )
 PY
 
