@@ -17,11 +17,10 @@
 #define SCREEN_H 240
 #define TILE P3_RUN_TILE
 #define CRT_VIEWPORT_WORLD_INSET 24
-/* Rooftop choices repeat every lcm(12, 29) columns: roof/material selection
- * has period 12 and window/service placement has period 29. Keeping the
- * continuous key in this range also prevents a long-running practice loop from
- * eventually wrapping the 16-bit render-command field at an arbitrary point. */
-#define BUILDING_PATTERN_PERIOD 348
+/* Roof parity and the five-column facade rhythm repeat every ten columns.
+ * Keeping the continuous key in this range also prevents a long-running
+ * practice loop from wrapping the render-command field arbitrarily. */
+#define BUILDING_PATTERN_PERIOD 10
 
 /* Health 4..1 maps onto the render tier: 4 -> sprite, 3 -> pixels, 2 -> colour
  * text, 1 -> b&w text. The HUD pips always show exact health. */

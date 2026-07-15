@@ -22,6 +22,12 @@ TILE_NAMES = (
     "left_roof", "roof_a", "roof_b", "right_roof",
     "facade_a", "window", "service", "facade_b",
 )
+RUNTIME_ROOF_JOINS = (
+    (0, 1), (0, 2),
+    (1, 1), (1, 2),
+    (2, 1), (2, 2),
+    (1, 3), (2, 3),
+)
 REVIEW_DIR = Path("assets/raw/rooftops/reviewed")
 MANIFEST_PATH = REVIEW_DIR / "review_manifest.json"
 OUT = Path("src/ps1/generated/p3_ps1_rooftop_assets.h")
@@ -50,8 +56,29 @@ def validate_connectors(tiles, era_name):
         if not np.array_equal(tiles[tile_index][0, :], surface):
             raise SystemExit(f"{era_name}: roof collision rows differ")
 
-    # Side pixels remain authored. Exact edge duplication creates visible
-    # two-pixel pillars at joins; composed seam sheets are the review artifact.
+    for left_index, right_index in RUNTIME_ROOF_JOINS:
+        if not np.array_equal(
+                tiles[left_index][:, -1], tiles[right_index][:, 0]):
+            raise SystemExit(
+                f"{era_name}: roof connector differs for "
+                f"{TILE_NAMES[left_index]} -> {TILE_NAMES[right_index]}"
+            )
+
+    facade_indices = range(4, len(TILE_NAMES))
+    for first_index in facade_indices:
+        for second_index in facade_indices:
+            if not np.array_equal(
+                    tiles[first_index][:, -1], tiles[second_index][:, 0]):
+                raise SystemExit(
+                    f"{era_name}: horizontal facade connector differs for "
+                    f"{TILE_NAMES[first_index]} -> {TILE_NAMES[second_index]}"
+                )
+            if not np.array_equal(
+                    tiles[first_index][-1, :], tiles[second_index][0, :]):
+                raise SystemExit(
+                    f"{era_name}: vertical facade connector differs for "
+                    f"{TILE_NAMES[first_index]} -> {TILE_NAMES[second_index]}"
+                )
 
 
 def unpack_4bpp(words: np.ndarray) -> np.ndarray:

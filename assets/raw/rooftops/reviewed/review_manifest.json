@@ -23,207 +23,109 @@
       "palette_cap": 4,
       "palette": [
         [
-          152,
-          152,
-          152
+          224,
+          224,
+          224
         ],
         [
-          96,
-          96,
-          96
+          144,
+          144,
+          144
         ],
         [
-          64,
-          64,
-          64
+          80,
+          80,
+          80
         ],
         [
-          40,
-          40,
-          40
+          24,
+          24,
+          24
         ]
       ],
-      "surface_palette_index": 1,
-      "surface_policy": "reviewed source coping at ROI top normalized to output row 0",
+      "surface_palette_index": 0,
+      "surface_policy": "authored shared walkable cap at final 16x16 resolution",
+      "authoring_policy": "master-derived final-resolution pixel reconstruction; no resize",
       "tiles": [
         {
           "name": "left_roof",
-          "source_roi": [
-            16,
-            508,
-            432,
-            432
-          ],
-          "source_surface_y": 508,
+          "authoring": "master-derived final-resolution pixel recipe",
+          "source_roi": null,
+          "source_surface_y": null,
           "collision_row": 0,
-          "repair_pixels": 5,
-          "repair_coordinates": [
-            [
-              0,
-              0
-            ],
-            [
-              2,
-              0
-            ],
-            [
-              3,
-              0
-            ],
-            [
-              4,
-              0
-            ],
-            [
-              5,
-              0
-            ]
-          ],
-          "sha256": "8c1fbfe454ea5dd8b9d45ba30e7eaf66521c433727b2895e51a40e8ff973b3c4"
+          "repair_pixels": 0,
+          "repair_coordinates": [],
+          "sha256": "f99096973572c1d53ccf0d4d14976e6012707eeb5525c986fcd240cec906f4ea"
         },
         {
           "name": "roof_a",
-          "source_roi": [
-            552,
-            508,
-            432,
-            432
-          ],
-          "source_surface_y": 508,
+          "authoring": "master-derived final-resolution pixel recipe",
+          "source_roi": null,
+          "source_surface_y": null,
           "collision_row": 0,
           "repair_pixels": 0,
           "repair_coordinates": [],
-          "sha256": "3126e4670f9e58a200ef1203b93d2d258b4136c0d62e54fba9df5716e168ea7f"
+          "sha256": "8c8a98b2229cfd0ce0c4cee3a85d89fac76d9fcafaa9b04e565dd6c971dd4f69"
         },
         {
           "name": "roof_b",
-          "source_roi": [
-            1064,
-            508,
-            432,
-            432
-          ],
-          "source_surface_y": 508,
+          "authoring": "master-derived final-resolution pixel recipe",
+          "source_roi": null,
+          "source_surface_y": null,
           "collision_row": 0,
-          "repair_pixels": 4,
-          "repair_coordinates": [
-            [
-              0,
-              0
-            ],
-            [
-              1,
-              0
-            ],
-            [
-              9,
-              0
-            ],
-            [
-              10,
-              0
-            ]
-          ],
-          "sha256": "7764d08d7f1812a789a1b29bea0fefb61c68dafe3e8c77aaefce13c12c11ce9e"
+          "repair_pixels": 0,
+          "repair_coordinates": [],
+          "sha256": "5b56467418ce2382959a186a9f018168234a5b987c87a32e391eda1d50d3a21d"
         },
         {
           "name": "right_roof",
-          "source_roi": [
-            1600,
-            508,
-            432,
-            432
-          ],
-          "source_surface_y": 508,
+          "authoring": "master-derived final-resolution pixel recipe",
+          "source_roi": null,
+          "source_surface_y": null,
           "collision_row": 0,
-          "repair_pixels": 7,
-          "repair_coordinates": [
-            [
-              9,
-              0
-            ],
-            [
-              10,
-              0
-            ],
-            [
-              11,
-              0
-            ],
-            [
-              12,
-              0
-            ],
-            [
-              13,
-              0
-            ],
-            [
-              14,
-              0
-            ],
-            [
-              15,
-              0
-            ]
-          ],
-          "sha256": "9530ab3f2594fde0e639e63468b5298ec9e6be77441b9b3df6dd926ff7f926f5"
+          "repair_pixels": 0,
+          "repair_coordinates": [],
+          "sha256": "ca9024b4e71ac78daf360e5671a7c86b1b7058eedff540af6a2a2431871c8570"
         },
         {
           "name": "facade_a",
-          "source_roi": [
-            48,
-            1040,
-            416,
-            416
-          ],
+          "authoring": "master-derived final-resolution pixel recipe",
+          "source_roi": null,
           "source_surface_y": null,
           "collision_row": null,
           "repair_pixels": 0,
           "repair_coordinates": [],
-          "sha256": "aadd87951d0687c37985533c03d7c0b96e91bf28c52ed86d1672a9882c567867"
+          "sha256": "d9a57c9540c4f4e6a664d963ad4d5c695b45126a41297d3ff87a4796c1d3fca4"
         },
         {
           "name": "window",
-          "source_roi": [
-            560,
-            1040,
-            416,
-            416
-          ],
+          "authoring": "master-derived final-resolution pixel recipe",
+          "source_roi": null,
           "source_surface_y": null,
           "collision_row": null,
           "repair_pixels": 0,
           "repair_coordinates": [],
-          "sha256": "035e006f243bb8a556c2a52da9a0af05ced6a984cbcfe5fd9fed8e7832adbc37"
+          "sha256": "9075614ee26b058cd44e7ee55a2496fdba8186cf9b5c0dc8d4f2d910be6e17b1"
         },
         {
           "name": "service",
-          "source_roi": [
-            1056,
-            1040,
-            416,
-            416
-          ],
+          "authoring": "master-derived final-resolution pixel recipe",
+          "source_roi": null,
           "source_surface_y": null,
           "collision_row": null,
           "repair_pixels": 0,
           "repair_coordinates": [],
-          "sha256": "dd44162141118dd049acd85788f4aa8ce5822a2fbb3e198bc2ac5fe260f7d162"
+          "sha256": "5bfe2174fac379c97a5f269ceb114b1ee20ee28a1aacfea5a59b8097296cf1f1"
         },
         {
           "name": "facade_b",
-          "source_roi": [
-            1584,
-            1040,
-            416,
-            416
-          ],
+          "authoring": "master-derived final-resolution pixel recipe",
+          "source_roi": null,
           "source_surface_y": null,
           "collision_row": null,
           "repair_pixels": 0,
           "repair_coordinates": [],
-          "sha256": "02bc1332aaa570724f79e13d93a7821a41d7a25a44e7e50438a8b219364ed2e1"
+          "sha256": "be169e4089ad01c02b52552b6b3a5e8c4411dde146b35b3461604bdfba9e2efb"
         }
       ]
     },
@@ -238,436 +140,149 @@
       "palette_cap": 12,
       "palette": [
         [
-          208,
-          216,
-          184
-        ],
-        [
-          192,
-          192,
-          160
-        ],
-        [
-          152,
-          160,
-          160
-        ],
-        [
-          40,
-          184,
+          224,
+          224,
           192
         ],
         [
-          80,
-          152,
-          168
+          168,
+          200,
+          200
         ],
         [
-          88,
+          40,
+          208,
+          208
+        ],
+        [
+          32,
           144,
           160
         ],
         [
-          176,
-          96,
-          120
-        ],
-        [
-          128,
-          112,
-          136
-        ],
-        [
-          144,
-          72,
+          240,
+          104,
           96
         ],
         [
-          80,
-          112,
+          176,
+          72,
+          120
+        ],
+        [
+          248,
+          200,
+          72
+        ],
+        [
+          72,
+          120,
+          176
+        ],
+        [
+          40,
+          88,
           144
         ],
         [
-          48,
+          24,
+          40,
+          80
+        ],
+        [
           104,
-          144
+          152,
+          160
         ],
         [
-          56,
-          80,
+          72,
+          72,
           112
         ]
       ],
-      "surface_palette_index": 11,
-      "surface_policy": "reviewed source coping at ROI top normalized to output row 0",
+      "surface_palette_index": 2,
+      "surface_policy": "authored shared walkable cap at final 16x16 resolution",
+      "authoring_policy": "master-derived final-resolution pixel reconstruction; no resize",
       "tiles": [
         {
           "name": "left_roof",
-          "source_roi": [
-            112,
-            133,
-            500,
-            500
-          ],
-          "source_surface_y": 133,
+          "authoring": "master-derived final-resolution pixel recipe",
+          "source_roi": null,
+          "source_surface_y": null,
           "collision_row": 0,
-          "repair_pixels": 16,
-          "repair_coordinates": [
-            [
-              0,
-              0
-            ],
-            [
-              1,
-              0
-            ],
-            [
-              2,
-              0
-            ],
-            [
-              3,
-              0
-            ],
-            [
-              4,
-              0
-            ],
-            [
-              5,
-              0
-            ],
-            [
-              6,
-              0
-            ],
-            [
-              7,
-              0
-            ],
-            [
-              8,
-              0
-            ],
-            [
-              9,
-              0
-            ],
-            [
-              10,
-              0
-            ],
-            [
-              11,
-              0
-            ],
-            [
-              12,
-              0
-            ],
-            [
-              13,
-              0
-            ],
-            [
-              14,
-              0
-            ],
-            [
-              15,
-              0
-            ]
-          ],
-          "sha256": "4a9de05751bd7b22ba19501ba13b86ac90e341d4e2790c34fbab4b9cb0e35667"
+          "repair_pixels": 0,
+          "repair_coordinates": [],
+          "sha256": "00fd98292b1c77e69c79621aab66c755cdea91cc6eb22c366bd731a10af082c5"
         },
         {
           "name": "roof_a",
-          "source_roi": [
-            842,
-            133,
-            500,
-            500
-          ],
-          "source_surface_y": 133,
+          "authoring": "master-derived final-resolution pixel recipe",
+          "source_roi": null,
+          "source_surface_y": null,
           "collision_row": 0,
-          "repair_pixels": 16,
-          "repair_coordinates": [
-            [
-              0,
-              0
-            ],
-            [
-              1,
-              0
-            ],
-            [
-              2,
-              0
-            ],
-            [
-              3,
-              0
-            ],
-            [
-              4,
-              0
-            ],
-            [
-              5,
-              0
-            ],
-            [
-              6,
-              0
-            ],
-            [
-              7,
-              0
-            ],
-            [
-              8,
-              0
-            ],
-            [
-              9,
-              0
-            ],
-            [
-              10,
-              0
-            ],
-            [
-              11,
-              0
-            ],
-            [
-              12,
-              0
-            ],
-            [
-              13,
-              0
-            ],
-            [
-              14,
-              0
-            ],
-            [
-              15,
-              0
-            ]
-          ],
-          "sha256": "f6d9d8e5f46d732cf5e25ec8910fa9620a54e26665becf70aa0c99fd6f32bb80"
+          "repair_pixels": 0,
+          "repair_coordinates": [],
+          "sha256": "aa847123f0dd76066670cbe218699b4e4dca98f41aea484bbd1f11a7ec8c16f6"
         },
         {
           "name": "roof_b",
-          "source_roi": [
-            1570,
-            133,
-            500,
-            500
-          ],
-          "source_surface_y": 133,
+          "authoring": "master-derived final-resolution pixel recipe",
+          "source_roi": null,
+          "source_surface_y": null,
           "collision_row": 0,
-          "repair_pixels": 15,
-          "repair_coordinates": [
-            [
-              0,
-              0
-            ],
-            [
-              1,
-              0
-            ],
-            [
-              2,
-              0
-            ],
-            [
-              3,
-              0
-            ],
-            [
-              4,
-              0
-            ],
-            [
-              5,
-              0
-            ],
-            [
-              6,
-              0
-            ],
-            [
-              7,
-              0
-            ],
-            [
-              8,
-              0
-            ],
-            [
-              9,
-              0
-            ],
-            [
-              10,
-              0
-            ],
-            [
-              12,
-              0
-            ],
-            [
-              13,
-              0
-            ],
-            [
-              14,
-              0
-            ],
-            [
-              15,
-              0
-            ]
-          ],
-          "sha256": "c4066e92dedf858671f631ceb9d45acd9272a85d7cc9348936417979790f27b7"
+          "repair_pixels": 0,
+          "repair_coordinates": [],
+          "sha256": "028270c13cc1b8b153af4d0edc5b6f950527cc3877bee4a09f4d6d067623130b"
         },
         {
           "name": "right_roof",
-          "source_roi": [
-            2300,
-            133,
-            500,
-            500
-          ],
-          "source_surface_y": 133,
+          "authoring": "master-derived final-resolution pixel recipe",
+          "source_roi": null,
+          "source_surface_y": null,
           "collision_row": 0,
-          "repair_pixels": 16,
-          "repair_coordinates": [
-            [
-              0,
-              0
-            ],
-            [
-              1,
-              0
-            ],
-            [
-              2,
-              0
-            ],
-            [
-              3,
-              0
-            ],
-            [
-              4,
-              0
-            ],
-            [
-              5,
-              0
-            ],
-            [
-              6,
-              0
-            ],
-            [
-              7,
-              0
-            ],
-            [
-              8,
-              0
-            ],
-            [
-              9,
-              0
-            ],
-            [
-              10,
-              0
-            ],
-            [
-              11,
-              0
-            ],
-            [
-              12,
-              0
-            ],
-            [
-              13,
-              0
-            ],
-            [
-              14,
-              0
-            ],
-            [
-              15,
-              0
-            ]
-          ],
-          "sha256": "93af17bbf104a08f14ffc554a412f6acfa84e4149a74ac5983280656d5781247"
+          "repair_pixels": 0,
+          "repair_coordinates": [],
+          "sha256": "329ef400b84edff55d36bb83b2806d27e31fa04a7a853af375ef41efdf1289ab"
         },
         {
           "name": "facade_a",
-          "source_roi": [
-            64,
-            744,
-            600,
-            600
-          ],
+          "authoring": "master-derived final-resolution pixel recipe",
+          "source_roi": null,
           "source_surface_y": null,
           "collision_row": null,
           "repair_pixels": 0,
           "repair_coordinates": [],
-          "sha256": "4e2861fb54b786a737fbe300b01f0a6ec270254695ddcbc1a0187d1f2a04cfc7"
+          "sha256": "d9a128125360ba2708810fe6b845ce30beae6da65faad957cf087ef07798dc6c"
         },
         {
           "name": "window",
-          "source_roi": [
-            792,
-            744,
-            600,
-            600
-          ],
+          "authoring": "master-derived final-resolution pixel recipe",
+          "source_roi": null,
           "source_surface_y": null,
           "collision_row": null,
           "repair_pixels": 0,
           "repair_coordinates": [],
-          "sha256": "4859a8b26762587fcb22d6b8f3b7e3dbfb74d897152ad90c98170f761b2a6315"
+          "sha256": "6211aa10194e3be359f374134351da6bd4d34ace4228ae43e8495f692057d758"
         },
         {
           "name": "service",
-          "source_roi": [
-            1520,
-            744,
-            600,
-            600
-          ],
+          "authoring": "master-derived final-resolution pixel recipe",
+          "source_roi": null,
           "source_surface_y": null,
           "collision_row": null,
           "repair_pixels": 0,
           "repair_coordinates": [],
-          "sha256": "74ac2d1588138befbd2fa292238d380944ae79e86557a00487f466ed5220c61d"
+          "sha256": "0e1f5f99553e51eb68d06d09e92e9bf53c38d5fc32101dc4ca479b67a1f97ebf"
         },
         {
           "name": "facade_b",
-          "source_roi": [
-            2188,
-            790,
-            230,
-            230
-          ],
+          "authoring": "master-derived final-resolution pixel recipe",
+          "source_roi": null,
           "source_surface_y": null,
           "collision_row": null,
           "repair_pixels": 0,
           "repair_coordinates": [],
-          "sha256": "bfcf438036dcc22ba40f9a154b31c667f3ef59e7021e88a27a1f8d0e68048f08"
+          "sha256": "d98b9c80255a243cd869d4a5e7e06d4c6ec3aee44ec5e0f95342a8819841a706"
         }
       ]
     },
@@ -682,64 +297,49 @@
       "palette_cap": 15,
       "palette": [
         [
+          192,
+          208,
+          216
+        ],
+        [
           152,
-          160,
-          176
-        ],
-        [
-          136,
-          144,
-          152
+          168,
+          184
         ],
         [
           128,
           136,
-          152
-        ],
-        [
-          104,
-          128,
           144
         ],
         [
-          112,
-          112,
-          120
-        ],
-        [
-          112,
+          136,
           112,
           112
         ],
         [
           104,
+          88,
+          96
+        ],
+        [
+          112,
+          168,
+          200
+        ],
+        [
+          64,
           120,
-          128
+          168
         ],
         [
-          88,
-          112,
-          136
-        ],
-        [
-          104,
-          104,
-          112
-        ],
-        [
-          96,
-          96,
-          104
-        ],
-        [
-          88,
-          96,
-          112
-        ],
-        [
+          40,
           72,
-          96,
-          120
+          112
+        ],
+        [
+          32,
+          48,
+          88
         ],
         [
           72,
@@ -747,390 +347,114 @@
           96
         ],
         [
-          56,
-          72,
-          88
+          176,
+          184,
+          192
+        ],
+        [
+          64,
+          128,
+          136
+        ],
+        [
+          232,
+          184,
+          96
         ],
         [
           48,
           56,
           72
+        ],
+        [
+          112,
+          120,
+          128
         ]
       ],
-      "surface_palette_index": 14,
-      "surface_policy": "reviewed source coping at ROI top normalized to output row 0",
+      "surface_palette_index": 0,
+      "surface_policy": "authored shared walkable cap at final 16x16 resolution",
+      "authoring_policy": "master-derived final-resolution pixel reconstruction; no resize",
       "tiles": [
         {
           "name": "left_roof",
-          "source_roi": [
-            42,
-            96,
-            448,
-            448
-          ],
-          "source_surface_y": 96,
+          "authoring": "master-derived final-resolution pixel recipe",
+          "source_roi": null,
+          "source_surface_y": null,
           "collision_row": 0,
-          "repair_pixels": 16,
-          "repair_coordinates": [
-            [
-              0,
-              0
-            ],
-            [
-              1,
-              0
-            ],
-            [
-              2,
-              0
-            ],
-            [
-              3,
-              0
-            ],
-            [
-              4,
-              0
-            ],
-            [
-              5,
-              0
-            ],
-            [
-              6,
-              0
-            ],
-            [
-              7,
-              0
-            ],
-            [
-              8,
-              0
-            ],
-            [
-              9,
-              0
-            ],
-            [
-              10,
-              0
-            ],
-            [
-              11,
-              0
-            ],
-            [
-              12,
-              0
-            ],
-            [
-              13,
-              0
-            ],
-            [
-              14,
-              0
-            ],
-            [
-              15,
-              0
-            ]
-          ],
-          "sha256": "bd4dacfdf6663666e489334b3e8517904e0d118e821b1aa0a42c09a738d5d846"
+          "repair_pixels": 0,
+          "repair_coordinates": [],
+          "sha256": "c43154f8d1c9c1b450544bf623ccbb299535f399a02b58011bd8f9c23296f726"
         },
         {
           "name": "roof_a",
-          "source_roi": [
-            768,
-            96,
-            448,
-            448
-          ],
-          "source_surface_y": 96,
+          "authoring": "master-derived final-resolution pixel recipe",
+          "source_roi": null,
+          "source_surface_y": null,
           "collision_row": 0,
-          "repair_pixels": 16,
-          "repair_coordinates": [
-            [
-              0,
-              0
-            ],
-            [
-              1,
-              0
-            ],
-            [
-              2,
-              0
-            ],
-            [
-              3,
-              0
-            ],
-            [
-              4,
-              0
-            ],
-            [
-              5,
-              0
-            ],
-            [
-              6,
-              0
-            ],
-            [
-              7,
-              0
-            ],
-            [
-              8,
-              0
-            ],
-            [
-              9,
-              0
-            ],
-            [
-              10,
-              0
-            ],
-            [
-              11,
-              0
-            ],
-            [
-              12,
-              0
-            ],
-            [
-              13,
-              0
-            ],
-            [
-              14,
-              0
-            ],
-            [
-              15,
-              0
-            ]
-          ],
-          "sha256": "a33c3ba71fc5379033d821ed1ae541b9a41d21b3dc7030419df3663b3e2bcfb2"
+          "repair_pixels": 0,
+          "repair_coordinates": [],
+          "sha256": "9cad4681e78eef921f5156d9a298382ab29842739620746b2f75665f2ce54170"
         },
         {
           "name": "roof_b",
-          "source_roi": [
-            1596,
-            96,
-            448,
-            448
-          ],
-          "source_surface_y": 96,
+          "authoring": "master-derived final-resolution pixel recipe",
+          "source_roi": null,
+          "source_surface_y": null,
           "collision_row": 0,
-          "repair_pixels": 16,
-          "repair_coordinates": [
-            [
-              0,
-              0
-            ],
-            [
-              1,
-              0
-            ],
-            [
-              2,
-              0
-            ],
-            [
-              3,
-              0
-            ],
-            [
-              4,
-              0
-            ],
-            [
-              5,
-              0
-            ],
-            [
-              6,
-              0
-            ],
-            [
-              7,
-              0
-            ],
-            [
-              8,
-              0
-            ],
-            [
-              9,
-              0
-            ],
-            [
-              10,
-              0
-            ],
-            [
-              11,
-              0
-            ],
-            [
-              12,
-              0
-            ],
-            [
-              13,
-              0
-            ],
-            [
-              14,
-              0
-            ],
-            [
-              15,
-              0
-            ]
-          ],
-          "sha256": "c18b792bf650c89136fd4f7e9b902136612dde3cd2519676a5611dbf89ad2066"
+          "repair_pixels": 0,
+          "repair_coordinates": [],
+          "sha256": "d799cd5a3e1950994abcc63bb2e2ac43c8ba09b7f4db8762bfa7a5e82fde173e"
         },
         {
           "name": "right_roof",
-          "source_roi": [
-            2412,
-            96,
-            448,
-            448
-          ],
-          "source_surface_y": 96,
+          "authoring": "master-derived final-resolution pixel recipe",
+          "source_roi": null,
+          "source_surface_y": null,
           "collision_row": 0,
-          "repair_pixels": 16,
-          "repair_coordinates": [
-            [
-              0,
-              0
-            ],
-            [
-              1,
-              0
-            ],
-            [
-              2,
-              0
-            ],
-            [
-              3,
-              0
-            ],
-            [
-              4,
-              0
-            ],
-            [
-              5,
-              0
-            ],
-            [
-              6,
-              0
-            ],
-            [
-              7,
-              0
-            ],
-            [
-              8,
-              0
-            ],
-            [
-              9,
-              0
-            ],
-            [
-              10,
-              0
-            ],
-            [
-              11,
-              0
-            ],
-            [
-              12,
-              0
-            ],
-            [
-              13,
-              0
-            ],
-            [
-              14,
-              0
-            ],
-            [
-              15,
-              0
-            ]
-          ],
-          "sha256": "1af52242b44172f84dee0d4efefc7653ca9d8095e58b15f75ef98f4c6b821b73"
+          "repair_pixels": 0,
+          "repair_coordinates": [],
+          "sha256": "ba73dc7f304af0309d7b85646cd2fcd24ead99d7090db1ff5ce71eb27231c9ca"
         },
         {
           "name": "facade_a",
-          "source_roi": [
-            140,
-            816,
-            448,
-            448
-          ],
+          "authoring": "master-derived final-resolution pixel recipe",
+          "source_roi": null,
           "source_surface_y": null,
           "collision_row": null,
           "repair_pixels": 0,
           "repair_coordinates": [],
-          "sha256": "4fe81831801c32ce753298fff8229d14e0d0ffa3fa138849fc77a3136e576852"
+          "sha256": "5bcf20907e4adc56d3a3d00e250c5632846c5116a6cf9bef82f38f90cc713652"
         },
         {
           "name": "window",
-          "source_roi": [
-            868,
-            816,
-            448,
-            448
-          ],
+          "authoring": "master-derived final-resolution pixel recipe",
+          "source_roi": null,
           "source_surface_y": null,
           "collision_row": null,
           "repair_pixels": 0,
           "repair_coordinates": [],
-          "sha256": "19975c1fd3f85e5801501297ca3317199f16dc5f29557f9048c06b0be7f038b2"
+          "sha256": "7b33d16e532761241001dfd2c15a8564eb73e4c055fc29b01f9342b8462a9d4a"
         },
         {
           "name": "service",
-          "source_roi": [
-            1596,
-            816,
-            448,
-            448
-          ],
+          "authoring": "master-derived final-resolution pixel recipe",
+          "source_roi": null,
           "source_surface_y": null,
           "collision_row": null,
           "repair_pixels": 0,
           "repair_coordinates": [],
-          "sha256": "7f4cd3529d63690c2ef7d3321093dd7a4577378bc261cb1c9350f5bc95587155"
+          "sha256": "13d6caef05d99e7557e3e33c315ed19590724c7f6ba8a8879ec9826f6e15fa61"
         },
         {
           "name": "facade_b",
-          "source_roi": [
-            2192,
-            816,
-            448,
-            448
-          ],
+          "authoring": "master-derived final-resolution pixel recipe",
+          "source_roi": null,
           "source_surface_y": null,
           "collision_row": null,
           "repair_pixels": 0,
           "repair_coordinates": [],
-          "sha256": "dedd2e9a0694d1fa4551502d154aa42b671d911ec3a62ca551ed74978ceb8486"
+          "sha256": "d6685c20ff44cf8c95d6c3be340e479840976c173685c61274b1fa2ede2ea1a7"
         }
       ]
     },
@@ -1145,451 +469,164 @@
       "palette_cap": 15,
       "palette": [
         [
-          200,
-          200,
-          200
-        ],
-        [
-          192,
-          192,
-          184
-        ],
-        [
-          184,
-          184,
-          184
+          216,
+          216,
+          208
         ],
         [
           176,
           176,
-          176
-        ],
-        [
-          160,
-          160,
-          160
+          168
         ],
         [
           136,
           136,
-          144
+          136
         ],
         [
           112,
           120,
-          120
+          128
         ],
         [
-          96,
+          104,
+          160,
+          184
+        ],
+        [
+          56,
           112,
-          120
+          152
         ],
         [
-          88,
-          88,
-          88
+          32,
+          64,
+          96
         ],
         [
-          72,
-          72,
-          80
+          40,
+          40,
+          48
+        ],
+        [
+          24,
+          24,
+          32
         ],
         [
           64,
-          72,
+          64,
+          72
+        ],
+        [
+          192,
+          200,
+          200
+        ],
+        [
+          88,
+          120,
+          72
+        ],
+        [
+          136,
+          144,
           80
         ],
         [
-          56,
-          56,
-          56
+          224,
+          176,
+          88
         ],
         [
-          56,
-          48,
-          48
-        ],
-        [
-          40,
-          40,
-          48
-        ],
-        [
-          32,
-          32,
-          40
+          112,
+          80,
+          64
         ]
       ],
-      "surface_palette_index": 14,
-      "surface_policy": "reviewed source coping at ROI top normalized to output row 0",
+      "surface_palette_index": 10,
+      "surface_policy": "authored shared walkable cap at final 16x16 resolution",
+      "authoring_policy": "master-derived final-resolution pixel reconstruction; no resize",
       "tiles": [
         {
           "name": "left_roof",
-          "source_roi": [
-            155,
-            110,
-            448,
-            448
-          ],
-          "source_surface_y": 110,
+          "authoring": "master-derived final-resolution pixel recipe",
+          "source_roi": null,
+          "source_surface_y": null,
           "collision_row": 0,
-          "repair_pixels": 16,
-          "repair_coordinates": [
-            [
-              0,
-              0
-            ],
-            [
-              1,
-              0
-            ],
-            [
-              2,
-              0
-            ],
-            [
-              3,
-              0
-            ],
-            [
-              4,
-              0
-            ],
-            [
-              5,
-              0
-            ],
-            [
-              6,
-              0
-            ],
-            [
-              7,
-              0
-            ],
-            [
-              8,
-              0
-            ],
-            [
-              9,
-              0
-            ],
-            [
-              10,
-              0
-            ],
-            [
-              11,
-              0
-            ],
-            [
-              12,
-              0
-            ],
-            [
-              13,
-              0
-            ],
-            [
-              14,
-              0
-            ],
-            [
-              15,
-              0
-            ]
-          ],
-          "sha256": "25832762812cbd38ef6b368a1e48ae2e24729003b9b831f78114e1d852bb7ee0"
+          "repair_pixels": 0,
+          "repair_coordinates": [],
+          "sha256": "e59636b70fb5f18126ea1de24781183c59d44e3c07ec8250274c20a962d43102"
         },
         {
           "name": "roof_a",
-          "source_roi": [
-            840,
-            82,
-            448,
-            448
-          ],
-          "source_surface_y": 82,
+          "authoring": "master-derived final-resolution pixel recipe",
+          "source_roi": null,
+          "source_surface_y": null,
           "collision_row": 0,
-          "repair_pixels": 16,
-          "repair_coordinates": [
-            [
-              0,
-              0
-            ],
-            [
-              1,
-              0
-            ],
-            [
-              2,
-              0
-            ],
-            [
-              3,
-              0
-            ],
-            [
-              4,
-              0
-            ],
-            [
-              5,
-              0
-            ],
-            [
-              6,
-              0
-            ],
-            [
-              7,
-              0
-            ],
-            [
-              8,
-              0
-            ],
-            [
-              9,
-              0
-            ],
-            [
-              10,
-              0
-            ],
-            [
-              11,
-              0
-            ],
-            [
-              12,
-              0
-            ],
-            [
-              13,
-              0
-            ],
-            [
-              14,
-              0
-            ],
-            [
-              15,
-              0
-            ]
-          ],
-          "sha256": "64be300d71d8b869b39d3b53cf2d1feb6e6f7aebe269371783e118b400a7fab7"
+          "repair_pixels": 0,
+          "repair_coordinates": [],
+          "sha256": "e69657f09eeb5f6315764dc8b11b9406265fe06a3deae9f1e1dca2c2b3a1bae3"
         },
         {
           "name": "roof_b",
-          "source_roi": [
-            1596,
-            84,
-            448,
-            448
-          ],
-          "source_surface_y": 84,
+          "authoring": "master-derived final-resolution pixel recipe",
+          "source_roi": null,
+          "source_surface_y": null,
           "collision_row": 0,
-          "repair_pixels": 16,
-          "repair_coordinates": [
-            [
-              0,
-              0
-            ],
-            [
-              1,
-              0
-            ],
-            [
-              2,
-              0
-            ],
-            [
-              3,
-              0
-            ],
-            [
-              4,
-              0
-            ],
-            [
-              5,
-              0
-            ],
-            [
-              6,
-              0
-            ],
-            [
-              7,
-              0
-            ],
-            [
-              8,
-              0
-            ],
-            [
-              9,
-              0
-            ],
-            [
-              10,
-              0
-            ],
-            [
-              11,
-              0
-            ],
-            [
-              12,
-              0
-            ],
-            [
-              13,
-              0
-            ],
-            [
-              14,
-              0
-            ],
-            [
-              15,
-              0
-            ]
-          ],
-          "sha256": "1f78b8822bb7050c017f65a0a7e4a6e1c9e8808198176cfb8affc3051a00fed1"
+          "repair_pixels": 0,
+          "repair_coordinates": [],
+          "sha256": "ae3216803421b914364a16991af8b575c674777fc089ea35f4d134d2c09f368e"
         },
         {
           "name": "right_roof",
-          "source_roi": [
-            2332,
-            110,
-            448,
-            448
-          ],
-          "source_surface_y": 110,
+          "authoring": "master-derived final-resolution pixel recipe",
+          "source_roi": null,
+          "source_surface_y": null,
           "collision_row": 0,
-          "repair_pixels": 15,
-          "repair_coordinates": [
-            [
-              0,
-              0
-            ],
-            [
-              1,
-              0
-            ],
-            [
-              2,
-              0
-            ],
-            [
-              3,
-              0
-            ],
-            [
-              4,
-              0
-            ],
-            [
-              5,
-              0
-            ],
-            [
-              6,
-              0
-            ],
-            [
-              7,
-              0
-            ],
-            [
-              8,
-              0
-            ],
-            [
-              9,
-              0
-            ],
-            [
-              10,
-              0
-            ],
-            [
-              11,
-              0
-            ],
-            [
-              12,
-              0
-            ],
-            [
-              13,
-              0
-            ],
-            [
-              14,
-              0
-            ]
-          ],
-          "sha256": "89ab7e9abd46737a06c6b34da1f8985e01994accdf341dd7cb100f86953bcd0d"
+          "repair_pixels": 0,
+          "repair_coordinates": [],
+          "sha256": "63421a43c1d8e50e9143c4db8954a0f04ddf10a0e3cd5cdf4d83d9c3836c649f"
         },
         {
           "name": "facade_a",
-          "source_roi": [
-            140,
-            724,
-            448,
-            448
-          ],
+          "authoring": "master-derived final-resolution pixel recipe",
+          "source_roi": null,
           "source_surface_y": null,
           "collision_row": null,
           "repair_pixels": 0,
           "repair_coordinates": [],
-          "sha256": "0ee6508ef6bc2cf9df304b806f6043ea1743bcd14c254548a6eb5b46a5636aa6"
+          "sha256": "8fa84400d7d2931f056cac8a8ca11dde69939c3f92b9f25e52059da6b0d9f266"
         },
         {
           "name": "window",
-          "source_roi": [
-            868,
-            724,
-            448,
-            448
-          ],
+          "authoring": "master-derived final-resolution pixel recipe",
+          "source_roi": null,
           "source_surface_y": null,
           "collision_row": null,
           "repair_pixels": 0,
           "repair_coordinates": [],
-          "sha256": "782b879f2b61e37d6a5763804024e36d2b9709fa4ae36b03ba86f749557350f4"
+          "sha256": "6c535b98d4c787ecb83bf3944d6d656c0e10c7da7060b836baf9c7cc94e8dc1d"
         },
         {
           "name": "service",
-          "source_roi": [
-            1596,
-            724,
-            448,
-            448
-          ],
+          "authoring": "master-derived final-resolution pixel recipe",
+          "source_roi": null,
           "source_surface_y": null,
           "collision_row": null,
           "repair_pixels": 0,
           "repair_coordinates": [],
-          "sha256": "b86532cb61368ee3d92476cb183bac77ee3e2af94a855504462550eddc40c4fa"
+          "sha256": "b10cc6c639d84a5ff4494aa4fb3057e260372edd72b6618bfc9e3e99773b4007"
         },
         {
           "name": "facade_b",
-          "source_roi": [
-            2324,
-            724,
-            448,
-            448
-          ],
+          "authoring": "master-derived final-resolution pixel recipe",
+          "source_roi": null,
           "source_surface_y": null,
           "collision_row": null,
           "repair_pixels": 0,
           "repair_coordinates": [],
-          "sha256": "7410a1b024d3c9992f0404a4a98f7b6b8b69ee76e05a27aaa4c31dac3d9a5e10"
+          "sha256": "b86415195136f29536e76a76197944fc9a55d2fe0fd4aebc8cfa6220bec33b34"
         }
       ]
     }

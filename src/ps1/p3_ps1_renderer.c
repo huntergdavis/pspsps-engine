@@ -561,16 +561,15 @@ static void draw_building_column(P3Ps1Renderer *renderer,
     for (offset = P3_PS1_ROOFTOP_TILE_H; offset < command->h;
          offset = (int16_t)(offset + P3_PS1_ROOFTOP_TILE_H)) {
         uint16_t row = (uint16_t)(offset / P3_PS1_ROOFTOP_TILE_H);
-        uint16_t selector = (uint16_t)((pattern_column * 13u + row * 7u) % 29u);
+        uint16_t bay = (uint16_t)(pattern_column % 5u);
         uint16_t facade_tile;
-        if (selector == 0u) {
+        if (bay == 1u || bay == 3u) {
             facade_tile = P3_PS1_ROOFTOP_WINDOW;
-        } else if (selector == 1u) {
+        } else if (bay == 4u && (row % 3u) == 1u) {
             facade_tile = P3_PS1_ROOFTOP_SERVICE;
         } else {
-            /* Keep each material for a broad run. Rapid A/B alternation reads
-             * as a checkerboard once these 16px tiles cover a tall building. */
-            facade_tile = ((pattern_column / 6u) & 1u) != 0u
+            /* Alternate material once per complete five-column facade bay. */
+            facade_tile = ((pattern_column / 5u) & 1u) != 0u
                 ? P3_PS1_ROOFTOP_FACADE_B : P3_PS1_ROOFTOP_FACADE_A;
         }
         draw_rooftop_tile(renderer, command->x,

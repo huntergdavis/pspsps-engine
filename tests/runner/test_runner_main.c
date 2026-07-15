@@ -353,19 +353,6 @@ static void test_render_list(void)
     }
 }
 
-static const P3RenderCommand *find_building_column(const P3RenderList *list,
-                                                    uint16_t pattern_column)
-{
-    uint32_t i;
-    for (i = 0u; i < list->count; i++) {
-        if (list->commands[i].type == P3_RENDER_BUILDING_COLUMN &&
-                list->commands[i].color == pattern_column) {
-            return &list->commands[i];
-        }
-    }
-    return 0;
-}
-
 static const P3RenderCommand *find_building_screen_x(const P3RenderList *list,
                                                      int16_t screen_x)
 {
@@ -393,16 +380,18 @@ static void test_building_column_render_commands(void)
     p3_runner_build_render_list(
         &r, &list, 0u, P3_RENDER_SPRITE_MUNCHII_OUTLINE_WHITE
     );
-    command = find_building_column(&list, 0u);
+    command = find_building_screen_x(&list, 0);
     EXPECT_TRUE(command != 0);
     if (command != 0) {
+        EXPECT_TRUE(command->color == 0u);
         EXPECT_TRUE((command->flags & P3_RENDER_BUILDING_EDGE_LEFT) != 0u);
         EXPECT_TRUE((command->flags & P3_RENDER_BUILDING_EDGE_RIGHT) == 0u);
         EXPECT_TRUE(command->x == 0);
     }
-    command = find_building_column(&list, 1u);
+    command = find_building_screen_x(&list, P3_RUN_TILE);
     EXPECT_TRUE(command != 0);
     if (command != 0) {
+        EXPECT_TRUE(command->color == 1u);
         EXPECT_TRUE((command->flags &
                      (P3_RENDER_BUILDING_EDGE_LEFT |
                       P3_RENDER_BUILDING_EDGE_RIGHT)) == 0u);
@@ -413,14 +402,16 @@ static void test_building_column_render_commands(void)
     p3_runner_build_render_list(
         &r, &list, 0u, P3_RENDER_SPRITE_MUNCHII_OUTLINE_WHITE
     );
-    command = find_building_column(&list, 4u);
+    command = find_building_screen_x(&list, 4 * P3_RUN_TILE);
     EXPECT_TRUE(command != 0);
     if (command != 0) {
+        EXPECT_TRUE(command->color == 4u);
         EXPECT_TRUE((command->flags & P3_RENDER_BUILDING_EDGE_RIGHT) != 0u);
     }
-    command = find_building_column(&list, 6u);
+    command = find_building_screen_x(&list, 6 * P3_RUN_TILE);
     EXPECT_TRUE(command != 0);
     if (command != 0) {
+        EXPECT_TRUE(command->color == 6u);
         EXPECT_TRUE((command->flags & P3_RENDER_BUILDING_EDGE_LEFT) != 0u);
     }
 
@@ -430,9 +421,10 @@ static void test_building_column_render_commands(void)
     p3_runner_build_render_list(
         &r, &list, 0u, P3_RENDER_SPRITE_MUNCHII_OUTLINE_WHITE
     );
-    command = find_building_column(&list, 10u);
+    command = find_building_screen_x(&list, 10 * P3_RUN_TILE);
     EXPECT_TRUE(command != 0);
     if (command != 0) {
+        EXPECT_TRUE(command->color == 0u);
         EXPECT_TRUE((command->flags & P3_RENDER_BUILDING_EDGE_LEFT) != 0u);
         EXPECT_TRUE((command->flags & P3_RENDER_BUILDING_EDGE_RIGHT) != 0u);
     }
@@ -443,7 +435,7 @@ static void test_building_column_render_commands(void)
     p3_runner_build_render_list(
         &r, &list, 0u, P3_RENDER_SPRITE_MUNCHII_OUTLINE_WHITE
     );
-    command = find_building_column(&list, 6u);
+    command = find_building_screen_x(&list, 5 * P3_RUN_TILE);
     EXPECT_TRUE(command != 0);
     if (command != 0) {
         EXPECT_TRUE(command->color == 6u);
@@ -460,7 +452,7 @@ static void test_building_column_render_commands(void)
     command = find_building_screen_x(&list, 96);
     EXPECT_TRUE(command != 0);
     if (command != 0) {
-        EXPECT_TRUE(command->color == 300u);
+        EXPECT_TRUE(command->color == 0u);
     }
     r.camera_x = 18 * P3_RUN_TILE;
     r.loop_shift = 276 * P3_RUN_TILE;
@@ -471,7 +463,7 @@ static void test_building_column_render_commands(void)
     command = find_building_screen_x(&wrapped_list, 96);
     EXPECT_TRUE(command != 0);
     if (command != 0) {
-        EXPECT_TRUE(command->color == 300u);
+        EXPECT_TRUE(command->color == 0u);
     }
     {
         uint32_t i;
