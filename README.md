@@ -48,7 +48,7 @@ PS1 target (produces a bootable `.exe` and CD image):
 
 ```sh
 ./scripts/build-ps1.sh clean      # build the PS1 executable
-./scripts/make-cd-image.sh        # bundle it into pspsps.cue/.bin
+./scripts/make-cd-image.sh        # bundle it into Zoomies.cue/.bin
 ./scripts/run-duckstation.sh      # boot it in DuckStation
 ```
 

@@ -8,14 +8,14 @@ Primary scripts:
 - `make-cd-image.sh`
 - `run-host-tests.sh`
 - `validate-artifacts.sh`
-- `run-duckstation.sh` — boot the built `pspsps.cue` in DuckStation (kills stale
+- `run-duckstation.sh` — boot the built `Zoomies.cue` in DuckStation (kills stale
   instances, `setsid` + `-fastboot -fullscreen -batch`, verifies it stays up)
 - `run-pixel-review.sh` — open a fidelity-tier bezel in the reusable pixel-mask editor
 - `run-emulator-smoke.sh` later/manual only
 - `build-all.sh`
 - `release.sh` — patch-bump the project version, run the full release build,
   create release notes and an annotated `vX.Y.Z-ps1` tag, push the current
-  branch/tag, and publish `pspsps.bin`/`pspsps.cue` through GitHub Releases
+  branch/tag, and publish `Zoomies.bin`/`Zoomies.cue` through GitHub Releases
 
 Release from a clean branch that is synchronized with its upstream:
 

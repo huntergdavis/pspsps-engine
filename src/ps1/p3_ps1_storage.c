@@ -15,8 +15,9 @@
 #define P3_MC_DATA_OFFSET 0x180u
 #define P3_MC_DIR_FIRST_SECTOR 1u
 #define P3_MC_DIR_LAST_SECTOR 15u
-#define P3_MC_FILENAME "BASLUS-00000PSP3"
-#define P3_MC_TITLE "PSPSPS ENGINE"
+#define P3_MC_FILENAME "BAZOOM-00001ZOOMIES"
+#define P3_MC_LEGACY_FILENAME "BASLUS-00000PSP3"
+#define P3_MC_TITLE "ZOOMIES"
 
 static volatile int card_done;
 static volatile size_t card_rx_len;
@@ -60,10 +61,10 @@ static uint8_t dir_checksum(const uint8_t *entry)
     return checksum;
 }
 
-static int dir_entry_matches(const uint8_t *entry)
+static int dir_entry_matches_filename(const uint8_t *entry, const char *filename, size_t filename_len)
 {
     return entry[0] == 0x53u &&
-           memcmp(&entry[10], P3_MC_FILENAME, sizeof(P3_MC_FILENAME) - 1u) == 0 &&
+           memcmp(&entry[10], filename, filename_len) == 0 &&
            dir_checksum(entry) == entry[127];
 }
 
@@ -238,22 +239,39 @@ static size_t encoded_size_from_frame(const uint8_t *data)
     return total;
 }
 
-static P3StorageStatus find_save_block(uint32_t *out_block, uint32_t *out_free_block)
+static P3StorageStatus find_save_block(
+    uint32_t *out_block,
+    uint32_t *out_free_block,
+    int *out_is_legacy
+)
 {
     uint8_t entry[P3_MC_SECTOR_SIZE];
     uint32_t first_free = 0u;
+    uint32_t legacy_block = 0u;
+
+    if (out_is_legacy != 0) {
+        *out_is_legacy = 0;
+    }
 
     for (uint32_t sector = P3_MC_DIR_FIRST_SECTOR; sector <= P3_MC_DIR_LAST_SECTOR; sector++) {
         P3StorageStatus status = read_sector(sector, entry);
         if (status != P3_STORAGE_OK) {
             return status;
         }
-        if (dir_entry_matches(entry)) {
+        if (dir_entry_matches_filename(entry, P3_MC_FILENAME, sizeof(P3_MC_FILENAME) - 1u)) {
             *out_block = sector;
             if (out_free_block != 0) {
                 *out_free_block = first_free;
             }
             return P3_STORAGE_OK;
+        }
+        if (legacy_block == 0u &&
+            dir_entry_matches_filename(
+                entry,
+                P3_MC_LEGACY_FILENAME,
+                sizeof(P3_MC_LEGACY_FILENAME) - 1u
+            )) {
+            legacy_block = sector;
         }
         if (first_free == 0u && dir_entry_is_free(entry)) {
             first_free = sector;
@@ -262,6 +280,13 @@ static P3StorageStatus find_save_block(uint32_t *out_block, uint32_t *out_free_b
 
     if (out_free_block != 0) {
         *out_free_block = first_free;
+    }
+    if (legacy_block != 0u) {
+        *out_block = legacy_block;
+        if (out_is_legacy != 0) {
+            *out_is_legacy = 1;
+        }
+        return P3_STORAGE_OK;
     }
     return P3_STORAGE_NO_SAVE;
 }
@@ -272,9 +297,10 @@ static P3StorageStatus load_save(void *user, P3SaveData *out_save)
     uint32_t block = 0u;
     P3StorageStatus status;
     size_t encoded_size;
+    int is_legacy = 0;
 
     p3_ps1_spi_set_poll_rate(50u);
-    status = find_save_block(&block, 0);
+    status = find_save_block(&block, 0, &is_legacy);
     if (status == P3_STORAGE_NO_SAVE) {
         p3_ps1_spi_set_poll_rate(250u);
         set_message(storage, "no save");
@@ -303,7 +329,7 @@ static P3StorageStatus load_save(void *user, P3SaveData *out_save)
         return P3_STORAGE_CORRUPT;
     }
 
-    set_message(storage, "loaded");
+    set_message(storage, is_legacy ? "loaded legacy; save to migrate" : "loaded");
     return P3_STORAGE_OK;
 }
 
@@ -328,7 +354,7 @@ static P3StorageStatus save_data(void *user, const P3SaveData *save)
     }
 
     p3_ps1_spi_set_poll_rate(50u);
-    status = find_save_block(&block, &free_block);
+    status = find_save_block(&block, &free_block, 0);
     if (status == P3_STORAGE_NO_SAVE) {
         if (free_block == 0u) {
             p3_ps1_spi_set_poll_rate(250u);

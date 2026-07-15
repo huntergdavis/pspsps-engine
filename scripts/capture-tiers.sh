@@ -18,14 +18,14 @@ OUT="regtest-results/tiers"
 BIOS="$HOME/.local/share/duckstation/bios"
 
 # On exit: empty the script AND rebuild an inert image + CD so the on-disk
-# pspsps.cue is back to a normal interactive build (run-duckstation.sh must never
+# Zoomies.cue is back to a normal interactive build (run-duckstation.sh must never
 # boot the scripted auto-test run left behind by a capture).
 restore() {
     printf '' > "$PADSCRIPT"
     echo "restoring inert build (rebuilding without pad-script)..."
     ./scripts/build-ps1.sh >/dev/null 2>&1 || true
     ./scripts/make-cd-image.sh >/dev/null 2>&1 || true
-    echo "restored: empty $PADSCRIPT + inert pspsps.cue"
+    echo "restored: empty $PADSCRIPT + inert Zoomies.cue"
 }
 trap restore EXIT
 
@@ -51,7 +51,7 @@ PSPSPS_PADSCRIPT=1 ./scripts/build-ps1.sh   # embed the pad-script for this run
 ./scripts/make-cd-image.sh
 
 mkdir -p "$OUT"
-./scripts/run-regtest.sh --cue pspsps.cue --bios "$BIOS" \
+./scripts/run-regtest.sh --cue Zoomies.cue --bios "$BIOS" \
     --frames "$FRAMES" --dumpinterval "$INTERVAL" --dumpdir "$OUT" --log Info
 
 RUN_DIR="$(find "$OUT" -mindepth 1 -maxdepth 1 -type d | sort | tail -n 1)"

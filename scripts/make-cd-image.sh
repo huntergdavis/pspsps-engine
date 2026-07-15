@@ -24,7 +24,9 @@ docker_init
 image="${PSPSPS_PS1_IMAGE:-pspsps-engine-ps1-dev:amd64}"
 container_user="$(id -u):$(id -g)"
 
-rm -f pspsps.bin pspsps.cue
+# Remove both the current outputs and legacy names so a successful build cannot
+# be mistaken for stale artifacts.
+rm -f Zoomies.bin Zoomies.cue pspsps.bin pspsps.cue
 
 if [[ "$assets_ready" = "0" ]]; then
     ./scripts/build-assets.sh
@@ -42,6 +44,6 @@ fi
     "$image" \
     bash -lc "cd /project && mkpsxiso -y config/ps1/cd_layout.xml"
 
-test -f pspsps.bin
-test -f pspsps.cue
-ls -lh pspsps.bin pspsps.cue
+test -f Zoomies.bin
+test -f Zoomies.cue
+ls -lh Zoomies.bin Zoomies.cue

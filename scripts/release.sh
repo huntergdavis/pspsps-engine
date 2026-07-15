@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build, version, tag, and publish a PSPSPS PS1 release.
+# Build, version, tag, and publish a Zoomies PS1 release.
 set -euo pipefail
 
 if [ "$(id -u)" = "0" ]; then
@@ -140,7 +140,7 @@ PY
         || die "release notes input cannot be the generated notes path"
 fi
 
-echo "PSPSPS PS1 release"
+echo "Zoomies PS1 release"
 echo "  current: $CURRENT_VERSION"
 echo "  next:    $NEW_VERSION"
 echo "  tag:     $TAG_NAME"
@@ -352,15 +352,15 @@ echo "=== Step 3: Packaging artifacts and release notes ==="
 STAGING_DIR="$RELEASE_DIR/$TAG_NAME"
 rm -rf "$STAGING_DIR"
 mkdir -p "$STAGING_DIR" docs/releases
-cp pspsps.bin pspsps.cue "$STAGING_DIR/"
-(cd "$STAGING_DIR" && sha256sum pspsps.bin pspsps.cue > SHA256SUMS.txt)
-SHA256_BIN="$(sha256sum "$STAGING_DIR/pspsps.bin" | awk '{print $1}')"
-SHA256_CUE="$(sha256sum "$STAGING_DIR/pspsps.cue" | awk '{print $1}')"
+cp Zoomies.bin Zoomies.cue "$STAGING_DIR/"
+(cd "$STAGING_DIR" && sha256sum Zoomies.bin Zoomies.cue > SHA256SUMS.txt)
+SHA256_BIN="$(sha256sum "$STAGING_DIR/Zoomies.bin" | awk '{print $1}')"
+SHA256_CUE="$(sha256sum "$STAGING_DIR/Zoomies.cue" | awk '{print $1}')"
 SHA256_EXE="$(sha256sum build-ps1/pspsps.exe | awk '{print $1}')"
 RELEASE_DATE="$(date +%F)"
 
 {
-    printf '# PSPSPS %s\n\n' "$TAG_NAME"
+    printf '# Zoomies %s\n\n' "$TAG_NAME"
     printf 'Released %s.\n\n' "$RELEASE_DATE"
     if [[ -n "$NOTES_FILE" ]]; then
         cat "$NOTES_FILE"
@@ -382,14 +382,14 @@ RELEASE_DATE="$(date +%F)"
     cat <<EOF
 ## Download
 
-Download both \`pspsps.bin\` and \`pspsps.cue\`, keep them together in the
-same directory, and open \`pspsps.cue\` in DuckStation or another PS1 emulator.
+Download both \`Zoomies.bin\` and \`Zoomies.cue\`, keep them together in the
+same directory, and open \`Zoomies.cue\` in DuckStation or another PS1 emulator.
 
 ## SHA-256
 
-\`pspsps.bin\`: \`$SHA256_BIN\`
+\`Zoomies.bin\`: \`$SHA256_BIN\`
 
-\`pspsps.cue\`: \`$SHA256_CUE\`
+\`Zoomies.cue\`: \`$SHA256_CUE\`
 
 ## Music credits
 
@@ -478,8 +478,8 @@ EOF
 echo
 echo "=== Step 6: Publishing GitHub Release ==="
 RELEASE_ASSETS=(
-    "$STAGING_DIR/pspsps.bin"
-    "$STAGING_DIR/pspsps.cue"
+    "$STAGING_DIR/Zoomies.bin"
+    "$STAGING_DIR/Zoomies.cue"
     "$STAGING_DIR/SHA256SUMS.txt"
     "$STAGING_DIR/BUILDINFO.txt"
 )
@@ -493,14 +493,14 @@ if ! gh release create "$TAG_NAME" "${RELEASE_ASSETS[@]}" \
     --draft \
     "${CHANNEL_ARGS[@]}" \
     --verify-tag \
-    --title "PSPSPS $TAG_NAME" \
+    --title "Zoomies $TAG_NAME" \
     --notes-file "$NOTES_PATH"; then
     if gh release view "$TAG_NAME" --repo "$GH_REPO" >/dev/null 2>&1; then
         echo "Release draft exists; repairing its assets after the interrupted upload." >&2
         gh release upload "$TAG_NAME" "${RELEASE_ASSETS[@]}" \
             --repo "$GH_REPO" --clobber
         gh release edit "$TAG_NAME" --repo "$GH_REPO" \
-            --title "PSPSPS $TAG_NAME" --notes-file "$NOTES_PATH"
+            --title "Zoomies $TAG_NAME" --notes-file "$NOTES_PATH"
     else
         echo "The source commit and tag were pushed, but no GitHub Release was created." >&2
         echo "Retry with: gh release create $TAG_NAME $STAGING_DIR/* --repo $GH_REPO --draft ${CHANNEL_ARGS[*]} --verify-tag --notes-file $NOTES_REL" >&2
@@ -508,7 +508,7 @@ if ! gh release create "$TAG_NAME" "${RELEASE_ASSETS[@]}" \
     fi
 fi
 
-EXPECTED_ASSETS=(pspsps.bin pspsps.cue SHA256SUMS.txt BUILDINFO.txt)
+EXPECTED_ASSETS=(Zoomies.bin Zoomies.cue SHA256SUMS.txt BUILDINFO.txt)
 PUBLISHED_ASSETS="$(gh release view "$TAG_NAME" --repo "$GH_REPO" \
     --json assets --jq '.assets[].name')"
 MISSING_ASSET=0
@@ -528,7 +528,7 @@ for asset in "${EXPECTED_ASSETS[@]}"; do
 done
 
 gh release edit "$TAG_NAME" --repo "$GH_REPO" --draft=false \
-    --title "PSPSPS $TAG_NAME" --notes-file "$NOTES_PATH"
+    --title "Zoomies $TAG_NAME" --notes-file "$NOTES_PATH"
 
 read -r FINAL_DRAFT FINAL_PRERELEASE RELEASE_URL < <(
     gh release view "$TAG_NAME" --repo "$GH_REPO" \

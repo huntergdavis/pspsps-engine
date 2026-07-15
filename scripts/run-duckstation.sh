@@ -1,16 +1,26 @@
 #!/usr/bin/env bash
-# Launch the built pspsps CD image in DuckStation, booted straight to the game.
+# Launch the built Zoomies CD image in DuckStation, booted straight to the game.
 #
 # Usage: ./scripts/run-duckstation.sh [path/to/image.cue]
-#   Defaults to ./pspsps.cue. Build it first with ./scripts/make-cd-image.sh.
+#   Defaults to ./Zoomies.cue. Build it first with ./scripts/make-cd-image.sh.
 #   Override the emulator with DUCKSTATION=/path/to/DuckStation.AppImage.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
 DUCKSTATION="${DUCKSTATION:-$HOME/.local/bin/DuckStation-x64.AppImage}"
-CUE="${1:-$PWD/pspsps.cue}"
-LOG="${TMPDIR:-/tmp}/pspsps-duckstation.log"
+CUE="${1:-$PWD/Zoomies.cue}"
+LOG="${TMPDIR:-/tmp}/zoomies-duckstation.log"
+
+migrate_memory_card_copy() {
+    local old_path="$1"
+    local new_path="$2"
+
+    if [[ -f "$old_path" && ! -e "$new_path" ]]; then
+        cp -p -- "$old_path" "$new_path"
+        echo "Copied legacy DuckStation memory card to: $new_path"
+    fi
+}
 
 if [ ! -x "$DUCKSTATION" ]; then
     echo "ERROR: DuckStation not found/executable at $DUCKSTATION (set DUCKSTATION=...)." >&2
@@ -19,6 +29,20 @@ fi
 if [ ! -f "$CUE" ]; then
     echo "ERROR: CD image '$CUE' not found; run ./scripts/make-cd-image.sh first." >&2
     exit 1
+fi
+
+# DuckStation's per-title and per-serial card modes key their host-side files
+# from the disc identity. Keep the old card untouched and seed the new identity
+# only when it does not already have a card.
+DUCKSTATION_DATA_DIR="${DUCKSTATION_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/duckstation}"
+DUCKSTATION_MEMCARD_DIR="${DUCKSTATION_MEMCARD_DIR:-$DUCKSTATION_DATA_DIR/memcards}"
+if [[ -d "$DUCKSTATION_MEMCARD_DIR" ]]; then
+    migrate_memory_card_copy \
+        "$DUCKSTATION_MEMCARD_DIR/pspsps_1.mcd" \
+        "$DUCKSTATION_MEMCARD_DIR/Zoomies_1.mcd"
+    migrate_memory_card_copy \
+        "$DUCKSTATION_MEMCARD_DIR/PSPSPSEXE_1.mcd" \
+        "$DUCKSTATION_MEMCARD_DIR/ZOOM-00001_1.mcd"
 fi
 
 # Kill stale instances first. Two live DuckStations don't just leave the

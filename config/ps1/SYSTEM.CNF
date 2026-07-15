@@ -1,5 +1,4 @@
-BOOT = cdrom:\PSPSPS.EXE;1
+BOOT = cdrom:\ZOOM_000.01;1
 TCB = 4
 EVENT = 16
 STACK = 801FFF00
-

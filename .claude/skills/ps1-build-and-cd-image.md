@@ -51,8 +51,8 @@ Expected first outputs:
 - `build-ps1/pspsps.elf`
 - `build-ps1/pspsps.exe`
 - `build-ps1/pspsps.map`
-- `pspsps.bin`
-- `pspsps.cue`
+- `Zoomies.bin`
+- `Zoomies.cue`
 
 ## Emulator Rule
 
@@ -77,4 +77,3 @@ When CD image generation fails:
 - Check `cd_layout.xml` source paths.
 - Check uppercase names and path separators.
 - Check that `mkpsxiso` is being run from the Docker image.
-

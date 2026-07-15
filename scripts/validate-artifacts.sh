@@ -119,8 +119,8 @@ PY
 }
 
 require_file build-ps1/pspsps.exe
-require_file pspsps.bin
-require_file pspsps.cue
+require_file Zoomies.bin
+require_file Zoomies.cue
 require_file build-assets/COMMON.P2D
 require_file build-assets/LEVEL001.P2D
 require_file build-assets/music/xa/ZOOMIES.XA
@@ -194,13 +194,60 @@ require_file config/ps1/zoomies_xa_expected.sha256
 require_file config/ps1/zoomies_xa_disc_expected.sha256
 require_file config/ps1/scamper_asset_sources.sha256
 
-require_text "PSPSPS.EXE" config/ps1/SYSTEM.CNF
-require_text "PSPSPS.EXE" config/ps1/cd_layout.xml
+require_text 'BOOT = cdrom:\\ZOOM_000[.]01;1' config/ps1/SYSTEM.CNF
+require_text 'image_name="Zoomies[.]bin" cue_sheet="Zoomies[.]cue"' config/ps1/cd_layout.xml
+require_text 'application="ZOOMIES"' config/ps1/cd_layout.xml
+require_text 'volume="ZOOMIES"' config/ps1/cd_layout.xml
+require_text 'publisher="ZOOMIES"' config/ps1/cd_layout.xml
+require_text 'name="ZOOM_000[.]01"' config/ps1/cd_layout.xml
 require_text "COMMON.P2D" config/ps1/cd_layout.xml
 require_text "LEVEL001.P2D" config/ps1/cd_layout.xml
 require_text "ZOOMIES.XA" config/ps1/cd_layout.xml
-require_text "TRACK 01 MODE2/2352" pspsps.cue
-reject_text "TRACK 02 AUDIO" pspsps.cue
+require_text 'FILE "Zoomies[.]bin" BINARY' Zoomies.cue
+require_text "TRACK 01 MODE2/2352" Zoomies.cue
+reject_text "TRACK 02 AUDIO" Zoomies.cue
+require_text '#define P3_MC_FILENAME "BAZOOM-00001ZOOMIES"' src/ps1/p3_ps1_storage.c
+require_text '#define P3_MC_LEGACY_FILENAME "BASLUS-00000PSP3"' src/ps1/p3_ps1_storage.c
+require_text 'loaded legacy; save to migrate' src/ps1/p3_ps1_storage.c
+python3 - <<'PY'
+from pathlib import Path
+import re
+import xml.etree.ElementTree as ET
+
+system_cnf = Path("config/ps1/SYSTEM.CNF").read_text(encoding="ascii")
+boot = re.search(r"^BOOT\s*=\s*cdrom:\\([^;]+);1\s*$", system_cnf, re.MULTILINE)
+if boot is None:
+    raise SystemExit("SYSTEM.CNF has no parseable PS1 boot executable")
+boot_name = boot.group(1)
+serial = boot_name.replace(".", "").replace("_", "-").upper()
+if boot_name != "ZOOM_000.01" or serial != "ZOOM-00001":
+    raise SystemExit(f"unexpected boot identity: executable={boot_name!r} serial={serial!r}")
+
+root = ET.parse("config/ps1/cd_layout.xml").getroot()
+if root.attrib != {"image_name": "Zoomies.bin", "cue_sheet": "Zoomies.cue"}:
+    raise SystemExit(f"unexpected CD artifact names: {root.attrib!r}")
+identifiers = root.find("./track/identifiers")
+if identifiers is None:
+    raise SystemExit("cd_layout.xml has no identifiers")
+for field in ("application", "volume", "publisher"):
+    if identifiers.attrib.get(field) != "ZOOMIES":
+        raise SystemExit(f"ISO {field} is not ZOOMIES")
+disc_files = {node.attrib.get("name"): node.attrib.get("source") for node in root.findall("./track/directory_tree/file")}
+if disc_files.get(boot_name) != "../../build-ps1/pspsps.exe":
+    raise SystemExit(f"boot executable is not packed from the PS1 build: {disc_files!r}")
+
+storage_source = Path("src/ps1/p3_ps1_storage.c").read_text(encoding="ascii")
+filenames = dict(re.findall(r'^#define (P3_MC_(?:LEGACY_)?FILENAME) "([^"]+)"$', storage_source, re.MULTILINE))
+expected = {
+    "P3_MC_FILENAME": "BAZOOM-00001ZOOMIES",
+    "P3_MC_LEGACY_FILENAME": "BASLUS-00000PSP3",
+}
+if filenames != expected:
+    raise SystemExit(f"unexpected memory-card identities: {filenames!r}")
+if any(len(value) > 20 for value in filenames.values()):
+    raise SystemExit(f"memory-card filename exceeds the PS1 20-byte limit: {filenames!r}")
+print(f"disc identity: executable={boot_name} serial={serial} title=ZOOMIES")
+PY
 require_text 'P3_EMBEDDED_PAD_SCRIPT.*= "";' src/ps1/p3_padscript_embedded.h
 require_text "P3RS_TAKEOVER_DURATION 45u" src/core/p3_runner_shell.h
 require_text "upload_resident_presentation_assets" src/ps1/p3_ps1_renderer.c
@@ -517,8 +564,8 @@ trap cleanup_disc_verify EXIT
     -v "$disc_verify_dir":/verify \
     --entrypoint dumpsxiso \
     "$image" \
-    -x /verify /project/pspsps.bin >/dev/null
-require_same build-ps1/pspsps.exe "$disc_verify_dir/PSPSPS.EXE"
+    -x /verify /project/Zoomies.bin >/dev/null
+require_same build-ps1/pspsps.exe "$disc_verify_dir/ZOOM_000.01"
 require_same build-assets/COMMON.P2D "$disc_verify_dir/COMMON.P2D"
 require_same build-assets/LEVEL001.P2D "$disc_verify_dir/LEVEL001.P2D"
 python3 - build-assets/music/xa/ZOOMIES.XA "$disc_verify_dir/ZOOMIES.XA" <<'PY'
@@ -577,4 +624,4 @@ EOF
 fi
 
 echo "artifact validation ok"
-ls -lh build-ps1/pspsps.exe pspsps.bin pspsps.cue
+ls -lh build-ps1/pspsps.exe Zoomies.bin Zoomies.cue

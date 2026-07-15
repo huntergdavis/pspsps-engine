@@ -1,11 +1,18 @@
 # PS1 config layout
 
-Planned PS1 config files:
+PS1 disc configuration:
 
 - `SYSTEM.CNF`
 - `cd_layout.xml`
-- emulator smoke-test config snippets
+- `PADSCRIPT.TXT` for explicitly enabled capture/regression harness runs
 
-These are intentionally not added yet. Milestone 1 owns the first bootable
-configuration.
+The disc boots `ZOOM_000.01`, which DuckStation normalizes to serial
+`ZOOM-00001`. The ISO application, volume, and publisher identifiers are
+`ZOOMIES`; `mkpsxiso` writes `Zoomies.bin` and `Zoomies.cue` at the repository
+root.
 
+New memory-card blocks use `BAZOOM-00001ZOOMIES`. The PS1 backend still reads
+the legacy `BASLUS-00000PSP3` block and changes its directory identity only
+after the player explicitly saves successfully. `run-duckstation.sh` likewise
+copies legacy per-title/per-serial host card files when the corresponding new
+card does not exist, leaving the originals untouched.

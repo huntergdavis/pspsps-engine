@@ -37,8 +37,8 @@ done
 gh auth status >/dev/null 2>&1 || die "gh is not authenticated"
 
 cd "$PROJECT_DIR"
-[[ -f pspsps.bin ]] || die "missing pspsps.bin; build and validate first"
-[[ -f pspsps.cue ]] || die "missing pspsps.cue; build and validate first"
+[[ -f Zoomies.bin ]] || die "missing Zoomies.bin; build and validate first"
+[[ -f Zoomies.cue ]] || die "missing Zoomies.cue; build and validate first"
 if [[ -z "$TAG_NAME" ]]; then
     [[ -f VERSION ]] || die "missing VERSION"
     TAG_NAME="v$(tr -d '[:space:]' < VERSION)-ps1"
@@ -53,11 +53,11 @@ fi
 
 STAGING_DIR="$(mktemp -d "${TMPDIR:-/tmp}/zoomies-public.XXXXXX")"
 trap 'rm -rf "$STAGING_DIR"' EXIT
-cp pspsps.bin pspsps.cue "$STAGING_DIR/"
+cp Zoomies.bin Zoomies.cue "$STAGING_DIR/"
 (
     cd "$STAGING_DIR"
-    sha256sum pspsps.bin pspsps.cue > SHA256SUMS.txt
-    zip -9 zoomies-ps1.zip pspsps.bin pspsps.cue SHA256SUMS.txt
+    sha256sum Zoomies.bin Zoomies.cue > SHA256SUMS.txt
+    zip -9 zoomies-ps1.zip Zoomies.bin Zoomies.cue SHA256SUMS.txt
 )
 
 if [[ -z "$NOTES_FILE" ]]; then
@@ -67,7 +67,7 @@ if [[ -z "$NOTES_FILE" ]]; then
         cat <<'EOF'
 Run across the rooftops as Munchii through four eras of graphics and music.
 
-Download `zoomies-ps1.zip`, or download `pspsps.bin` and `pspsps.cue`
+Download `zoomies-ps1.zip`, or download `Zoomies.bin` and `Zoomies.cue`
 separately and keep them in the same directory.
 
 A PlayStation BIOS is not included.
@@ -76,8 +76,8 @@ EOF
 fi
 
 ASSETS=(
-    "$STAGING_DIR/pspsps.bin"
-    "$STAGING_DIR/pspsps.cue"
+    "$STAGING_DIR/Zoomies.bin"
+    "$STAGING_DIR/Zoomies.cue"
     "$STAGING_DIR/SHA256SUMS.txt"
     "$STAGING_DIR/zoomies-ps1.zip"
 )
@@ -94,7 +94,7 @@ else
         --title "Zoomies $TAG_NAME" --notes-file "$NOTES_FILE"
 fi
 
-EXPECTED=(pspsps.bin pspsps.cue SHA256SUMS.txt zoomies-ps1.zip)
+EXPECTED=(Zoomies.bin Zoomies.cue SHA256SUMS.txt zoomies-ps1.zip)
 PUBLISHED="$(gh release view "$TAG_NAME" --repo "$PUBLIC_REPO" \
     --json assets --jq '.assets[].name')"
 for asset in "${EXPECTED[@]}"; do

@@ -68,7 +68,7 @@ audition interactively:
 ./scripts/run-duckstation.sh
 ```
 
-That script defaults to `./pspsps.cue`.
+That script defaults to `./Zoomies.cue`.
 
 ## Known Prototype Limits
 
