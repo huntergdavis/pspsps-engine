@@ -125,6 +125,7 @@ static int insert_score(P3RunnerShell *s, P3RunDifficulty d, uint32_t score)
 
 static void start_run(P3RunnerShell *s)
 {
+    s->rainbow_outline_ticks = 0u;
     s->takeover_kind = P3_RENDER_EFFECT_NONE;
     s->takeover_age = 0u;
     s->takeover_style = 0u;
@@ -154,6 +155,11 @@ static void begin_takeover(P3RunnerShell *s, P3RenderEffectKind kind, uint8_t fi
     s->takeover_kind = (uint8_t)kind;
     s->takeover_age = 0u;
     s->takeover_style = (uint8_t)(fidelity - 1u);
+    if (kind == P3_RENDER_EFFECT_GOOD_BOY) {
+        s->rainbow_outline_ticks = P3RS_RAINBOW_OUTLINE_TAIL;
+    } else if (kind == P3_RENDER_EFFECT_OOPS) {
+        s->rainbow_outline_ticks = 0u;
+    }
 }
 
 static uint16_t munchii_outline_flags(const P3RunnerShell *s)
@@ -168,6 +174,18 @@ static uint16_t munchii_outline_flags(const P3RunnerShell *s)
     if (s->state == P3RS_PLAYING &&
             s->takeover_kind == P3_RENDER_EFFECT_OOPS) {
         return P3_RENDER_SPRITE_MUNCHII_OUTLINE_WHITE;
+    }
+    if ((s->state == P3RS_PLAYING || s->state == P3RS_PAUSED) &&
+            s->runner.outcome == P3_RUN_RUNNING &&
+            s->rainbow_outline_ticks > 0u) {
+        uint16_t elapsed = (uint16_t)(
+            P3RS_TAKEOVER_DURATION +
+            (P3RS_RAINBOW_OUTLINE_TAIL - s->rainbow_outline_ticks)
+        );
+        uint16_t phase = (uint16_t)((elapsed >> 1u) & 7u);
+        return (uint16_t)(P3_RENDER_SPRITE_MUNCHII_OUTLINE_RAINBOW |
+                          (phase <<
+                           P3_RENDER_SPRITE_MUNCHII_OUTLINE_PHASE_SHIFT));
     }
     if ((s->state == P3RS_PLAYING || s->state == P3RS_PAUSED) &&
             s->runner.outcome == P3_RUN_RUNNING && s->runner.invuln > 0u) {
@@ -270,6 +288,10 @@ void p3_runner_shell_step(P3RunnerShell *s, const P3Input *input)
         break;
 
     case P3RS_PLAYING:
+        if (s->takeover_kind == P3_RENDER_EFFECT_NONE &&
+                s->rainbow_outline_ticks > 0u) {
+            s->rainbow_outline_ticks--;
+        }
         /* A takeover is true hit-stop: ignore all input and do not step any
          * runner-owned state. The shell/music/render clocks continue. Age 0 is
          * drawn on the triggering field, then the remaining ages are frozen. */

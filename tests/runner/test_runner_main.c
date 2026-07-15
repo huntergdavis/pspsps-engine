@@ -1030,15 +1030,86 @@ static void test_shell_takeovers(void)
     }
     EXPECT_TRUE(sh.takeover_kind == P3_RENDER_EFFECT_NONE);
     EXPECT_TRUE(sh.runner.invuln == 8u);
+    EXPECT_TRUE(sh.rainbow_outline_ticks == P3RS_RAINBOW_OUTLINE_TAIL);
+
+    /* The card clears into ten active seconds of rainbow, continuing at the
+     * next logical phase. It overrides residual hit grace and the manual white
+     * toggle, but freezes while paused. */
+    sh.runner.course.obstacle_count = 0u;
+    sh.runner.course.treat_count = 0u;
+    sh.runner.course.bird_count = 0u;
+    sh.munchii_outline_enabled = 1u;
+    p3_runner_shell_build_render_list(&sh, &render, 77u);
+    {
+        uint16_t flags = expect_munchii_outline(
+            &render, P3_RENDER_SPRITE_MUNCHII_OUTLINE_RAINBOW
+        );
+        uint16_t expected_phase = (uint16_t)(
+            (P3RS_TAKEOVER_DURATION >> 1u) & 7u
+        );
+        EXPECT_TRUE((flags & P3_RENDER_SPRITE_MUNCHII_OUTLINE_PHASE_MASK) ==
+                    (uint16_t)(expected_phase <<
+                        P3_RENDER_SPRITE_MUNCHII_OUTLINE_PHASE_SHIFT));
+    }
+    sh.munchii_outline_enabled = 0u;
+    sh.state = P3RS_PAUSED;
+    for (age = 0; age < 120; age++) {
+        p3_runner_shell_step(&sh, &in);
+    }
+    EXPECT_TRUE(sh.rainbow_outline_ticks == P3RS_RAINBOW_OUTLINE_TAIL);
     p3_runner_shell_build_render_list(&sh, &render, 77u);
     expect_munchii_outline(
-        &render, P3_RENDER_SPRITE_MUNCHII_OUTLINE_WHITE
+        &render, P3_RENDER_SPRITE_MUNCHII_OUTLINE_RAINBOW
     );
-    sh.runner.invuln = 0u;
+    sh.state = P3RS_PLAYING;
+
+    for (age = 0; age < (int)P3RS_RAINBOW_OUTLINE_TAIL; age++) {
+        uint16_t flags;
+        uint16_t expected_phase = (uint16_t)(
+            ((P3RS_TAKEOVER_DURATION + (uint16_t)age) >> 1u) & 7u
+        );
+        EXPECT_TRUE(sh.rainbow_outline_ticks ==
+                    (uint16_t)(P3RS_RAINBOW_OUTLINE_TAIL - age));
+        p3_runner_shell_build_render_list(&sh, &render, 77u);
+        flags = expect_munchii_outline(
+            &render, P3_RENDER_SPRITE_MUNCHII_OUTLINE_RAINBOW
+        );
+        EXPECT_TRUE((flags & P3_RENDER_SPRITE_MUNCHII_OUTLINE_PHASE_MASK) ==
+                    (uint16_t)(expected_phase <<
+                        P3_RENDER_SPRITE_MUNCHII_OUTLINE_PHASE_SHIFT));
+        p3_runner_shell_step(&sh, &in);
+    }
+    EXPECT_TRUE(sh.rainbow_outline_ticks == 0u);
+    EXPECT_TRUE(sh.runner.invuln == 0u);
     p3_runner_shell_build_render_list(&sh, &render, 77u);
     expect_munchii_outline(
         &render, P3_RENDER_SPRITE_MUNCHII_OUTLINE_NONE
     );
+
+    /* A later hit immediately cancels celebration and restores white impact
+     * feedback. Restarting a run also clears any unfinished rainbow tail. */
+    shell_place_heal(&sh, 2u);
+    p3_runner_shell_step(&sh, &in);
+    EXPECT_TRUE(sh.rainbow_outline_ticks == P3RS_RAINBOW_OUTLINE_TAIL);
+    sh.takeover_kind = P3_RENDER_EFFECT_NONE;
+    sh.takeover_age = 0u;
+    shell_place_hit(&sh, 3u, 1);
+    p3_runner_shell_step(&sh, &in);
+    EXPECT_TRUE(sh.takeover_kind == P3_RENDER_EFFECT_OOPS);
+    EXPECT_TRUE(sh.rainbow_outline_ticks == 0u);
+    p3_runner_shell_build_render_list(&sh, &render, 77u);
+    expect_munchii_outline(
+        &render, P3_RENDER_SPRITE_MUNCHII_OUTLINE_WHITE
+    );
+    sh.takeover_kind = P3_RENDER_EFFECT_NONE;
+    sh.rainbow_outline_ticks = 42u;
+    sh.state = P3RS_PAUSED;
+    sh.pause_index = 1u;
+    shell_input(&in, P3_BUTTON_CROSS);
+    p3_runner_shell_step(&sh, &in);
+    EXPECT_TRUE(sh.state == P3RS_PLAYING);
+    EXPECT_TRUE(sh.rainbow_outline_ticks == 0u);
+    shell_input(&in, 0u);
 
     /* Practice adds one clamped item at each boundary so the remaining source
      * era cards are visible without changing fidelity. */
