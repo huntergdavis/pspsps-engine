@@ -39,6 +39,7 @@ gh auth status >/dev/null 2>&1 || die "gh is not authenticated"
 cd "$PROJECT_DIR"
 [[ -f Zoomies.bin ]] || die "missing Zoomies.bin; build and validate first"
 [[ -f Zoomies.cue ]] || die "missing Zoomies.cue; build and validate first"
+[[ -f assets/branding/Zoomies-cover.png ]] || die "missing Zoomies cover art"
 if [[ -z "$TAG_NAME" ]]; then
     [[ -f VERSION ]] || die "missing VERSION"
     TAG_NAME="v$(tr -d '[:space:]' < VERSION)-ps1"
@@ -54,10 +55,11 @@ fi
 STAGING_DIR="$(mktemp -d "${TMPDIR:-/tmp}/zoomies-public.XXXXXX")"
 trap 'rm -rf "$STAGING_DIR"' EXIT
 cp Zoomies.bin Zoomies.cue "$STAGING_DIR/"
+cp assets/branding/Zoomies-cover.png "$STAGING_DIR/"
 (
     cd "$STAGING_DIR"
-    sha256sum Zoomies.bin Zoomies.cue > SHA256SUMS.txt
-    zip -9 zoomies-ps1.zip Zoomies.bin Zoomies.cue SHA256SUMS.txt
+    sha256sum Zoomies.bin Zoomies.cue Zoomies-cover.png > SHA256SUMS.txt
+    zip -9 zoomies-ps1.zip Zoomies.bin Zoomies.cue Zoomies-cover.png SHA256SUMS.txt
 )
 
 if [[ -z "$NOTES_FILE" ]]; then
@@ -70,6 +72,9 @@ Run across the rooftops as Munchii through four eras of graphics and music.
 Download `zoomies-ps1.zip`, or download `Zoomies.bin` and `Zoomies.cue`
 separately and keep them in the same directory.
 
+`Zoomies-cover.png` is included for emulator libraries. DuckStation keys this
+game by serial `ZOOM-00001`.
+
 A PlayStation BIOS is not included.
 EOF
     } > "$NOTES_FILE"
@@ -78,6 +83,7 @@ fi
 ASSETS=(
     "$STAGING_DIR/Zoomies.bin"
     "$STAGING_DIR/Zoomies.cue"
+    "$STAGING_DIR/Zoomies-cover.png"
     "$STAGING_DIR/SHA256SUMS.txt"
     "$STAGING_DIR/zoomies-ps1.zip"
 )
@@ -94,7 +100,7 @@ else
         --title "Zoomies $TAG_NAME" --notes-file "$NOTES_FILE"
 fi
 
-EXPECTED=(Zoomies.bin Zoomies.cue SHA256SUMS.txt zoomies-ps1.zip)
+EXPECTED=(Zoomies.bin Zoomies.cue Zoomies-cover.png SHA256SUMS.txt zoomies-ps1.zip)
 PUBLISHED="$(gh release view "$TAG_NAME" --repo "$PUBLIC_REPO" \
     --json assets --jq '.assets[].name')"
 for asset in "${EXPECTED[@]}"; do

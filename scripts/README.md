@@ -10,6 +10,8 @@ Primary scripts:
 - `validate-artifacts.sh`
 - `run-duckstation.sh` — boot the built `Zoomies.cue` in DuckStation (kills stale
   instances, `setsid` + `-fastboot -fullscreen -batch`, verifies it stays up)
+- `install-duckstation-cover.sh` — install the serial-keyed Zoomies cover once,
+  without overwriting custom DuckStation artwork
 - `run-pixel-review.sh` — open a fidelity-tier bezel in the reusable pixel-mask editor
 - `run-emulator-smoke.sh` later/manual only
 - `build-all.sh`

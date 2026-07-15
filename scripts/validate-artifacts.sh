@@ -121,6 +121,8 @@ PY
 require_file build-ps1/pspsps.exe
 require_file Zoomies.bin
 require_file Zoomies.cue
+require_file assets/branding/Zoomies-cover.png
+require_file scripts/install-duckstation-cover.sh
 require_file build-assets/COMMON.P2D
 require_file build-assets/LEVEL001.P2D
 require_file build-assets/music/xa/ZOOMIES.XA
@@ -202,6 +204,7 @@ require_text 'publisher="ZOOMIES"' config/ps1/cd_layout.xml
 require_text 'name="ZOOM_000[.]01"' config/ps1/cd_layout.xml
 require_text "COMMON.P2D" config/ps1/cd_layout.xml
 require_text "LEVEL001.P2D" config/ps1/cd_layout.xml
+require_text 'name="COVER[.]PNG"' config/ps1/cd_layout.xml
 require_text "ZOOMIES.XA" config/ps1/cd_layout.xml
 require_text 'FILE "Zoomies[.]bin" BINARY' Zoomies.cue
 require_text "TRACK 01 MODE2/2352" Zoomies.cue
@@ -235,6 +238,16 @@ for field in ("application", "volume", "publisher"):
 disc_files = {node.attrib.get("name"): node.attrib.get("source") for node in root.findall("./track/directory_tree/file")}
 if disc_files.get(boot_name) != "../../build-ps1/pspsps.exe":
     raise SystemExit(f"boot executable is not packed from the PS1 build: {disc_files!r}")
+if disc_files.get("COVER.PNG") != "../../assets/branding/Zoomies-cover.png":
+    raise SystemExit(f"cover art is not packed from the branding asset: {disc_files!r}")
+
+cover = Path("assets/branding/Zoomies-cover.png").read_bytes()
+if cover[:8] != b"\x89PNG\r\n\x1a\n" or len(cover) < 24:
+    raise SystemExit("Zoomies cover is not a valid PNG container")
+width = int.from_bytes(cover[16:20], "big")
+height = int.from_bytes(cover[20:24], "big")
+if width < 640 or height < 320:
+    raise SystemExit(f"Zoomies cover is not high-resolution: {width}x{height}")
 
 storage_source = Path("src/ps1/p3_ps1_storage.c").read_text(encoding="ascii")
 filenames = dict(re.findall(r'^#define (P3_MC_(?:LEGACY_)?FILENAME) "([^"]+)"$', storage_source, re.MULTILINE))
@@ -568,6 +581,7 @@ trap cleanup_disc_verify EXIT
 require_same build-ps1/pspsps.exe "$disc_verify_dir/ZOOM_000.01"
 require_same build-assets/COMMON.P2D "$disc_verify_dir/COMMON.P2D"
 require_same build-assets/LEVEL001.P2D "$disc_verify_dir/LEVEL001.P2D"
+require_same assets/branding/Zoomies-cover.png "$disc_verify_dir/COVER.PNG"
 python3 - build-assets/music/xa/ZOOMIES.XA "$disc_verify_dir/ZOOMIES.XA" <<'PY'
 from pathlib import Path
 import sys

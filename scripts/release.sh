@@ -353,9 +353,11 @@ STAGING_DIR="$RELEASE_DIR/$TAG_NAME"
 rm -rf "$STAGING_DIR"
 mkdir -p "$STAGING_DIR" docs/releases
 cp Zoomies.bin Zoomies.cue "$STAGING_DIR/"
-(cd "$STAGING_DIR" && sha256sum Zoomies.bin Zoomies.cue > SHA256SUMS.txt)
+cp assets/branding/Zoomies-cover.png "$STAGING_DIR/"
+(cd "$STAGING_DIR" && sha256sum Zoomies.bin Zoomies.cue Zoomies-cover.png > SHA256SUMS.txt)
 SHA256_BIN="$(sha256sum "$STAGING_DIR/Zoomies.bin" | awk '{print $1}')"
 SHA256_CUE="$(sha256sum "$STAGING_DIR/Zoomies.cue" | awk '{print $1}')"
+SHA256_COVER="$(sha256sum "$STAGING_DIR/Zoomies-cover.png" | awk '{print $1}')"
 SHA256_EXE="$(sha256sum build-ps1/pspsps.exe | awk '{print $1}')"
 RELEASE_DATE="$(date +%F)"
 
@@ -384,12 +386,16 @@ RELEASE_DATE="$(date +%F)"
 
 Download both \`Zoomies.bin\` and \`Zoomies.cue\`, keep them together in the
 same directory, and open \`Zoomies.cue\` in DuckStation or another PS1 emulator.
+\`Zoomies-cover.png\` is also stored on the disc as \`COVER.PNG\`; DuckStation
+users can place it in their cover directory under the serial \`ZOOM-00001\`.
 
 ## SHA-256
 
 \`Zoomies.bin\`: \`$SHA256_BIN\`
 
 \`Zoomies.cue\`: \`$SHA256_CUE\`
+
+\`Zoomies-cover.png\`: \`$SHA256_COVER\`
 
 ## Music credits
 
@@ -480,6 +486,7 @@ echo "=== Step 6: Publishing GitHub Release ==="
 RELEASE_ASSETS=(
     "$STAGING_DIR/Zoomies.bin"
     "$STAGING_DIR/Zoomies.cue"
+    "$STAGING_DIR/Zoomies-cover.png"
     "$STAGING_DIR/SHA256SUMS.txt"
     "$STAGING_DIR/BUILDINFO.txt"
 )
@@ -508,7 +515,7 @@ if ! gh release create "$TAG_NAME" "${RELEASE_ASSETS[@]}" \
     fi
 fi
 
-EXPECTED_ASSETS=(Zoomies.bin Zoomies.cue SHA256SUMS.txt BUILDINFO.txt)
+EXPECTED_ASSETS=(Zoomies.bin Zoomies.cue Zoomies-cover.png SHA256SUMS.txt BUILDINFO.txt)
 PUBLISHED_ASSETS="$(gh release view "$TAG_NAME" --repo "$GH_REPO" \
     --json assets --jq '.assets[].name')"
 MISSING_ASSET=0

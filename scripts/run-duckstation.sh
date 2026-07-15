@@ -31,6 +31,13 @@ if [ ! -f "$CUE" ]; then
     exit 1
 fi
 
+# Native PS1 CD images have no discoverable high-resolution cover metadata.
+# Seed DuckStation's serial-keyed external cover once, without replacing art
+# the player may already have chosen.
+if ! ./scripts/install-duckstation-cover.sh; then
+    echo "WARNING: could not install the optional DuckStation cover." >&2
+fi
+
 # DuckStation's per-title and per-serial card modes key their host-side files
 # from the disc identity. Keep the old card untouched and seed the new identity
 # only when it does not already have a card.
