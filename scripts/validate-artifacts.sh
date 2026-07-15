@@ -136,6 +136,13 @@ require_file build-assets/music/masters/gfx_level_4_modern__jump_slide_race.wav
 require_file build-assets/p2d_bundles_manifest.json
 require_file build-assets/ps1_resident_sfx_manifest.json
 require_file assets/raw/audio/resident_sfx.json
+require_file assets/raw/audio/sfx/MASTERING.tsv
+require_file config/ps1/zoomies_sfx_sources.sha256
+require_file config/ps1/zoomies_sfx_masters.sha256
+require_file docs/SOUND_EFFECTS_CREDITS.md
+require_file research/audio/sfx/SOURCES.tsv
+require_file research/audio/sfx/ATTRIBUTION.md
+require_file scripts/prepare-zoomies-sfx.sh
 require_file src/ps1/generated/p3_ps1_sprite_assets.c
 require_file src/ps1/generated/p3_ps1_sprite_assets.h
 require_file src/ps1/generated/p3_ps1_audio_bank.c
@@ -406,10 +413,14 @@ if [ -f build-ps1/pspsps.map ]; then
     require_text "p3_ps1_audio_init" build-ps1/pspsps.map
     require_text "p3_ps1_audio_upload" build-ps1/pspsps.map
     require_text "p3_ps1_audio_play_list" build-ps1/pspsps.map
+    require_text "p3_ps1_audio_play_slot" build-ps1/pspsps.map
     require_text "p3_ps1_audio_resident_bank" build-ps1/pspsps.map
     require_text "p3_ps1_audio_sample_ui_move" build-ps1/pspsps.map
-    require_text "p3_ps1_audio_sample_oops_modern" build-ps1/pspsps.map
-    require_text "p3_ps1_audio_sample_good_boy_modern" build-ps1/pspsps.map
+    for event in \
+        oops_1950s oops_1980s oops_2000s oops_modern \
+        good_boy_1950s good_boy_1980s good_boy_2000s good_boy_modern; do
+        require_text "p3_ps1_audio_sample_${event}" build-ps1/pspsps.map
+    done
     reject_text "p3_ps1_audio_stream" build-ps1/pspsps.map
     reject_text "p3_ps1_audio_load_from_cd" build-ps1/pspsps.map
     reject_text "p3_ps1_sprite_atlas_words" build-ps1/pspsps.map

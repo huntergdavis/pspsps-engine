@@ -186,13 +186,22 @@ PY
 )"
 SOUNDTRACK_ARCHIVE_REL="research/audio/decade_soundtrack"
 SOUNDTRACK_SOURCE_DIR="$PROJECT_DIR/$SOUNDTRACK_ARCHIVE_REL/sources"
+SFX_ARCHIVE_REL="research/audio/sfx"
+SFX_SOURCE_DIR="$PROJECT_DIR/$SFX_ARCHIVE_REL/sources"
+SFX_MASTER_DIR="$PROJECT_DIR/assets/raw/audio/sfx/mastered"
 [[ -d "$SCAMPER_ROOT" ]] || die "missing asset source tree: $SCAMPER_ROOT"
 [[ -d "$SOUNDTRACK_SOURCE_DIR" ]] || die "missing Zoomies soundtrack sources: $SOUNDTRACK_SOURCE_DIR"
+[[ -d "$SFX_SOURCE_DIR" ]] || die "missing Zoomies SFX sources: $SFX_SOURCE_DIR"
+[[ -d "$SFX_MASTER_DIR" ]] || die "missing Zoomies SFX masters: $SFX_MASTER_DIR"
 
 (cd "$SCAMPER_ROOT" && sha256sum --check "$PROJECT_DIR/config/ps1/scamper_asset_sources.sha256") \
     || die "Scamper asset sources do not match their approved hashes"
 (cd "$SOUNDTRACK_SOURCE_DIR" && sha256sum --check "$PROJECT_DIR/config/ps1/zoomies_soundtrack_sources.sha256") \
     || die "Zoomies soundtrack sources do not match their approved hashes"
+(cd "$SFX_SOURCE_DIR" && sha256sum --check "$PROJECT_DIR/config/ps1/zoomies_sfx_sources.sha256") \
+    || die "Zoomies SFX sources do not match their approved hashes"
+(cd "$SFX_MASTER_DIR" && sha256sum --check "$PROJECT_DIR/config/ps1/zoomies_sfx_masters.sha256") \
+    || die "Zoomies SFX masters do not match their approved hashes"
 ARCHIVE_METADATA=(
     .gitattributes
     "$SOUNDTRACK_ARCHIVE_REL/README.md"
@@ -217,6 +226,42 @@ while IFS=$'\t' read -r source_rel expected_sha; do
     [[ "$(sha256sum "$source_path" | awk '{print $1}')" = "$expected_sha" ]] \
         || die "soundtrack research source hash mismatch: $source_path"
 done < <(awk -F '\t' 'NR > 1 { print $2 "\t" $8 }' "$SOUNDTRACK_ARCHIVE_REL/SOURCES.tsv")
+SFX_ARCHIVE_METADATA=(
+    "$SFX_ARCHIVE_REL/README.md"
+    "$SFX_ARCHIVE_REL/ATTRIBUTION.md"
+    "$SFX_ARCHIVE_REL/SOURCES.tsv"
+    "$SFX_ARCHIVE_REL/licenses/Kenney-Digital-Audio-License.txt"
+    "$SFX_ARCHIVE_REL/licenses/Kenney-Impact-Sounds-License.txt"
+    "$SFX_ARCHIVE_REL/licenses/Kenney-Interface-Sounds-License.txt"
+    "$SFX_ARCHIVE_REL/licenses/Kenney-Music-Jingles-License.txt"
+    docs/SOUND_EFFECTS_CREDITS.md
+)
+for archive_path in "${SFX_ARCHIVE_METADATA[@]}"; do
+    git ls-files --error-unmatch -- "$archive_path" >/dev/null 2>&1 \
+        || die "SFX archive metadata is not tracked: $archive_path"
+done
+while IFS=$'\t' read -r source_rel expected_sha; do
+    source_path="$SFX_ARCHIVE_REL/$source_rel"
+    git ls-files --error-unmatch -- "$source_path" >/dev/null 2>&1 \
+        || die "SFX research source is not tracked: $source_path"
+    [[ "$(git check-attr filter -- "$source_path")" = "$source_path: filter: lfs" ]] \
+        || die "SFX research source is not tracked by Git LFS: $source_path"
+    git cat-file -p "HEAD:$source_path" | grep -Fqx 'version https://git-lfs.github.com/spec/v1' \
+        || die "SFX research source is not stored as an LFS pointer in HEAD: $source_path"
+    [[ "$(sha256sum "$source_path" | awk '{print $1}')" = "$expected_sha" ]] \
+        || die "SFX research source hash mismatch: $source_path"
+done < <(awk -F '\t' 'NR > 1 { print $4 "\t" $10 }' "$SFX_ARCHIVE_REL/SOURCES.tsv")
+while read -r expected_sha master_name; do
+    master_path="assets/raw/audio/sfx/mastered/$master_name"
+    git ls-files --error-unmatch -- "$master_path" >/dev/null 2>&1 \
+        || die "SFX master is not tracked: $master_path"
+    [[ "$(git check-attr filter -- "$master_path")" = "$master_path: filter: lfs" ]] \
+        || die "SFX master is not tracked by Git LFS: $master_path"
+    git cat-file -p "HEAD:$master_path" | grep -Fqx 'version https://git-lfs.github.com/spec/v1' \
+        || die "SFX master is not stored as an LFS pointer in HEAD: $master_path"
+    [[ "$(sha256sum "$master_path" | awk '{print $1}')" = "$expected_sha" ]] \
+        || die "SFX master hash mismatch: $master_path"
+done < config/ps1/zoomies_sfx_masters.sha256
 git -c lfs.fetchexclude= lfs fsck --objects --pointers HEAD \
     || die "Git LFS objects failed integrity checks"
 SCAMPER_COMMIT="$(git -C "$SCAMPER_ROOT" rev-parse HEAD 2>/dev/null)" \
@@ -262,6 +307,7 @@ export PSPSPS_REBUILD_XA_TOOLS=0
 PSXAVENC_SHA256="$(sha256sum scratch/tools/psxavenc | awk '{print $1}')"
 XA_INTERLEAVER_SHA256="$(sha256sum scratch/tools/xa-interleaver | awk '{print $1}')"
 VGMSTREAM_SHA256="$(sha256sum scratch/tools/vgmstream-cli | awk '{print $1}')"
+./scripts/prepare-zoomies-sfx.sh --check
 
 ORIGINAL_HEAD="$(git rev-parse HEAD)"
 ROLLBACK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/pspsps-release.XXXXXX")"
@@ -401,6 +447,11 @@ users can place it in their cover directory under the serial \`ZOOM-00001\`.
 
 Recording provenance and rights notes are maintained in
 [\`docs/MUSIC_CREDITS.md\`](https://github.com/$GH_REPO/blob/$TAG_NAME/docs/MUSIC_CREDITS.md).
+
+## Sound effects credits
+
+Event-sound provenance, modifications, and CC0 source links are maintained in
+[\`docs/SOUND_EFFECTS_CREDITS.md\`](https://github.com/$GH_REPO/blob/$TAG_NAME/docs/SOUND_EFFECTS_CREDITS.md).
 EOF
 } > "$NOTES_PATH"
 cp "$NOTES_PATH" "$STAGING_DIR/RELEASE_NOTES.md"
@@ -450,6 +501,8 @@ git fetch --quiet origin "$CURRENT_BRANCH" "$RELEASE_MAIN_BRANCH"
 SCAMPER_SOURCE_MANIFEST_SHA256="$(sha256sum config/ps1/scamper_asset_sources.sha256 | awk '{print $1}')"
 XA_SOURCE_MANIFEST_SHA256="$(sha256sum config/ps1/zoomies_xa_sources.sha256 | awk '{print $1}')"
 SOUNDTRACK_SOURCE_MANIFEST_SHA256="$(sha256sum config/ps1/zoomies_soundtrack_sources.sha256 | awk '{print $1}')"
+SFX_SOURCE_MANIFEST_SHA256="$(sha256sum config/ps1/zoomies_sfx_sources.sha256 | awk '{print $1}')"
+SFX_MASTER_MANIFEST_SHA256="$(sha256sum config/ps1/zoomies_sfx_masters.sha256 | awk '{print $1}')"
 XA_EXPECTED_MANIFEST_SHA256="$(sha256sum config/ps1/zoomies_xa_expected.sha256 | awk '{print $1}')"
 XA_DISC_EXPECTED_MANIFEST_SHA256="$(sha256sum config/ps1/zoomies_xa_disc_expected.sha256 | awk '{print $1}')"
 cat > "$STAGING_DIR/BUILDINFO.txt" <<EOF
@@ -467,6 +520,8 @@ scamper_commit=$SCAMPER_COMMIT
 scamper_source_manifest_sha256=$SCAMPER_SOURCE_MANIFEST_SHA256
 xa_source_manifest_sha256=$XA_SOURCE_MANIFEST_SHA256
 soundtrack_source_manifest_sha256=$SOUNDTRACK_SOURCE_MANIFEST_SHA256
+sfx_source_manifest_sha256=$SFX_SOURCE_MANIFEST_SHA256
+sfx_master_manifest_sha256=$SFX_MASTER_MANIFEST_SHA256
 xa_expected_manifest_sha256=$XA_EXPECTED_MANIFEST_SHA256
 xa_disc_expected_manifest_sha256=$XA_DISC_EXPECTED_MANIFEST_SHA256
 psxavenc_ref=$PSPSPS_PSXAVENC_REF
