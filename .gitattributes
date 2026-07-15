@@ -3,6 +3,8 @@
 /research/audio/decade_soundtrack/sources/*.ogg filter=lfs diff=lfs merge=lfs -text
 /research/audio/decade_soundtrack/sources/*.wav filter=lfs diff=lfs merge=lfs -text
 /research/audio/decade_soundtrack/sources/*.zip filter=lfs diff=lfs merge=lfs -text
+/research/audio/sfx/sources/*.ogg filter=lfs diff=lfs merge=lfs -text
+/assets/raw/audio/sfx/mastered/*.wav filter=lfs diff=lfs merge=lfs -text
 /assets/raw/effects/**/*.png filter=lfs diff=lfs merge=lfs -text
 /assets/raw/gameplay-items/cleaned/*.png filter=lfs diff=lfs merge=lfs -text
 /assets/raw/gameplay-items/masters/*.png filter=lfs diff=lfs merge=lfs -text
