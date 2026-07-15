@@ -9,6 +9,7 @@
  * now (memory-card persistence is a later pass).
  */
 
+#include "p3_audio.h"
 #include "p3_input.h"
 #include "p3_render.h"
 #include "p3_runner.h"
@@ -49,6 +50,7 @@ typedef struct P3RunnerShell {
     uint8_t takeover_kind;  /* P3RenderEffectKind, or NONE */
     uint8_t takeover_age;   /* rendered ages 0..P3RS_TAKEOVER_DURATION-1 */
     uint8_t takeover_style; /* zero-based source/destination fidelity art */
+    P3AudioList audio;      /* transient events emitted by the latest step */
     uint32_t credits_scroll;  /* film-roll offset while on the credits screen */
     uint64_t seed;            /* advanced per endless run for variety */
     P3Runner runner;

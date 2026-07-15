@@ -52,6 +52,7 @@ int main(void)
             &music,
             p3_ps1_music_fidelity_for_shell_state(shell.state, shell.runner.fidelity)
         );
+        p3_ps1_audio_play_list(&audio, &shell.audio);
         p3_runner_shell_build_render_list(&shell, &render_list, renderer.frame_counter);
         p3_ps1_renderer_render(&renderer, &render_list);
     }

@@ -10,6 +10,7 @@
 #define SCREEN_W 320
 #define SCREEN_H 240
 #define TEXT_ADVANCE 8   /* matches the PS1 renderer's text advance */
+#define TAKEOVER_SFX_VOLUME 200u
 
 /* Credits roll. One editable table; emphasis picks the colour (2=title,
  * 1=accent, 0=dim), blank strings are spacers. */
@@ -58,6 +59,13 @@ static const struct { const char *t; uint8_t emph; } CREDITS[] = {
     { "", 0 },
     { "ADAPTED FOR PS1 XA", 0 },
     { "FULL LINKS IN MUSIC CREDITS", 0 },
+    { "", 0 },
+    { "", 0 },
+    { "SOUND EFFECTS", 0 },
+    { "OOPS AND GOOD BOY", 1 },
+    { "KENNEY VLEUGELS", 0 },
+    { "CC0 1.0", 0 },
+    { "KENNEY.NL", 0 },
     { "", 0 },
     { "", 0 },
     { "THANKS FOR PLAYING", 2 },
@@ -162,6 +170,40 @@ static void begin_takeover(P3RunnerShell *s, P3RenderEffectKind kind, uint8_t fi
     }
 }
 
+static const char *takeover_sfx_id(P3RenderEffectKind kind, uint8_t fidelity)
+{
+    static const char *const oops_ids[P3_RUN_MAX_FIDELITY] = {
+        P3_AUDIO_SFX_OOPS_1950S,
+        P3_AUDIO_SFX_OOPS_1980S,
+        P3_AUDIO_SFX_OOPS_2000S,
+        P3_AUDIO_SFX_OOPS_MODERN,
+    };
+    static const char *const good_boy_ids[P3_RUN_MAX_FIDELITY] = {
+        P3_AUDIO_SFX_GOOD_BOY_1950S,
+        P3_AUDIO_SFX_GOOD_BOY_1980S,
+        P3_AUDIO_SFX_GOOD_BOY_2000S,
+        P3_AUDIO_SFX_GOOD_BOY_MODERN,
+    };
+
+    if (fidelity < 1u) {
+        fidelity = 1u;
+    } else if (fidelity > P3_RUN_MAX_FIDELITY) {
+        fidelity = P3_RUN_MAX_FIDELITY;
+    }
+    return kind == P3_RENDER_EFFECT_OOPS
+        ? oops_ids[fidelity - 1u]
+        : good_boy_ids[fidelity - 1u];
+}
+
+static void emit_takeover_sfx(P3RunnerShell *s,
+                              P3RenderEffectKind kind,
+                              uint8_t fidelity)
+{
+    (void)p3_audio_push_sfx(
+        &s->audio, takeover_sfx_id(kind, fidelity), TAKEOVER_SFX_VOLUME, 0
+    );
+}
+
 static uint16_t munchii_outline_flags(const P3RunnerShell *s)
 {
     if (s->state == P3RS_PLAYING &&
@@ -213,6 +255,7 @@ void p3_runner_shell_init(P3RunnerShell *s)
 
 void p3_runner_shell_step(P3RunnerShell *s, const P3Input *input)
 {
+    p3_audio_list_init(&s->audio);
     s->frame++;
 
     switch (s->state) {
@@ -326,10 +369,12 @@ void p3_runner_shell_step(P3RunnerShell *s, const P3Input *input)
                 /* The impact belongs to the era visible immediately before
                  * damage. This keeps all four OOPS cards reachable. */
                 begin_takeover(s, P3_RENDER_EFFECT_OOPS, fidelity_before);
+                emit_takeover_sfx(s, P3_RENDER_EFFECT_OOPS, fidelity_before);
             } else if (s->runner.event_heal != 0u) {
                 /* Presentation art always belongs to the era visible when the
                  * event occurred, before the fidelity change is applied. */
                 begin_takeover(s, P3_RENDER_EFFECT_GOOD_BOY, fidelity_before);
+                emit_takeover_sfx(s, P3_RENDER_EFFECT_GOOD_BOY, fidelity_before);
             }
         }
         if (s->runner.outcome != P3_RUN_RUNNING &&

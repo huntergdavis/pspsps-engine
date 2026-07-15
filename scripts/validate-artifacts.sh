@@ -263,6 +263,9 @@ print(f"disc identity: executable={boot_name} serial={serial} title=ZOOMIES")
 PY
 require_text 'P3_EMBEDDED_PAD_SCRIPT.*= "";' src/ps1/p3_padscript_embedded.h
 require_text "P3RS_TAKEOVER_DURATION 45u" src/core/p3_runner_shell.h
+require_text "p3_ps1_audio_play_list(&audio, &shell.audio)" src/ps1/main.c
+require_text "P3_AUDIO_SFX_OOPS_1950S" src/core/p3_runner_shell.c
+require_text "P3_AUDIO_SFX_GOOD_BOY_MODERN" src/core/p3_runner_shell.c
 require_text "upload_resident_presentation_assets" src/ps1/p3_ps1_renderer.c
 require_text "draw_gameplay_item" src/ps1/p3_ps1_renderer.c
 require_text "draw_building_column" src/ps1/p3_ps1_renderer.c
@@ -402,8 +405,11 @@ if [ -f build-ps1/pspsps.map ]; then
     require_text "p3_audio_sfx_id_for_slot" build-ps1/pspsps.map
     require_text "p3_ps1_audio_init" build-ps1/pspsps.map
     require_text "p3_ps1_audio_upload" build-ps1/pspsps.map
+    require_text "p3_ps1_audio_play_list" build-ps1/pspsps.map
     require_text "p3_ps1_audio_resident_bank" build-ps1/pspsps.map
     require_text "p3_ps1_audio_sample_ui_move" build-ps1/pspsps.map
+    require_text "p3_ps1_audio_sample_oops_modern" build-ps1/pspsps.map
+    require_text "p3_ps1_audio_sample_good_boy_modern" build-ps1/pspsps.map
     reject_text "p3_ps1_audio_stream" build-ps1/pspsps.map
     reject_text "p3_ps1_audio_load_from_cd" build-ps1/pspsps.map
     reject_text "p3_ps1_sprite_atlas_words" build-ps1/pspsps.map

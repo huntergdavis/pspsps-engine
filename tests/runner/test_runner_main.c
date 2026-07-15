@@ -21,6 +21,24 @@ static int failures = 0;
     } \
 } while (0)
 
+static void expect_shell_sfx(const P3RunnerShell *shell, const char *id)
+{
+    EXPECT_TRUE(shell->audio.count == 1u);
+    EXPECT_TRUE(shell->audio.overflowed == 0u);
+    if (shell->audio.count == 1u) {
+        EXPECT_TRUE(shell->audio.events[0].type == P3_AUDIO_SFX);
+        EXPECT_TRUE(strcmp(shell->audio.events[0].id, id) == 0);
+        EXPECT_TRUE(shell->audio.events[0].volume == 200u);
+        EXPECT_TRUE(shell->audio.events[0].pan == 0);
+    }
+}
+
+static void expect_shell_sfx_empty(const P3RunnerShell *shell)
+{
+    EXPECT_TRUE(shell->audio.count == 0u);
+    EXPECT_TRUE(shell->audio.overflowed == 0u);
+}
+
 static void set_input(P3RunInput *in, int pressed, int held, int down)
 {
     in->jump_pressed = (uint8_t)pressed;
@@ -839,11 +857,13 @@ static void test_shell(void)
         EXPECT_TRUE(rl.count > 0u);
     }
 
-    /* The full music credit roll exposes all selected titles and artists. */
+    /* The full credit roll exposes every selected music and SFX attribution. */
     {
         const char *required[] = {
             "MALT SHOP BOP", "KEVIN MACLEOD", "CYBER RUNNER", "ANSIMUZ",
-            "SHINY TECH", "JUMP SLIDE RACE", "UMPLIX", "CC BY 4.0"
+            "SHINY TECH", "JUMP SLIDE RACE", "UMPLIX", "CC BY 4.0",
+            "SOUND EFFECTS", "OOPS AND GOOD BOY", "KENNEY VLEUGELS",
+            "CC0 1.0", "KENNEY.NL"
         };
         uint8_t found[sizeof(required) / sizeof(required[0])] = {0u};
         int frame;
@@ -963,6 +983,18 @@ static void shell_place_heal(P3RunnerShell *sh, uint8_t fidelity)
 
 static void test_shell_takeovers(void)
 {
+    static const char *const oops_ids[P3_RUN_MAX_FIDELITY] = {
+        P3_AUDIO_SFX_OOPS_1950S,
+        P3_AUDIO_SFX_OOPS_1980S,
+        P3_AUDIO_SFX_OOPS_2000S,
+        P3_AUDIO_SFX_OOPS_MODERN,
+    };
+    static const char *const good_boy_ids[P3_RUN_MAX_FIDELITY] = {
+        P3_AUDIO_SFX_GOOD_BOY_1950S,
+        P3_AUDIO_SFX_GOOD_BOY_1980S,
+        P3_AUDIO_SFX_GOOD_BOY_2000S,
+        P3_AUDIO_SFX_GOOD_BOY_MODERN,
+    };
     P3RunnerShell sh;
     P3Input in;
     P3RenderList render;
@@ -973,11 +1005,24 @@ static void test_shell_takeovers(void)
 
     p3_runner_shell_init(&sh);
     shell_input(&in, 0u);
+
+    /* The list is an edge-only result of the latest shell tick. Even if a
+     * caller leaves old data in it, idle and paused ticks clear it first. */
+    (void)p3_audio_push_sfx(&sh.audio, P3_AUDIO_SFX_OOPS_MODERN, 255u, 64);
+    p3_runner_shell_step(&sh, &in);
+    expect_shell_sfx_empty(&sh);
+    sh.state = P3RS_PAUSED;
+    (void)p3_audio_push_sfx(&sh.audio, P3_AUDIO_SFX_GOOD_BOY_MODERN, 255u, -64);
+    p3_runner_shell_step(&sh, &in);
+    expect_shell_sfx_empty(&sh);
+
+    p3_runner_shell_init(&sh);
     shell_place_hit(&sh, 4u, 1);
     p3_runner_shell_step(&sh, &in);
     EXPECT_TRUE(sh.runner.fidelity == 3u);
     EXPECT_TRUE(sh.takeover_kind == P3_RENDER_EFFECT_OOPS);
     EXPECT_TRUE(sh.takeover_style == 3u); /* source tier: modern */
+    expect_shell_sfx(&sh, P3_AUDIO_SFX_OOPS_MODERN);
     frozen_hash = p3_runner_state_hash(&sh.runner);
     first_render_hash = 0u;
     for (age = 0; age < (int)P3RS_TAKEOVER_DURATION; age++) {
@@ -997,6 +1042,7 @@ static void test_shell_takeovers(void)
             shell_input(&in, P3_BUTTON_R1);
         }
         p3_runner_shell_step(&sh, &in);
+        expect_shell_sfx_empty(&sh);
         if (age == 0) {
             EXPECT_TRUE(sh.munchii_outline_enabled == 0u);
             shell_input(&in, 0u);
@@ -1041,6 +1087,7 @@ static void test_shell_takeovers(void)
         EXPECT_TRUE(sh.runner.fidelity == source_fidelity + 1u);
         EXPECT_TRUE(sh.takeover_kind == P3_RENDER_EFFECT_GOOD_BOY);
         EXPECT_TRUE(sh.takeover_style == source_fidelity - 1u);
+        expect_shell_sfx(&sh, good_boy_ids[source_fidelity - 1u]);
         p3_runner_shell_build_render_list(&sh, &render, 0u);
         EXPECT_TRUE(render_effect_count(
             &render, P3_RENDER_EFFECT_GOOD_BOY,
@@ -1057,6 +1104,7 @@ static void test_shell_takeovers(void)
         EXPECT_TRUE(sh.runner.fidelity == source_fidelity - 1u);
         EXPECT_TRUE(sh.takeover_kind == P3_RENDER_EFFECT_OOPS);
         EXPECT_TRUE(sh.takeover_style == source_fidelity - 1u);
+        expect_shell_sfx(&sh, oops_ids[source_fidelity - 1u]);
         p3_runner_shell_build_render_list(&sh, &render, 0u);
         EXPECT_TRUE(render_effect_count(
             &render, P3_RENDER_EFFECT_OOPS,
@@ -1073,6 +1121,7 @@ static void test_shell_takeovers(void)
     sh.runner.invuln = 10u;
     p3_runner_shell_step(&sh, &in);
     EXPECT_TRUE(sh.takeover_kind == P3_RENDER_EFFECT_GOOD_BOY);
+    expect_shell_sfx(&sh, P3_AUDIO_SFX_GOOD_BOY_1980S);
     for (age = 0; age < (int)P3RS_TAKEOVER_DURATION; age++) {
         uint16_t flags;
         uint16_t expected_phase = (uint16_t)(((uint16_t)age >> 1u) & 7u);
@@ -1084,6 +1133,7 @@ static void test_shell_takeovers(void)
                     (uint16_t)(expected_phase <<
                         P3_RENDER_SPRITE_MUNCHII_OUTLINE_PHASE_SHIFT));
         p3_runner_shell_step(&sh, &in);
+        expect_shell_sfx_empty(&sh);
     }
     EXPECT_TRUE(sh.takeover_kind == P3_RENDER_EFFECT_NONE);
     EXPECT_TRUE(sh.runner.invuln == 8u);
@@ -1154,6 +1204,7 @@ static void test_shell_takeovers(void)
     p3_runner_shell_step(&sh, &in);
     EXPECT_TRUE(sh.takeover_kind == P3_RENDER_EFFECT_OOPS);
     EXPECT_TRUE(sh.rainbow_outline_ticks == 0u);
+    expect_shell_sfx(&sh, P3_AUDIO_SFX_OOPS_2000S);
     p3_runner_shell_build_render_list(&sh, &render, 77u);
     expect_munchii_outline(
         &render, P3_RENDER_SPRITE_MUNCHII_OUTLINE_WHITE
@@ -1176,6 +1227,7 @@ static void test_shell_takeovers(void)
     EXPECT_TRUE(sh.runner.fidelity == 1u);
     EXPECT_TRUE(sh.takeover_kind == P3_RENDER_EFFECT_OOPS);
     EXPECT_TRUE(sh.takeover_style == 0u);
+    expect_shell_sfx(&sh, P3_AUDIO_SFX_OOPS_1950S);
     p3_runner_shell_build_render_list(&sh, &render, 0u);
     EXPECT_TRUE(render_effect_count(
         &render, P3_RENDER_EFFECT_OOPS, 0u, 0u) == 1);
@@ -1189,6 +1241,7 @@ static void test_shell_takeovers(void)
     EXPECT_TRUE(sh.runner.fidelity == P3_RUN_MAX_FIDELITY);
     EXPECT_TRUE(sh.takeover_kind == P3_RENDER_EFFECT_GOOD_BOY);
     EXPECT_TRUE(sh.takeover_style == 3u);
+    expect_shell_sfx(&sh, P3_AUDIO_SFX_GOOD_BOY_MODERN);
     p3_runner_shell_build_render_list(&sh, &render, 0u);
     EXPECT_TRUE(render_effect_count(
         &render, P3_RENDER_EFFECT_GOOD_BOY, 3u, 0u) == 1);
@@ -1204,6 +1257,7 @@ static void test_shell_takeovers(void)
     EXPECT_TRUE(sh.state == P3RS_PLAYING);
     EXPECT_TRUE(sh.takeover_kind == P3_RENDER_EFFECT_OOPS);
     EXPECT_TRUE(sh.takeover_style == 0u);
+    expect_shell_sfx(&sh, P3_AUDIO_SFX_OOPS_1950S);
     sh.munchii_outline_enabled = 1u;
     for (age = 0; age < (int)P3RS_TAKEOVER_DURATION; age++) {
         p3_runner_shell_build_render_list(&sh, &render, 0u);
@@ -1213,6 +1267,7 @@ static void test_shell_takeovers(void)
             &render, P3_RENDER_SPRITE_MUNCHII_OUTLINE_WHITE
         );
         p3_runner_shell_step(&sh, &in);
+        expect_shell_sfx_empty(&sh);
     }
     EXPECT_TRUE(sh.state == P3RS_RESULT);
     EXPECT_TRUE(sh.last_outcome == P3_RUN_DOWNED);
@@ -1240,6 +1295,16 @@ static void test_practice_takeover_sequence(void)
     };
     static const uint8_t expected_style[8] = {3u, 2u, 1u, 0u,
                                               0u, 1u, 2u, 3u};
+    static const char *const expected_sfx[8] = {
+        P3_AUDIO_SFX_OOPS_MODERN,
+        P3_AUDIO_SFX_OOPS_2000S,
+        P3_AUDIO_SFX_OOPS_1980S,
+        P3_AUDIO_SFX_OOPS_1950S,
+        P3_AUDIO_SFX_GOOD_BOY_1950S,
+        P3_AUDIO_SFX_GOOD_BOY_1980S,
+        P3_AUDIO_SFX_GOOD_BOY_2000S,
+        P3_AUDIO_SFX_GOOD_BOY_MODERN,
+    };
     P3RunnerShell sh;
     P3Input in;
     P3RenderList render;
@@ -1266,6 +1331,7 @@ static void test_practice_takeover_sequence(void)
         p3_runner_shell_step(&sh, &in);
         if (sh.takeover_kind == P3_RENDER_EFFECT_NONE ||
             sh.takeover_age != 0u) {
+            expect_shell_sfx_empty(&sh);
             continue;
         }
 
@@ -1274,6 +1340,7 @@ static void test_practice_takeover_sequence(void)
         kind_index = expected_kind[slot] == P3_RENDER_EFFECT_OOPS ? 0 : 1;
         EXPECT_TRUE(sh.takeover_kind == (uint8_t)expected_kind[slot]);
         EXPECT_TRUE(sh.takeover_style == expected_style[slot]);
+        expect_shell_sfx(&sh, expected_sfx[slot]);
         seen[lap][kind_index][expected_style[slot]]++;
         EXPECT_TRUE(seen[lap][kind_index][expected_style[slot]] == 1u);
 
