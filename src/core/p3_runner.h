@@ -148,10 +148,9 @@ typedef struct P3RunInput {
 void p3_runner_init(P3Runner *r, uint64_t seed, P3RunDifficulty difficulty);
 
 /* Reset the runner onto the bespoke tutorial "level 1": a flat, fall-free intro
- * with 3 power-down hazards then 3 power-up steaks (all spaced past the i-frame
- * window), then a short jumping section, then a solid finish. Non-lethal to
- * hazards (practice mode) so all four fidelity tiers can be walked down and back
- * up before any jump. Difficulty sets the auto-run speed ramp. */
+ * with four power-down hazards then four power-up steaks. Non-lethal practice
+ * boundary contacts preview every era's presentation effect. Practice uses one
+ * fixed gentle pace at every difficulty. */
 void p3_runner_init_level1(P3Runner *r, P3RunDifficulty difficulty);
 
 /* Advance one 60 Hz tick. No-op once outcome != RUNNING. */

@@ -28,6 +28,63 @@ static void set_input(P3RunInput *in, int pressed, int held, int down)
     in->down_held = (uint8_t)down;
 }
 
+static p3_fixed scale_pace_70_percent(p3_fixed speed)
+{
+    return (p3_fixed)(((int64_t)speed * 7) / 10);
+}
+
+/* Horizontal pace is uniformly 30% slower without changing 60 Hz simulation
+ * time, jump physics, or the distance landmarks used by each speed ramp. */
+static void test_horizontal_pace_rebalance(void)
+{
+    P3Runner practice;
+    P3RunInput input;
+    p3_fixed start[P3_RUN_DIFFICULTY_COUNT];
+    p3_fixed middle[P3_RUN_DIFFICULTY_COUNT];
+    p3_fixed finish[P3_RUN_DIFFICULTY_COUNT];
+    const int32_t ramp[P3_RUN_DIFFICULTY_COUNT] = {5000, 4000, 3200};
+    const int32_t base_start[P3_RUN_DIFFICULTY_COUNT] = {170, 210, 255};
+    const int32_t base_finish[P3_RUN_DIFFICULTY_COUNT] = {300, 410, 540};
+    int d;
+
+    for (d = 0; d < P3_RUN_DIFFICULTY_COUNT; d++) {
+        p3_fixed expected_middle = p3_fixed_from_int(base_start[d]) +
+            p3_fixed_mul(
+                p3_fixed_from_int(base_finish[d] - base_start[d]),
+                P3_FP_ONE / 2
+            );
+        start[d] = p3_runner_run_speed((P3RunDifficulty)d, 0);
+        middle[d] = p3_runner_run_speed((P3RunDifficulty)d, ramp[d] / 2);
+        finish[d] = p3_runner_run_speed((P3RunDifficulty)d, ramp[d]);
+        EXPECT_TRUE(start[d] == scale_pace_70_percent(
+            p3_fixed_from_int(base_start[d])));
+        EXPECT_TRUE(middle[d] == scale_pace_70_percent(expected_middle));
+        EXPECT_TRUE(finish[d] == scale_pace_70_percent(
+            p3_fixed_from_int(base_finish[d])));
+    }
+    EXPECT_TRUE(start[P3_RUN_CRUISE] < start[P3_RUN_STANDARD]);
+    EXPECT_TRUE(start[P3_RUN_STANDARD] < start[P3_RUN_FRANTIC]);
+    EXPECT_TRUE(middle[P3_RUN_CRUISE] < middle[P3_RUN_STANDARD]);
+    EXPECT_TRUE(middle[P3_RUN_STANDARD] < middle[P3_RUN_FRANTIC]);
+    EXPECT_TRUE(finish[P3_RUN_CRUISE] < finish[P3_RUN_STANDARD]);
+    EXPECT_TRUE(finish[P3_RUN_STANDARD] < finish[P3_RUN_FRANTIC]);
+    EXPECT_TRUE(p3_runner_run_speed((P3RunDifficulty)99, 0) ==
+                start[P3_RUN_STANDARD]);
+
+    p3_runner_init_level1(&practice, P3_RUN_STANDARD);
+    EXPECT_TRUE(practice.player.vx == scale_pace_70_percent(
+        p3_fixed_from_int(190)));
+    {
+        p3_fixed x_before = practice.player.x;
+        set_input(&input, 0, 0, 0);
+        for (d = 0; d < P3_TICKS_PER_SEC; d++) {
+            p3_runner_step(&practice, &input);
+        }
+        EXPECT_TRUE(practice.player.x - x_before ==
+                    P3_TICKS_PER_SEC * p3_fixed_per_tick(practice.player.vx));
+    }
+}
+
 /* Peak height (px above spawn) reached over `ticks`, given a jump policy. */
 static int jump_peak(int hold, int second_press_tick)
 {
@@ -1298,6 +1355,7 @@ static void test_zero_seed(void)
 
 int main(void)
 {
+    test_horizontal_pace_rebalance();
     test_jump_feel();
     test_coyote_grace();
     test_autorun_falls();

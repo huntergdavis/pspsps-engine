@@ -361,23 +361,23 @@ static uint16_t munchii_style_color(uint16_t color, uint16_t tier)
 
 static uint16_t munchii_walk_frame(uint32_t frame_counter)
 {
-    uint16_t tick = (uint16_t)(frame_counter % 30u);
+    uint16_t tick = (uint16_t)(frame_counter % 43u);
 
-    /* Preserve a 30-field gait while holding the two passing poses one field
-     * longer, where the rear legs have the clearest separation. */
-    if (tick < 4u) {
+    /* Match the gait to the 70% horizontal pace while retaining the longer
+     * passing poses where the rear legs have the clearest separation. */
+    if (tick < 6u) {
         return 0u;
     }
-    if (tick < 10u) {
+    if (tick < 14u) {
         return 1u;
     }
-    if (tick < 15u) {
+    if (tick < 21u) {
         return 2u;
     }
-    if (tick < 19u) {
+    if (tick < 27u) {
         return 3u;
     }
-    if (tick < 25u) {
+    if (tick < 36u) {
         return 4u;
     }
     return 5u;

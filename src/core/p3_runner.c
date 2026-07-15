@@ -35,7 +35,9 @@
 #define PLAN_GRAVITY_FALL  p3_fixed_from_int(2200)
 
 #define CAMERA_LEFT_MARGIN 96   /* px (~0.30 of a 320px view) */
-#define PRACTICE_RUN_SPEED p3_fixed_from_int(190) /* fixed gentle practice pace */
+#define PRACTICE_BASE_RUN_SPEED p3_fixed_from_int(190)
+#define RUN_PACE_NUMERATOR 7
+#define RUN_PACE_DENOMINATOR 10
 
 /* ------------------------------------------------------------------ *
  * Difficulty tuning.
@@ -102,6 +104,7 @@ static int32_t rng_range(P3Rng *rng, int32_t lo, int32_t hi)
 p3_fixed p3_runner_run_speed(P3RunDifficulty difficulty, int32_t x_px)
 {
     const P3RunTuning *t = tuning_for(difficulty);
+    p3_fixed base_speed;
     p3_fixed f;
 
     if (x_px <= 0) {
@@ -111,8 +114,10 @@ p3_fixed p3_runner_run_speed(P3RunDifficulty difficulty, int32_t x_px)
     } else {
         f = (p3_fixed)(((int64_t)x_px << P3_FP_SHIFT) / t->ramp_px);
     }
-    return p3_fixed_from_int(t->start_speed) +
-           p3_fixed_mul(p3_fixed_from_int(t->max_speed - t->start_speed), f);
+    base_speed = p3_fixed_from_int(t->start_speed) +
+        p3_fixed_mul(p3_fixed_from_int(t->max_speed - t->start_speed), f);
+    return (p3_fixed)(((int64_t)base_speed * RUN_PACE_NUMERATOR) /
+                      RUN_PACE_DENOMINATOR);
 }
 
 /* Auto-run speed actually used: a fixed gentle pace in the practice area (so the
@@ -121,7 +126,8 @@ p3_fixed p3_runner_run_speed(P3RunDifficulty difficulty, int32_t x_px)
 static p3_fixed effective_run_speed(const P3Runner *r, int32_t x_px)
 {
     if (r->practice) {
-        return PRACTICE_RUN_SPEED;
+        return (p3_fixed)(((int64_t)PRACTICE_BASE_RUN_SPEED *
+                           RUN_PACE_NUMERATOR) / RUN_PACE_DENOMINATOR);
     }
     return p3_runner_run_speed(r->difficulty, x_px);
 }
