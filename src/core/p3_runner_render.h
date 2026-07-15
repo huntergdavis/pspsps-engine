@@ -14,9 +14,10 @@
 
 #include <stdint.h>
 
-/* Build the render list for the runner's current frame. `anim_frame` is the
- * renderer's frame counter, used for the i-frame blink. */
+/* Build the render list for the runner's current frame. `munchii_outline_flags`
+ * carries a P3_RENDER_SPRITE_MUNCHII_OUTLINE_* mode and optional phase. */
 void p3_runner_build_render_list(const P3Runner *r, P3RenderList *out,
-                                 uint32_t anim_frame, uint8_t munchii_outline_enabled);
+                                 uint32_t anim_frame,
+                                 uint16_t munchii_outline_flags);
 
 #endif

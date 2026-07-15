@@ -156,6 +156,30 @@ static void begin_takeover(P3RunnerShell *s, P3RenderEffectKind kind, uint8_t fi
     s->takeover_style = (uint8_t)(fidelity - 1u);
 }
 
+static uint16_t munchii_outline_flags(const P3RunnerShell *s)
+{
+    if (s->state == P3RS_PLAYING &&
+            s->takeover_kind == P3_RENDER_EFFECT_GOOD_BOY) {
+        uint16_t phase = (uint16_t)((s->takeover_age >> 1u) & 7u);
+        return (uint16_t)(P3_RENDER_SPRITE_MUNCHII_OUTLINE_RAINBOW |
+                          (phase <<
+                           P3_RENDER_SPRITE_MUNCHII_OUTLINE_PHASE_SHIFT));
+    }
+    if (s->state == P3RS_PLAYING &&
+            s->takeover_kind == P3_RENDER_EFFECT_OOPS) {
+        return P3_RENDER_SPRITE_MUNCHII_OUTLINE_WHITE;
+    }
+    if ((s->state == P3RS_PLAYING || s->state == P3RS_PAUSED) &&
+            s->runner.outcome == P3_RUN_RUNNING && s->runner.invuln > 0u) {
+        return P3_RENDER_SPRITE_MUNCHII_OUTLINE_WHITE;
+    }
+    if ((s->state == P3RS_PLAYING || s->state == P3RS_PAUSED) &&
+            s->munchii_outline_enabled != 0u) {
+        return P3_RENDER_SPRITE_MUNCHII_OUTLINE_WHITE;
+    }
+    return P3_RENDER_SPRITE_MUNCHII_OUTLINE_NONE;
+}
+
 /* ---- lifecycle ---- */
 
 void p3_runner_shell_init(P3RunnerShell *s)
@@ -166,7 +190,7 @@ void p3_runner_shell_init(P3RunnerShell *s)
     s->mode = P3RS_MODE_ENDLESS;
     s->seed = 1u;
     s->last_rank = -1;
-    s->munchii_outline_enabled = 1u;
+    s->munchii_outline_enabled = 0u;
 }
 
 void p3_runner_shell_step(P3RunnerShell *s, const P3Input *input)
@@ -462,6 +486,8 @@ static void draw_result(const P3RunnerShell *s, P3RenderList *o)
 
 void p3_runner_shell_build_render_list(const P3RunnerShell *s, P3RenderList *out, uint32_t anim_frame)
 {
+    uint16_t outline_flags = munchii_outline_flags(s);
+
     switch (s->state) {
     case P3RS_PLAYING:
         if (s->takeover_kind != P3_RENDER_EFFECT_NONE) {
@@ -471,7 +497,7 @@ void p3_runner_shell_build_render_list(const P3RunnerShell *s, P3RenderList *out
              * so both the game and its card belong to the same era. */
             source_scene.fidelity = (uint8_t)(s->takeover_style + 1u);
             p3_runner_build_render_list(
-                &source_scene, out, anim_frame, s->munchii_outline_enabled
+                &source_scene, out, anim_frame, outline_flags
             );
             p3_render_push_effect(
                 out,
@@ -482,16 +508,19 @@ void p3_runner_shell_build_render_list(const P3RunnerShell *s, P3RenderList *out
             );
         } else {
             p3_runner_build_render_list(
-                &s->runner, out, anim_frame, s->munchii_outline_enabled
+                &s->runner, out, anim_frame, outline_flags
             );
         }
         break;
     case P3RS_PAUSED:
-        p3_runner_build_render_list(&s->runner, out, anim_frame, s->munchii_outline_enabled);
+        p3_runner_build_render_list(&s->runner, out, anim_frame, outline_flags);
         draw_pause(s, out);
         break;
     case P3RS_RESULT:
-        p3_runner_build_render_list(&s->runner, out, anim_frame, s->munchii_outline_enabled);
+        p3_runner_build_render_list(
+            &s->runner, out, anim_frame,
+            P3_RENDER_SPRITE_MUNCHII_OUTLINE_NONE
+        );
         draw_result(s, out);
         break;
     case P3RS_TITLE:

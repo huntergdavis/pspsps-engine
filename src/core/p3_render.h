@@ -46,10 +46,15 @@ typedef struct P3RenderList {
 #define P3_RENDER_LAYER_UI 0x8000u
 #define P3_RENDER_LAYER_BACKDROP 0x4000u
 
-/* SPRITE flag layout: low bits select fidelity; the outline bit applies only
- * to Munchii and is ignored by other sprite ids. */
+/* SPRITE flag layout: low bits select fidelity. Outline mode and phase apply
+ * only to Munchii and are ignored by other sprite ids. */
 #define P3_RENDER_SPRITE_FIDELITY_MASK 0x0003u
-#define P3_RENDER_SPRITE_MUNCHII_OUTLINE 0x0100u
+#define P3_RENDER_SPRITE_MUNCHII_OUTLINE_MASK 0x0300u
+#define P3_RENDER_SPRITE_MUNCHII_OUTLINE_NONE 0x0000u
+#define P3_RENDER_SPRITE_MUNCHII_OUTLINE_WHITE 0x0100u
+#define P3_RENDER_SPRITE_MUNCHII_OUTLINE_RAINBOW 0x0200u
+#define P3_RENDER_SPRITE_MUNCHII_OUTLINE_PHASE_SHIFT 10u
+#define P3_RENDER_SPRITE_MUNCHII_OUTLINE_PHASE_MASK 0x1c00u
 
 /* BUILDING_COLUMN flags: fidelity plus the exposed sides determined from
  * neighboring collision columns. `color` carries a stable facade-pattern key. */

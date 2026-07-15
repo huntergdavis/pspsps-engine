@@ -181,7 +181,8 @@ static void draw_bezel(P3RenderList *out, uint8_t fidelity)
 }
 
 void p3_runner_build_render_list(const P3Runner *r, P3RenderList *out,
-                                 uint32_t anim_frame, uint8_t munchii_outline_enabled)
+                                 uint32_t anim_frame,
+                                 uint16_t munchii_outline_flags)
 {
     uint16_t tier = tier_flag(r->fidelity);
     uint16_t munchii_flags = tier;
@@ -194,9 +195,10 @@ void p3_runner_build_render_list(const P3Runner *r, P3RenderList *out,
     char hud[24];
 
     p3_render_list_init(out);
-    if (munchii_outline_enabled != 0u) {
-        munchii_flags |= P3_RENDER_SPRITE_MUNCHII_OUTLINE;
-    }
+    (void)anim_frame;
+    munchii_flags |= munchii_outline_flags &
+        (P3_RENDER_SPRITE_MUNCHII_OUTLINE_MASK |
+         P3_RENDER_SPRITE_MUNCHII_OUTLINE_PHASE_MASK);
     p3_render_push_clear(out, sky_color(tier));
     /* Parallax uses camera + accumulated loop shift so the backdrop scrolls
      * unbroken across practice wraps (foreground teleports; skyline pans on). */
@@ -275,9 +277,9 @@ void p3_runner_build_render_list(const P3Runner *r, P3RenderList *out,
         p3_render_push_sprite(out, (int16_t)((p3_fixed_floor(b->x)) - cam), (int16_t)(p3_fixed_floor(b->y)), "swooper", tier);
     }
 
-    /* The runner, blinking during post-hit i-frames. Walk on the ground, the
-     * jump-arc frames in the air, so the renderer picks the right animation. */
-    if (!(r->invuln > 0u && (anim_frame / 4u) % 2u == 0u)) {
+    /* Walk on the ground and use jump-arc frames in the air. Hit feedback is
+     * now the persistent white outline, so Munchii never blinks out. */
+    {
         const char *pid = r->player.grounded ? "munchii" : "munchii_jump";
         p3_render_push_sprite(
             out,

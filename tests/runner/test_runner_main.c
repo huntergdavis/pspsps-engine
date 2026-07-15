@@ -324,7 +324,9 @@ static void test_render_list(void)
     for (i = 0; i < 30; i++) {
         p3_runner_step(&r, &in);
     }
-    p3_runner_build_render_list(&r, &list, 0u, 1u);
+    p3_runner_build_render_list(
+        &r, &list, 0u, P3_RENDER_SPRITE_MUNCHII_OUTLINE_WHITE
+    );
     EXPECT_TRUE(list.count > 0u);
     EXPECT_TRUE(list.overflowed == 0u);
     EXPECT_TRUE(list.count <= P3_RENDER_CAPACITY);
@@ -342,7 +344,10 @@ static void test_render_list(void)
     for (i = 0; i < 4000 && r.outcome == P3_RUN_RUNNING; i++) {
         set_input(&in, (i % 11) == 0, (i % 11) < 6, 0);
         p3_runner_step(&r, &in);
-        p3_runner_build_render_list(&r, &list, (uint32_t)i, 1u);
+        p3_runner_build_render_list(
+            &r, &list, (uint32_t)i,
+            P3_RENDER_SPRITE_MUNCHII_OUTLINE_WHITE
+        );
         EXPECT_TRUE(list.overflowed == 0u);
         EXPECT_TRUE(list.count <= P3_RENDER_CAPACITY);
     }
@@ -385,7 +390,9 @@ static void test_building_column_render_commands(void)
 
     p3_runner_init_level1(&r, P3_RUN_STANDARD);
     r.camera_x = 0;
-    p3_runner_build_render_list(&r, &list, 0u, 1u);
+    p3_runner_build_render_list(
+        &r, &list, 0u, P3_RENDER_SPRITE_MUNCHII_OUTLINE_WHITE
+    );
     command = find_building_column(&list, 0u);
     EXPECT_TRUE(command != 0);
     if (command != 0) {
@@ -403,7 +410,9 @@ static void test_building_column_render_commands(void)
 
     /* A gap exposes the two neighboring building sides. */
     r.course.roof[5] = (uint8_t)r.course.rows;
-    p3_runner_build_render_list(&r, &list, 0u, 1u);
+    p3_runner_build_render_list(
+        &r, &list, 0u, P3_RENDER_SPRITE_MUNCHII_OUTLINE_WHITE
+    );
     command = find_building_column(&list, 4u);
     EXPECT_TRUE(command != 0);
     if (command != 0) {
@@ -418,7 +427,9 @@ static void test_building_column_render_commands(void)
     /* A one-column height change exposes both of its sides. */
     r.course.roof[5] = r.course.roof[4];
     r.course.roof[10] = (uint8_t)(r.course.roof[9] - 1u);
-    p3_runner_build_render_list(&r, &list, 0u, 1u);
+    p3_runner_build_render_list(
+        &r, &list, 0u, P3_RENDER_SPRITE_MUNCHII_OUTLINE_WHITE
+    );
     command = find_building_column(&list, 10u);
     EXPECT_TRUE(command != 0);
     if (command != 0) {
@@ -429,7 +440,9 @@ static void test_building_column_render_commands(void)
     /* Camera movement changes only screen x; the stable world seed remains 6. */
     r.course.roof[10] = r.course.roof[9];
     r.camera_x = P3_RUN_TILE;
-    p3_runner_build_render_list(&r, &list, 0u, 1u);
+    p3_runner_build_render_list(
+        &r, &list, 0u, P3_RENDER_SPRITE_MUNCHII_OUTLINE_WHITE
+    );
     command = find_building_column(&list, 6u);
     EXPECT_TRUE(command != 0);
     if (command != 0) {
@@ -441,7 +454,9 @@ static void test_building_column_render_commands(void)
      * runway column at the same screen x must retain its facade pattern key. */
     r.camera_x = 294 * P3_RUN_TILE;
     r.loop_shift = 0;
-    p3_runner_build_render_list(&r, &list, 0u, 1u);
+    p3_runner_build_render_list(
+        &r, &list, 0u, P3_RENDER_SPRITE_MUNCHII_OUTLINE_WHITE
+    );
     command = find_building_screen_x(&list, 96);
     EXPECT_TRUE(command != 0);
     if (command != 0) {
@@ -449,7 +464,10 @@ static void test_building_column_render_commands(void)
     }
     r.camera_x = 18 * P3_RUN_TILE;
     r.loop_shift = 276 * P3_RUN_TILE;
-    p3_runner_build_render_list(&r, &wrapped_list, 0u, 1u);
+    p3_runner_build_render_list(
+        &r, &wrapped_list, 0u,
+        P3_RENDER_SPRITE_MUNCHII_OUTLINE_WHITE
+    );
     command = find_building_screen_x(&wrapped_list, 96);
     EXPECT_TRUE(command != 0);
     if (command != 0) {
@@ -636,6 +654,34 @@ static void shell_input(P3Input *in, uint32_t p)
     in->released = 0u;
 }
 
+static uint16_t expect_munchii_outline(const P3RenderList *list,
+                                       uint16_t expected_mode)
+{
+    uint16_t outline_flags = 0u;
+    int count = 0;
+    uint32_t i;
+
+    for (i = 0u; i < list->count; i++) {
+        const P3RenderCommand *command = &list->commands[i];
+        if (command->type == P3_RENDER_SPRITE &&
+                (strcmp(command->id, "munchii") == 0 ||
+                 strcmp(command->id, "munchii_jump") == 0)) {
+            outline_flags = command->flags &
+                (P3_RENDER_SPRITE_MUNCHII_OUTLINE_MASK |
+                 P3_RENDER_SPRITE_MUNCHII_OUTLINE_PHASE_MASK);
+            count++;
+        } else if (command->type == P3_RENDER_SPRITE) {
+            EXPECT_TRUE((command->flags &
+                         (P3_RENDER_SPRITE_MUNCHII_OUTLINE_MASK |
+                          P3_RENDER_SPRITE_MUNCHII_OUTLINE_PHASE_MASK)) == 0u);
+        }
+    }
+    EXPECT_TRUE(count == 1);
+    EXPECT_TRUE((outline_flags & P3_RENDER_SPRITE_MUNCHII_OUTLINE_MASK) ==
+                expected_mode);
+    return outline_flags;
+}
+
 static void test_shell(void)
 {
     P3RunnerShell sh;
@@ -643,12 +689,14 @@ static void test_shell(void)
     P3RenderList rl;
     P3RunDifficulty d0;
     int i;
-    int found_munchii;
     uint8_t states[7];
 
     p3_runner_shell_init(&sh);
     EXPECT_TRUE(sh.state == P3RS_TITLE);
-    EXPECT_TRUE(sh.munchii_outline_enabled == 1u);
+    EXPECT_TRUE(sh.munchii_outline_enabled == 0u);
+    EXPECT_TRUE((P3_RENDER_SPRITE_FIDELITY_MASK &
+                 (P3_RENDER_SPRITE_MUNCHII_OUTLINE_MASK |
+                  P3_RENDER_SPRITE_MUNCHII_OUTLINE_PHASE_MASK)) == 0u);
 
     shell_input(&in, P3_BUTTON_START);
     p3_runner_shell_step(&sh, &in);
@@ -676,44 +724,32 @@ static void test_shell(void)
     EXPECT_TRUE(sh.state == P3RS_PLAYING);
     EXPECT_TRUE(sh.mode == P3RS_MODE_PRACTICE);
     EXPECT_TRUE(sh.runner.loop == 1u);
-    found_munchii = 0;
     p3_runner_shell_build_render_list(&sh, &rl, 1u);
-    for (i = 0; i < (int)rl.count; i++) {
-        if (rl.commands[i].type == P3_RENDER_SPRITE &&
-            (strcmp(rl.commands[i].id, "munchii") == 0 ||
-             strcmp(rl.commands[i].id, "munchii_jump") == 0)) {
-            found_munchii = 1;
-            EXPECT_TRUE((rl.commands[i].flags & P3_RENDER_SPRITE_MUNCHII_OUTLINE) != 0u);
-        }
-    }
-    EXPECT_TRUE(found_munchii);
+    expect_munchii_outline(&rl, P3_RENDER_SPRITE_MUNCHII_OUTLINE_NONE);
 
-    /* R1 toggles the cosmetic outline without leaving or restarting play. */
+    /* R1 toggles a manual white override without leaving or restarting play. */
     shell_input(&in, P3_BUTTON_R1); p3_runner_shell_step(&sh, &in);
     EXPECT_TRUE(sh.state == P3RS_PLAYING);
-    EXPECT_TRUE(sh.munchii_outline_enabled == 0u);
-    found_munchii = 0;
-    p3_runner_shell_build_render_list(&sh, &rl, 1u);
-    for (i = 0; i < (int)rl.count; i++) {
-        if (rl.commands[i].type == P3_RENDER_SPRITE &&
-            (strcmp(rl.commands[i].id, "munchii") == 0 ||
-             strcmp(rl.commands[i].id, "munchii_jump") == 0)) {
-            found_munchii = 1;
-            EXPECT_TRUE((rl.commands[i].flags & P3_RENDER_SPRITE_MUNCHII_OUTLINE) == 0u);
-        }
-    }
-    EXPECT_TRUE(found_munchii);
-    shell_input(&in, P3_BUTTON_R1); p3_runner_shell_step(&sh, &in);
     EXPECT_TRUE(sh.munchii_outline_enabled == 1u);
+    p3_runner_shell_build_render_list(&sh, &rl, 1u);
+    expect_munchii_outline(&rl, P3_RENDER_SPRITE_MUNCHII_OUTLINE_WHITE);
+    shell_input(&in, P3_BUTTON_R1); p3_runner_shell_step(&sh, &in);
+    EXPECT_TRUE(sh.munchii_outline_enabled == 0u);
+    p3_runner_shell_build_render_list(&sh, &rl, 1u);
+    expect_munchii_outline(&rl, P3_RENDER_SPRITE_MUNCHII_OUTLINE_NONE);
 
     /* pause -> quit to title, then PLAY (index 0) an endless run */
     shell_input(&in, P3_BUTTON_START); p3_runner_shell_step(&sh, &in); /* pause */
     EXPECT_TRUE(sh.state == P3RS_PAUSED);
     shell_input(&in, P3_BUTTON_R1); p3_runner_shell_step(&sh, &in);
     EXPECT_TRUE(sh.state == P3RS_PAUSED);
-    EXPECT_TRUE(sh.munchii_outline_enabled == 0u);
-    shell_input(&in, P3_BUTTON_R1); p3_runner_shell_step(&sh, &in);
     EXPECT_TRUE(sh.munchii_outline_enabled == 1u);
+    p3_runner_shell_build_render_list(&sh, &rl, 1u);
+    expect_munchii_outline(&rl, P3_RENDER_SPRITE_MUNCHII_OUTLINE_WHITE);
+    shell_input(&in, P3_BUTTON_R1); p3_runner_shell_step(&sh, &in);
+    EXPECT_TRUE(sh.munchii_outline_enabled == 0u);
+    p3_runner_shell_build_render_list(&sh, &rl, 1u);
+    expect_munchii_outline(&rl, P3_RENDER_SPRITE_MUNCHII_OUTLINE_NONE);
     sh.pause_index = 2u; /* QUIT TO TITLE */
     shell_input(&in, P3_BUTTON_CROSS); p3_runner_shell_step(&sh, &in);
     EXPECT_TRUE(sh.state == P3RS_TITLE);
@@ -899,16 +935,52 @@ static void test_shell_takeovers(void)
         p3_runner_shell_build_render_list(&sh, &render, 0u);
         EXPECT_TRUE(render_effect_count(&render, P3_RENDER_EFFECT_OOPS, 3u,
                                         (uint16_t)age) == 1);
+        expect_munchii_outline(
+            &render, P3_RENDER_SPRITE_MUNCHII_OUTLINE_WHITE
+        );
         if (age == 0) {
             first_render_hash = p3_render_list_hash(&render);
         } else if (age == 1) {
             EXPECT_TRUE(p3_render_list_hash(&render) != first_render_hash);
         }
         EXPECT_TRUE(p3_runner_state_hash(&sh.runner) == frozen_hash);
+        if (age == 0) {
+            shell_input(&in, P3_BUTTON_R1);
+        }
         p3_runner_shell_step(&sh, &in);
+        if (age == 0) {
+            EXPECT_TRUE(sh.munchii_outline_enabled == 0u);
+            shell_input(&in, 0u);
+        }
     }
     EXPECT_TRUE(sh.takeover_kind == P3_RENDER_EFFECT_NONE);
     EXPECT_TRUE(p3_runner_state_hash(&sh.runner) != frozen_hash);
+    EXPECT_TRUE(sh.runner.invuln == P3_RUN_HIT_GRACE - 1u);
+
+    /* White replaces the old i-frame blink: every animation field contains
+     * exactly one visible Munchii command while grace is active. */
+    for (age = 0; age < 32; age++) {
+        p3_runner_shell_build_render_list(&sh, &render, (uint32_t)age);
+        expect_munchii_outline(
+            &render, P3_RENDER_SPRITE_MUNCHII_OUTLINE_WHITE
+        );
+    }
+    sh.runner.course.obstacle_count = 0u;
+    for (age = 0; age < (int)P3_RUN_HIT_GRACE && sh.runner.invuln > 1u;
+         age++) {
+        p3_runner_shell_step(&sh, &in);
+    }
+    EXPECT_TRUE(sh.runner.invuln == 1u);
+    p3_runner_shell_build_render_list(&sh, &render, 0u);
+    expect_munchii_outline(
+        &render, P3_RENDER_SPRITE_MUNCHII_OUTLINE_WHITE
+    );
+    p3_runner_shell_step(&sh, &in);
+    EXPECT_TRUE(sh.runner.invuln == 0u);
+    p3_runner_shell_build_render_list(&sh, &render, 0u);
+    expect_munchii_outline(
+        &render, P3_RENDER_SPRITE_MUNCHII_OUTLINE_NONE
+    );
 
     /* Power-ups and power-downs both use the source/current era, never the
      * fidelity reached after the event. Cover every nonterminal mapping. */
@@ -924,6 +996,9 @@ static void test_shell_takeovers(void)
         EXPECT_TRUE(render_effect_count(
             &render, P3_RENDER_EFFECT_GOOD_BOY,
             (uint16_t)(source_fidelity - 1u), 0u) == 1);
+        expect_munchii_outline(
+            &render, P3_RENDER_SPRITE_MUNCHII_OUTLINE_RAINBOW
+        );
     }
     for (source_fidelity = 2u; source_fidelity <= P3_RUN_MAX_FIDELITY;
          source_fidelity++) {
@@ -937,7 +1012,41 @@ static void test_shell_takeovers(void)
         EXPECT_TRUE(render_effect_count(
             &render, P3_RENDER_EFFECT_OOPS,
             (uint16_t)(source_fidelity - 1u), 0u) == 1);
+        expect_munchii_outline(
+            &render, P3_RENDER_SPRITE_MUNCHII_OUTLINE_WHITE
+        );
     }
+
+    /* Rainbow is driven by takeover age, not the frozen renderer animation
+     * clock, and overrides any remaining white hit grace. */
+    p3_runner_shell_init(&sh);
+    shell_place_heal(&sh, 2u);
+    sh.runner.invuln = 10u;
+    p3_runner_shell_step(&sh, &in);
+    EXPECT_TRUE(sh.takeover_kind == P3_RENDER_EFFECT_GOOD_BOY);
+    for (age = 0; age < (int)P3RS_TAKEOVER_DURATION; age++) {
+        uint16_t flags;
+        uint16_t expected_phase = (uint16_t)(((uint16_t)age >> 1u) & 7u);
+        p3_runner_shell_build_render_list(&sh, &render, 77u);
+        flags = expect_munchii_outline(
+            &render, P3_RENDER_SPRITE_MUNCHII_OUTLINE_RAINBOW
+        );
+        EXPECT_TRUE((flags & P3_RENDER_SPRITE_MUNCHII_OUTLINE_PHASE_MASK) ==
+                    (uint16_t)(expected_phase <<
+                        P3_RENDER_SPRITE_MUNCHII_OUTLINE_PHASE_SHIFT));
+        p3_runner_shell_step(&sh, &in);
+    }
+    EXPECT_TRUE(sh.takeover_kind == P3_RENDER_EFFECT_NONE);
+    EXPECT_TRUE(sh.runner.invuln == 8u);
+    p3_runner_shell_build_render_list(&sh, &render, 77u);
+    expect_munchii_outline(
+        &render, P3_RENDER_SPRITE_MUNCHII_OUTLINE_WHITE
+    );
+    sh.runner.invuln = 0u;
+    p3_runner_shell_build_render_list(&sh, &render, 77u);
+    expect_munchii_outline(
+        &render, P3_RENDER_SPRITE_MUNCHII_OUTLINE_NONE
+    );
 
     /* Practice adds one clamped item at each boundary so the remaining source
      * era cards are visible without changing fidelity. */
@@ -950,6 +1059,9 @@ static void test_shell_takeovers(void)
     p3_runner_shell_build_render_list(&sh, &render, 0u);
     EXPECT_TRUE(render_effect_count(
         &render, P3_RENDER_EFFECT_OOPS, 0u, 0u) == 1);
+    expect_munchii_outline(
+        &render, P3_RENDER_SPRITE_MUNCHII_OUTLINE_WHITE
+    );
 
     p3_runner_shell_init(&sh);
     shell_place_heal(&sh, P3_RUN_MAX_FIDELITY);
@@ -960,6 +1072,9 @@ static void test_shell_takeovers(void)
     p3_runner_shell_build_render_list(&sh, &render, 0u);
     EXPECT_TRUE(render_effect_count(
         &render, P3_RENDER_EFFECT_GOOD_BOY, 3u, 0u) == 1);
+    expect_munchii_outline(
+        &render, P3_RENDER_SPRITE_MUNCHII_OUTLINE_RAINBOW
+    );
 
     /* Fatal damage shows the source-tier card before recording the result. */
     p3_runner_shell_init(&sh);
@@ -969,15 +1084,23 @@ static void test_shell_takeovers(void)
     EXPECT_TRUE(sh.state == P3RS_PLAYING);
     EXPECT_TRUE(sh.takeover_kind == P3_RENDER_EFFECT_OOPS);
     EXPECT_TRUE(sh.takeover_style == 0u);
+    sh.munchii_outline_enabled = 1u;
     for (age = 0; age < (int)P3RS_TAKEOVER_DURATION; age++) {
         p3_runner_shell_build_render_list(&sh, &render, 0u);
         EXPECT_TRUE(render_effect_count(&render, P3_RENDER_EFFECT_OOPS, 0u,
                                         (uint16_t)age) == 1);
+        expect_munchii_outline(
+            &render, P3_RENDER_SPRITE_MUNCHII_OUTLINE_WHITE
+        );
         p3_runner_shell_step(&sh, &in);
     }
     EXPECT_TRUE(sh.state == P3RS_RESULT);
     EXPECT_TRUE(sh.last_outcome == P3_RUN_DOWNED);
     EXPECT_TRUE(sh.takeover_kind == P3_RENDER_EFFECT_NONE);
+    p3_runner_shell_build_render_list(&sh, &render, 0u);
+    expect_munchii_outline(
+        &render, P3_RENDER_SPRITE_MUNCHII_OUTLINE_NONE
+    );
 }
 
 /* Drive the authored Practice layout through the shell, including its wrap and
@@ -1039,6 +1162,12 @@ static void test_practice_takeover_sequence(void)
         EXPECT_TRUE(render_effect_count(
             &render, expected_kind[slot], expected_style[slot], 0u) == 1);
         expect_takeover_scene_style(&render, expected_style[slot]);
+        expect_munchii_outline(
+            &render,
+            expected_kind[slot] == P3_RENDER_EFFECT_OOPS
+                ? P3_RENDER_SPRITE_MUNCHII_OUTLINE_WHITE
+                : P3_RENDER_SPRITE_MUNCHII_OUTLINE_RAINBOW
+        );
 
         /* Non-boundary pickups have already mutated runner fidelity. The render
          * assertions above therefore prove the shell restored source fidelity

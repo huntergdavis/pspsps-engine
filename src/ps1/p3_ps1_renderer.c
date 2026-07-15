@@ -380,8 +380,37 @@ static uint16_t munchii_walk_frame(uint32_t frame_counter)
     return 5u;
 }
 
+static uint16_t munchii_outline_color(uint16_t outline_flags,
+                                      const P3MunchiiRun *run)
+{
+    static const uint16_t rainbow[8] = {
+        (uint16_t)((255u >> 3u) | ((70u >> 3u) << 5u) | ((70u >> 3u) << 10u)),
+        (uint16_t)((255u >> 3u) | ((160u >> 3u) << 5u) | ((40u >> 3u) << 10u)),
+        (uint16_t)((255u >> 3u) | ((235u >> 3u) << 5u) | ((65u >> 3u) << 10u)),
+        (uint16_t)((70u >> 3u) | ((235u >> 3u) << 5u) | ((100u >> 3u) << 10u)),
+        (uint16_t)((60u >> 3u) | ((220u >> 3u) << 5u) | ((255u >> 3u) << 10u)),
+        (uint16_t)((80u >> 3u) | ((110u >> 3u) << 5u) | ((255u >> 3u) << 10u)),
+        (uint16_t)((180u >> 3u) | ((90u >> 3u) << 5u) | ((255u >> 3u) << 10u)),
+        (uint16_t)((255u >> 3u) | ((80u >> 3u) << 5u) | ((190u >> 3u) << 10u)),
+    };
+    uint16_t phase;
+    uint16_t stripe;
+
+    if ((outline_flags & P3_RENDER_SPRITE_MUNCHII_OUTLINE_MASK) !=
+            P3_RENDER_SPRITE_MUNCHII_OUTLINE_RAINBOW) {
+        return rgb15(255, 255, 255);
+    }
+    phase = (uint16_t)(
+        (outline_flags & P3_RENDER_SPRITE_MUNCHII_OUTLINE_PHASE_MASK) >>
+        P3_RENDER_SPRITE_MUNCHII_OUTLINE_PHASE_SHIFT
+    );
+    stripe = (uint16_t)(((uint16_t)run->x + run->y) >> 2u);
+    return rainbow[(phase + stripe) & 7u];
+}
+
 static void draw_munchii_tier(P3Ps1Renderer *renderer, int16_t sx, int16_t sy,
-                              int is_jump, uint16_t tier, int outline_enabled)
+                              int is_jump, uint16_t tier,
+                              uint16_t outline_flags)
 {
     const P3MunchiiStyle *style;
     const P3MunchiiSprFrame *frames;
@@ -409,11 +438,13 @@ static void draw_munchii_tier(P3Ps1Renderer *renderer, int16_t sx, int16_t sy,
     ox = sx + MUNCHII_HITBOX_W / 2 - frame->anchor_x;
     oy = sy + MUNCHII_HITBOX_H - frame->anchor_y;
 
-    if (outline_enabled) {
+    if ((outline_flags & P3_RENDER_SPRITE_MUNCHII_OUTLINE_MASK) !=
+            P3_RENDER_SPRITE_MUNCHII_OUTLINE_NONE) {
         for (run = 0u; run < frame->outline_run_count; run++) {
             const P3MunchiiRun *item = &frame->outline_runs[run];
             draw_rect(renderer, (int16_t)(ox - 1 + item->x), (int16_t)(oy - 1 + item->y),
-                      (int16_t)item->len, 1, rgb15(255, 255, 255), 7);
+                      (int16_t)item->len, 1,
+                      munchii_outline_color(outline_flags, item), 7);
         }
     }
 
@@ -566,7 +597,9 @@ static void draw_swooper(P3Ps1Renderer *renderer, int16_t x, int16_t y, uint16_t
 static void draw_sprite(P3Ps1Renderer *renderer, const P3RenderCommand *command)
 {
     uint16_t tier = command->flags & P3_RENDER_SPRITE_FIDELITY_MASK;
-    int munchii_outline = (command->flags & P3_RENDER_SPRITE_MUNCHII_OUTLINE) != 0u;
+    uint16_t munchii_outline = command->flags &
+        (P3_RENDER_SPRITE_MUNCHII_OUTLINE_MASK |
+         P3_RENDER_SPRITE_MUNCHII_OUTLINE_PHASE_MASK);
 
     if (strcmp(command->id, "munchii") == 0) {
         draw_munchii_tier(renderer, command->x, command->y, 0, tier, munchii_outline);
