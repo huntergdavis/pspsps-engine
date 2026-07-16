@@ -54,49 +54,49 @@
       "encoded_file": "sfx/encoded/oops_1950s.spu",
       "id": "oops_1950s",
       "sample_rate": 22050,
-      "sha256": "56ae96a6b2a81b12499954a81ca100f07bdf48e83d250a81a025d65fb0bd5d67"
+      "sha256": "17f89b1636fc5f70db81d4a40c7de01a3e22903f2a67994549bdfcad4bde6004"
     },
     {
       "encoded_file": "sfx/encoded/oops_1980s.spu",
       "id": "oops_1980s",
       "sample_rate": 22050,
-      "sha256": "a3abf6297c98cdd30b0585753f9d7ccdc08de3971e68c3118fe5685d26d06249"
+      "sha256": "4a52662a31e90cb274b0eec0839ca77f09f9e9e5cfcba3a9a2e920458ddb3f9f"
     },
     {
       "encoded_file": "sfx/encoded/oops_2000s.spu",
       "id": "oops_2000s",
       "sample_rate": 22050,
-      "sha256": "68e70826fedd25cbb9945bf99d361aa78b9ebad34391080cf68fbf98a2d37b2f"
+      "sha256": "29c9e6e2a36b27b6ff3f98a0b78c17b9da3bcbe88e54bc5c82b48e3e2c934db6"
     },
     {
       "encoded_file": "sfx/encoded/oops_modern.spu",
       "id": "oops_modern",
       "sample_rate": 32000,
-      "sha256": "b8f706cb5aa48973bc9a5669d2516934c5a665a6167efd307dea83e1389a6498"
+      "sha256": "d46d67dd5bac56864c21738d77551a58d8bde24d1acaedfa0d50688a851c0c67"
     },
     {
       "encoded_file": "sfx/encoded/good_boy_1950s.spu",
       "id": "good_boy_1950s",
       "sample_rate": 22050,
-      "sha256": "78c0a11aa23f734eb1185022f27cbfe8ede49f2f3e005f819d83059536faa395"
+      "sha256": "35e2e63ca2b3f0eccc99e7f06c7a858489d1670088b01b4eab39d79d7be91695"
     },
     {
       "encoded_file": "sfx/encoded/good_boy_1980s.spu",
       "id": "good_boy_1980s",
       "sample_rate": 22050,
-      "sha256": "2b2ca083aebfb7b2c092be74082d3f6dd5480f16451a4573ad88f7fc04b8070b"
+      "sha256": "5e1208d28ee89b49af8f32530af35516d4568f1be2d3bed1c6931f1586891782"
     },
     {
       "encoded_file": "sfx/encoded/good_boy_2000s.spu",
       "id": "good_boy_2000s",
       "sample_rate": 22050,
-      "sha256": "2a489266b3d1aaf42fdf308c6a7f64b559c55a59ad6e4785bc411b09d91f3d3f"
+      "sha256": "180f9a8f4aced7c54d886f12eb70fa1d2e6cc495f820d13697557c91581cae4e"
     },
     {
       "encoded_file": "sfx/encoded/good_boy_modern.spu",
       "id": "good_boy_modern",
       "sample_rate": 32000,
-      "sha256": "2ffeceff3e6ccb475119d5ae30b32944bcbcbd426833922fcb7e358f5470151f"
+      "sha256": "d75d68417dd3b6b378fca1956a3d57f80d1566c531fa1b73b6133938590acd5f"
     }
   ]
 }

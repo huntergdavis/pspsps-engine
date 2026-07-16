@@ -7,7 +7,7 @@
 
 #define P3_PS1_AUDIO_BANK_FORMAT "zoomies-ps1-resident-sfx-v2"
 #define P3_PS1_AUDIO_BANK_SLOT_COUNT 16u
-#define P3_PS1_AUDIO_BANK_BYTES 60288u
+#define P3_PS1_AUDIO_BANK_BYTES 54080u
 #define P3_PS1_AUDIO_BANK_MAX_BYTES 65536u
 
 typedef struct P3Ps1AudioResidentSample {

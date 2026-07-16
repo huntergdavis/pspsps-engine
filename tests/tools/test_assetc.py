@@ -103,7 +103,7 @@ def main(argv: list[str]) -> int:
         assert actual_manifest["format"] == "zoomies-ps1-resident-sfx-v2"
         assert actual_manifest["source_format"] == "zoomies-resident-sfx-source-v2"
         assert "sample_bytes" not in actual_manifest
-        assert actual_manifest["stats"] == {"bank_bytes": 60288, "slots": 16}
+        assert actual_manifest["stats"] == {"bank_bytes": 54080, "slots": 16}
         assert [sample["id"] for sample in actual_manifest["samples"]] == expected_sfx_ids
         assert len({sample["byte_count"] for sample in actual_manifest["samples"]}) > 2
         assert all(sample["byte_count"] > 0 for sample in actual_manifest["samples"])
@@ -117,7 +117,7 @@ def main(argv: list[str]) -> int:
         assert actual_manifest["stats"]["bank_bytes"] <= actual_manifest["budgets"]["max_bank_bytes"]
         assert "p3_ps1_audio_resident_bank" in c_out.read_text(encoding="utf-8")
         assert "_size_check" in c_out.read_text(encoding="utf-8")
-        assert "#define P3_PS1_AUDIO_BANK_BYTES 60288u" in h_out.read_text(encoding="utf-8")
+        assert "#define P3_PS1_AUDIO_BANK_BYTES 54080u" in h_out.read_text(encoding="utf-8")
         assert "#define P3_PS1_AUDIO_BANK_MAX_BYTES 65536u" in h_out.read_text(encoding="utf-8")
         assert "uint32_t byte_count;" in h_out.read_text(encoding="utf-8")
 
