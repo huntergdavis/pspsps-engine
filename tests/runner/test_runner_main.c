@@ -122,6 +122,7 @@ static void test_low_stress_course_pressure(void)
             uint16_t i;
 
             p3_runner_init(&r, seed, (P3RunDifficulty)d);
+            EXPECT_TRUE(r.course.roof[0] == 10u);
             for (tx = 0; tx < (int)r.course.width_tiles; tx++) {
                 if (r.course.roof[tx] >= r.course.rows) {
                     gap_run++;
@@ -129,6 +130,8 @@ static void test_low_stress_course_pressure(void)
                     EXPECT_TRUE(gap_run <= gap_limit[d]);
                 } else {
                     gap_run = 0;
+                    EXPECT_TRUE(r.course.roof[tx] >= 9u);
+                    EXPECT_TRUE(r.course.roof[tx] <= 11u);
                 }
             }
 
@@ -508,6 +511,92 @@ static const P3RenderCommand *find_building_screen_x(const P3RenderList *list,
     return 0;
 }
 
+static const P3RenderCommand *find_first_command(const P3RenderList *list,
+                                                  P3RenderCommandType type,
+                                                  const char *id)
+{
+    uint32_t i;
+    for (i = 0u; i < list->count; i++) {
+        const P3RenderCommand *command = &list->commands[i];
+        if (command->type == type &&
+                (id == 0 || strcmp(command->id, id) == 0)) {
+            return command;
+        }
+    }
+    return 0;
+}
+
+/* The lower practice roof is framed inside every approved TV opening without
+ * changing simulation geometry between fidelities. */
+static void test_viewport_vertical_framing(void)
+{
+    const int16_t y_offset[4] = {-12, -8, 0, 0};
+    const int16_t player_x[4] = {96, 120, 96, 96};
+    const int16_t hole_top[4] = {72, 51, 42, 0};
+    const int16_t hole_bottom[4] = {171, 176, 180, 240};
+    P3Runner r;
+    P3RenderList list;
+    int fidelity;
+
+    p3_runner_init_level1(&r, P3_RUN_CRUISE);
+    EXPECT_TRUE(r.course.roof[0] == 11u);
+    EXPECT_TRUE(r.course.spawn_y == p3_fixed_from_int(160));
+    EXPECT_TRUE(r.player.y == p3_fixed_from_int(160));
+
+    /* Put one of each roof item beside Munchii so all relevant commands share
+     * the same camera frame and can be checked together. */
+    r.course.obstacles[0].x = r.player.x + p3_fixed_from_int(32);
+    r.course.obstacles[0].y = p3_fixed_from_int(11 * P3_RUN_TILE - 14);
+    r.course.treats[0].x = r.player.x + p3_fixed_from_int(48);
+    r.course.treats[0].y = p3_fixed_from_int(11 * P3_RUN_TILE - 14);
+    r.course.treats[0].taken = 0u;
+
+    for (fidelity = 1; fidelity <= 4; fidelity++) {
+        const P3RenderCommand *building;
+        const P3RenderCommand *player;
+        const P3RenderCommand *hazard;
+        const P3RenderCommand *treat;
+        int index = fidelity - 1;
+
+        r.fidelity = (uint8_t)fidelity;
+        p3_runner_build_render_list(
+            &r, &list, 0u, P3_RENDER_SPRITE_MUNCHII_OUTLINE_WHITE
+        );
+        building = find_first_command(
+            &list, P3_RENDER_BUILDING_COLUMN, 0
+        );
+        player = find_first_command(&list, P3_RENDER_SPRITE, "munchii");
+        hazard = find_first_command(&list, P3_RENDER_SPRITE, "prickle");
+        treat = find_first_command(&list, P3_RENDER_SPRITE, "steak");
+
+        EXPECT_TRUE(building != 0);
+        EXPECT_TRUE(player != 0);
+        EXPECT_TRUE(hazard != 0);
+        EXPECT_TRUE(treat != 0);
+        if (building != 0) {
+            EXPECT_TRUE(building->y == 176 + y_offset[index]);
+            EXPECT_TRUE(building->h == 48);
+        }
+        if (player != 0) {
+            EXPECT_TRUE(player->x == player_x[index]);
+            EXPECT_TRUE(player->y == 160 + y_offset[index]);
+            EXPECT_TRUE(player->y >= hole_top[index]);
+            EXPECT_TRUE(player->y + P3_RUN_PLAYER_H <= hole_bottom[index]);
+        }
+        if (hazard != 0) {
+            EXPECT_TRUE(hazard->y == 162 + y_offset[index]);
+            EXPECT_TRUE(hazard->y - 2 >= hole_top[index]);
+            EXPECT_TRUE(hazard->y + 14 <= hole_bottom[index]);
+        }
+        if (treat != 0) {
+            EXPECT_TRUE(treat->y == 162 + y_offset[index]);
+            EXPECT_TRUE(treat->y - 2 >= hole_top[index]);
+            EXPECT_TRUE(treat->y + 14 <= hole_bottom[index]);
+        }
+        EXPECT_TRUE(list.overflowed == 0u);
+    }
+}
+
 /* Building art derives exposed edge flags from the unchanged roof collision
  * array, and carries stable continuous pattern keys rather than screen positions. */
 static void test_building_column_render_commands(void)
@@ -651,7 +740,7 @@ static void test_practice(void)
 
     /* Flat throughout — no gaps means no falls. */
     for (c = 0; c < (int)r.course.width_tiles; c++) {
-        if (r.course.roof[c] >= r.course.rows) {
+        if (r.course.roof[c] != 11u) {
             all_flat = 0;
         }
     }
@@ -1503,6 +1592,7 @@ int main(void)
     test_finish_no_softlock();
     test_post_end_is_noop();
     test_render_list();
+    test_viewport_vertical_framing();
     test_building_column_render_commands();
     test_practice();
     test_practice_fidelity_boundaries();

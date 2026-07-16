@@ -17,6 +17,8 @@
 #define SCREEN_H 240
 #define TILE P3_RUN_TILE
 #define CRT_VIEWPORT_WORLD_INSET 24
+#define FIFTIES_VIEWPORT_WORLD_Y_OFFSET (-12)
+#define CRT_VIEWPORT_WORLD_Y_OFFSET (-8)
 /* Roof parity and the five-column facade rhythm repeat every ten columns.
  * Keeping the continuous key in this range also prevents a long-running
  * practice loop from wrapping the render-command field arbitrarily. */
@@ -45,6 +47,22 @@ static uint16_t tier_flag(uint8_t fidelity)
 static int32_t viewport_world_inset(uint8_t fidelity)
 {
     return fidelity == 2u ? CRT_VIEWPORT_WORLD_INSET : 0;
+}
+
+/* The approved period-TV art is an overlay with a transparent screen hole, not
+ * a true scaled viewport. Lower rooftops fit the LCD and borderless tiers as-is;
+ * lift the two deeper cabinets just enough to keep Munchii and roof items above
+ * their rounded lower bezels. This is presentation-only: collision never varies
+ * with fidelity. */
+static int32_t viewport_world_y_offset(uint8_t fidelity)
+{
+    if (fidelity == 1u) {
+        return FIFTIES_VIEWPORT_WORLD_Y_OFFSET;
+    }
+    if (fidelity == 2u) {
+        return CRT_VIEWPORT_WORLD_Y_OFFSET;
+    }
+    return 0;
 }
 
 static uint16_t sky_color(uint16_t tier)
@@ -186,6 +204,7 @@ void p3_runner_build_render_list(const P3Runner *r, P3RenderList *out,
     uint16_t tier = tier_flag(r->fidelity);
     uint16_t munchii_flags = tier;
     int32_t cam = r->camera_x - viewport_world_inset(r->fidelity);
+    int32_t world_y_offset = viewport_world_y_offset(r->fidelity);
     int32_t rows = (int32_t)r->course.rows;
     int32_t tx0;
     int32_t tx1;
@@ -223,7 +242,7 @@ void p3_runner_build_render_list(const P3Runner *r, P3RenderList *out,
             continue; /* open gap */
         }
         sx = (int16_t)(tx * TILE - cam);
-        sy = (int16_t)(roof * TILE);
+        sy = (int16_t)(roof * TILE + world_y_offset);
         body_h = (int16_t)((rows - roof) * TILE);
         if (body_h > SCREEN_H) {
             body_h = SCREEN_H;
@@ -255,7 +274,13 @@ void p3_runner_build_render_list(const P3Runner *r, P3RenderList *out,
         if (!visible_x(p3_fixed_floor(o->x), cam)) {
             continue;
         }
-        p3_render_push_sprite(out, (int16_t)((p3_fixed_floor(o->x)) - cam), (int16_t)(p3_fixed_floor(o->y)), "prickle", tier);
+        p3_render_push_sprite(
+            out,
+            (int16_t)(p3_fixed_floor(o->x) - cam),
+            (int16_t)(p3_fixed_floor(o->y) + world_y_offset),
+            "prickle",
+            tier
+        );
     }
 
     /* Steak treats (skip collected). */
@@ -264,7 +289,13 @@ void p3_runner_build_render_list(const P3Runner *r, P3RenderList *out,
         if (t->taken || !visible_x(p3_fixed_floor(t->x), cam)) {
             continue;
         }
-        p3_render_push_sprite(out, (int16_t)((p3_fixed_floor(t->x)) - cam), (int16_t)(p3_fixed_floor(t->y)), "steak", tier);
+        p3_render_push_sprite(
+            out,
+            (int16_t)(p3_fixed_floor(t->x) - cam),
+            (int16_t)(p3_fixed_floor(t->y) + world_y_offset),
+            "steak",
+            tier
+        );
     }
 
     /* Patrolling birds. */
@@ -273,7 +304,13 @@ void p3_runner_build_render_list(const P3Runner *r, P3RenderList *out,
         if (!visible_x(p3_fixed_floor(b->x), cam)) {
             continue;
         }
-        p3_render_push_sprite(out, (int16_t)((p3_fixed_floor(b->x)) - cam), (int16_t)(p3_fixed_floor(b->y)), "swooper", tier);
+        p3_render_push_sprite(
+            out,
+            (int16_t)(p3_fixed_floor(b->x) - cam),
+            (int16_t)(p3_fixed_floor(b->y) + world_y_offset),
+            "swooper",
+            tier
+        );
     }
 
     /* Walk on the ground and use jump-arc frames in the air. Hit feedback is
@@ -283,7 +320,7 @@ void p3_runner_build_render_list(const P3Runner *r, P3RenderList *out,
         p3_render_push_sprite(
             out,
             (int16_t)((p3_fixed_floor(r->player.x)) - cam),
-            (int16_t)(p3_fixed_floor(r->player.y)),
+            (int16_t)(p3_fixed_floor(r->player.y) + world_y_offset),
             pid,
             munchii_flags);
     }

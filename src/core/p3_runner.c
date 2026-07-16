@@ -241,9 +241,9 @@ static void generate_course(P3RunCourse *course, uint64_t seed, P3RunDifficulty 
     const P3RunTuning *t = tuning_for(difficulty);
     P3Rng rng;
     int32_t rows = P3_RUN_ROWS;
-    int32_t roof_min = (rows * 28) / 100;
-    int32_t roof_max = (rows * 62) / 100;
-    int32_t max_down = 4;
+    int32_t roof_min = 9;
+    int32_t roof_max = 11;
+    int32_t max_down = 2;
     int32_t cur_roof;
     int32_t first_w;
     int32_t x;
@@ -590,7 +590,7 @@ static void add_treat(P3RunCourse *course, int32_t col, int32_t roof)
  * at each boundary previews the clamped tier's presentation effect without
  * changing fidelity, so all eight era-specific cards are reachable. */
 #define PRACTICE_WIDTH 320
-#define PRACTICE_ROOF 8
+#define PRACTICE_ROOF 11
 /* Wrap when the player nears the end, teleporting back to a matching flat point.
  * Both endpoints sit in empty runway with >1 screen of flat on each side, so the
  * jump is seamless. */
