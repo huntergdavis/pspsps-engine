@@ -65,7 +65,7 @@ static const P3RunTuning TUNING[P3_RUN_DIFFICULTY_COUNT] = {
 static const P3RunTuning *tuning_for(P3RunDifficulty d)
 {
     if ((unsigned)d >= P3_RUN_DIFFICULTY_COUNT) {
-        d = P3_RUN_STANDARD;
+        d = P3_RUN_CRUISE;
     }
     return &TUNING[d];
 }
@@ -556,7 +556,8 @@ void p3_runner_init(P3Runner *r, uint64_t seed, P3RunDifficulty difficulty)
 {
     memset(r, 0, sizeof(*r));
     r->seed = seed;
-    r->difficulty = (unsigned)difficulty < P3_RUN_DIFFICULTY_COUNT ? difficulty : P3_RUN_STANDARD;
+    r->difficulty = (unsigned)difficulty < P3_RUN_DIFFICULTY_COUNT
+        ? difficulty : P3_RUN_CRUISE;
     generate_course(&r->course, seed, r->difficulty);
     reset_player_from_course(r);
 }
@@ -626,7 +627,8 @@ void p3_runner_init_level1(P3Runner *r, P3RunDifficulty difficulty)
 {
     memset(r, 0, sizeof(*r));
     r->seed = 0;
-    r->difficulty = (unsigned)difficulty < P3_RUN_DIFFICULTY_COUNT ? difficulty : P3_RUN_STANDARD;
+    r->difficulty = (unsigned)difficulty < P3_RUN_DIFFICULTY_COUNT
+        ? difficulty : P3_RUN_CRUISE;
     build_practice_course(&r->course);
     r->practice = 1u;
     r->loop = 1u;

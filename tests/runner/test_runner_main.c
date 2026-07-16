@@ -87,7 +87,12 @@ static void test_horizontal_pace_rebalance(void)
     EXPECT_TRUE(finish[P3_RUN_CRUISE] < finish[P3_RUN_STANDARD]);
     EXPECT_TRUE(finish[P3_RUN_STANDARD] < finish[P3_RUN_FRANTIC]);
     EXPECT_TRUE(p3_runner_run_speed((P3RunDifficulty)99, 0) ==
-                start[P3_RUN_STANDARD]);
+                start[P3_RUN_CRUISE]);
+
+    p3_runner_init(&practice, 1u, (P3RunDifficulty)99);
+    EXPECT_TRUE(practice.difficulty == P3_RUN_CRUISE);
+    p3_runner_init_level1(&practice, (P3RunDifficulty)99);
+    EXPECT_TRUE(practice.difficulty == P3_RUN_CRUISE);
 
     p3_runner_init_level1(&practice, P3_RUN_STANDARD);
     EXPECT_TRUE(practice.player.vx == scale_pace_70_percent(
