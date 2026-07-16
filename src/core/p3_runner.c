@@ -35,7 +35,7 @@
 #define PLAN_GRAVITY_FALL  p3_fixed_from_int(2200)
 
 #define CAMERA_LEFT_MARGIN 96   /* px (~0.30 of a 320px view) */
-#define PRACTICE_BASE_RUN_SPEED p3_fixed_from_int(190)
+#define PRACTICE_BASE_RUN_SPEED p3_fixed_from_int(160)
 #define RUN_PACE_NUMERATOR 7
 #define RUN_PACE_DENOMINATOR 10
 
@@ -48,15 +48,18 @@ typedef struct P3RunTuning {
     int32_t ramp_px;
     int32_t bw_min;
     int32_t bw_max;
+    int32_t gap_pct;
+    int32_t gap_max;
+    int32_t climb_max;
     int32_t haz_pct;
     int32_t treat_pct;
     int32_t bird_pct;
 } P3RunTuning;
 
 static const P3RunTuning TUNING[P3_RUN_DIFFICULTY_COUNT] = {
-    /* Cruise   */ {170, 300, 5000, 6, 11, 25, 14, 10},
-    /* Standard */ {210, 410, 4000, 4,  9, 45, 20, 16},
-    /* Frantic  */ {255, 540, 3200, 3,  7, 70, 28, 22},
+    /* Cruise   */ {150, 230, 8000, 10, 18, 45, 2, 1,  8, 25,  2},
+    /* Standard */ {180, 300, 7000,  8, 15, 65, 3, 2, 15, 25,  5},
+    /* Frantic  */ {215, 390, 6000,  7, 12, 85, 4, 2, 25, 20, 10},
 };
 
 static const P3RunTuning *tuning_for(P3RunDifficulty d)
@@ -273,39 +276,50 @@ static void generate_course(P3RunCourse *course, uint64_t seed, P3RunDifficulty 
         int32_t gap_cap;
         int32_t gap_w;
         int32_t bw;
+        int32_t make_gap;
 
         bounds_tiles(v, &max_gap, &max_climb);
+        make_gap = rng_range(&rng, 0, 99) < t->gap_pct;
+        if (make_gap) {
+            up_room = max_climb;
+            if (up_room > t->climb_max) {
+                up_room = t->climb_max;
+            }
+            if ((max_gap - 1) / 2 < up_room) {
+                up_room = (max_gap - 1) / 2;
+            }
+            if (cur_roof - roof_min < up_room) {
+                up_room = cur_roof - roof_min;
+            }
+            if (up_room < 0) {
+                up_room = 0;
+            }
+            down_room = roof_max - cur_roof;
+            if (down_room > max_down) {
+                down_room = max_down;
+            }
+            if (down_room < 0) {
+                down_room = 0;
+            }
+            next_roof = cur_roof + rng_range(&rng, -up_room, down_room);
 
-        up_room = max_climb;
-        if ((max_gap - 1) / 2 < up_room) {
-            up_room = (max_gap - 1) / 2;
-        }
-        if (cur_roof - roof_min < up_room) {
-            up_room = cur_roof - roof_min;
-        }
-        if (up_room < 0) {
-            up_room = 0;
-        }
-        down_room = roof_max - cur_roof;
-        if (down_room > max_down) {
-            down_room = max_down;
-        }
-        if (down_room < 0) {
-            down_room = 0;
-        }
-        next_roof = cur_roof + rng_range(&rng, -up_room, down_room);
-
-        up = cur_roof - next_roof;
-        if (up < 0) {
-            up = 0;
-        }
-        gap_cap = max_gap - 2 * up;
-        if (gap_cap < 1) {
-            gap_cap = 1;
-        }
-        gap_w = rng_range(&rng, 1, gap_cap);
-        if (gap_w > gap_cap) {
-            gap_w = gap_cap;
+            up = cur_roof - next_roof;
+            if (up < 0) {
+                up = 0;
+            }
+            gap_cap = max_gap - 2 * up;
+            if (gap_cap > t->gap_max) {
+                gap_cap = t->gap_max;
+            }
+            if (gap_cap < 1) {
+                gap_cap = 1;
+            }
+            gap_w = rng_range(&rng, 1, gap_cap);
+        } else {
+            /* Quiet stretches are genuinely continuous: changing height here
+             * would create an unavoidable wall with no jump runway. */
+            next_roof = cur_roof;
+            gap_w = 0;
         }
         /* gap columns stay open (roof == rows) */
         x += gap_w;
@@ -317,51 +331,54 @@ static void generate_course(P3RunCourse *course, uint64_t seed, P3RunDifficulty 
         bw = clamp_i32(bw, 1, (int32_t)course->width_tiles - x);
         fill_building(course, x, bw, next_roof);
 
-        /* Decoration — a mutually exclusive chain; the && short-circuits, which
-         * matters because it consumes RNG draws conditionally. Every branch that
-         * fires draws its placement RNG BEFORE the cap check, so an exhausted
-         * decoration array (which the 640/640/256 caps make unreachable for a
-         * COURSE_TILES course, but a future density bump might not) drops the
-         * decoration without desyncing the shared RNG stream.
-         *
-         * Note: birds require bw >= 8, but Frantic's bw_max is 7, so Frantic
-         * intentionally never spawns birds (faithful to zoomies — its hazards
-         * come from the 70% obstacle rate). The bird_pct there is vestigial. */
-        if (bw >= 6 && rng_range(&rng, 0, 99) < t->haz_pct) {
-            int32_t col = x + rng_range(&rng, 2, bw - 3);
-            if (course->obstacle_count < P3_RUN_MAX_OBSTACLES) {
-                P3RunObstacle *o = &course->obstacles[course->obstacle_count++];
-                o->x = p3_fixed_from_int(col * P3_RUN_TILE + 2);
-                o->y = p3_fixed_from_int(next_roof * P3_RUN_TILE - 14);
-                o->w = 12;
-                o->h = 14;
-            }
-        } else if (bw >= 5 && rng_range(&rng, 0, 99) < t->treat_pct) {
-            int32_t col = x + rng_range(&rng, 2, bw - 2);
-            if (course->treat_count < P3_RUN_MAX_TREATS) {
-                P3RunTreat *tr = &course->treats[course->treat_count++];
-                tr->x = p3_fixed_from_int(col * P3_RUN_TILE + 2);
-                tr->y = p3_fixed_from_int(next_roof * P3_RUN_TILE - 14);
-                tr->w = 12;
-                tr->h = 14;
-                tr->taken = 0;
-            }
-        } else if (bw >= 8 && rng_range(&rng, 0, 99) < t->bird_pct) {
-            int32_t center = (x * P3_RUN_TILE) + (bw * P3_RUN_TILE) / 2;
-            int32_t dive = rng_range(&rng, 0, 1);
-            if (course->bird_count < P3_RUN_MAX_BIRDS) {
-                P3RunBird *b = &course->birds[course->bird_count++];
-                b->home_x = p3_fixed_from_int(center);
-                b->dive = (uint8_t)dive;
-                b->w = 14;
-                b->h = 12;
-                if (dive) {
-                    b->home_y = p3_fixed_from_int(next_roof * P3_RUN_TILE - 34);
-                } else {
-                    b->home_y = p3_fixed_from_int(next_roof * P3_RUN_TILE - 12);
+        /* One encounter roll makes the table percentages literal. Ineligible
+         * encounters resolve to empty space instead of silently increasing a
+         * different type's density. Hazards keep four safe landing tiles and
+         * three clear departure tiles; birds need enough roof for their strafe. */
+        {
+            int32_t encounter = rng_range(&rng, 0, 99);
+            if (encounter < t->haz_pct) {
+                if (bw >= 8) {
+                    int32_t col = x + rng_range(&rng, 4, bw - 4);
+                    if (course->obstacle_count < P3_RUN_MAX_OBSTACLES) {
+                        P3RunObstacle *o = &course->obstacles[course->obstacle_count++];
+                        o->x = p3_fixed_from_int(col * P3_RUN_TILE + 2);
+                        o->y = p3_fixed_from_int(next_roof * P3_RUN_TILE - 14);
+                        o->w = 12;
+                        o->h = 14;
+                    }
                 }
-                b->x = b->home_x;
-                b->y = b->home_y;
+            } else if (encounter < t->haz_pct + t->treat_pct) {
+                if (bw >= 6) {
+                    int32_t col = x + rng_range(&rng, 3, bw - 3);
+                    if (course->treat_count < P3_RUN_MAX_TREATS) {
+                        P3RunTreat *tr = &course->treats[course->treat_count++];
+                        tr->x = p3_fixed_from_int(col * P3_RUN_TILE + 2);
+                        tr->y = p3_fixed_from_int(next_roof * P3_RUN_TILE - 14);
+                        tr->w = 12;
+                        tr->h = 14;
+                        tr->taken = 0;
+                    }
+                }
+            } else if (encounter < t->haz_pct + t->treat_pct + t->bird_pct) {
+                if (bw >= 10) {
+                    int32_t center = (x * P3_RUN_TILE) + (bw * P3_RUN_TILE) / 2;
+                    int32_t dive = rng_range(&rng, 0, 1);
+                    if (course->bird_count < P3_RUN_MAX_BIRDS) {
+                        P3RunBird *b = &course->birds[course->bird_count++];
+                        b->home_x = p3_fixed_from_int(center);
+                        b->dive = (uint8_t)dive;
+                        b->w = 14;
+                        b->h = 12;
+                        if (dive) {
+                            b->home_y = p3_fixed_from_int(next_roof * P3_RUN_TILE - 34);
+                        } else {
+                            b->home_y = p3_fixed_from_int(next_roof * P3_RUN_TILE - 12);
+                        }
+                        b->x = b->home_x;
+                        b->y = b->home_y;
+                    }
+                }
             }
         }
 

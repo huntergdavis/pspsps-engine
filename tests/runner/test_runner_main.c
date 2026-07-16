@@ -51,8 +51,8 @@ static p3_fixed scale_pace_70_percent(p3_fixed speed)
     return (p3_fixed)(((int64_t)speed * 7) / 10);
 }
 
-/* Horizontal pace is uniformly 30% slower without changing 60 Hz simulation
- * time, jump physics, or the distance landmarks used by each speed ramp. */
+/* Each preset keeps the global 70% pace scale, but now starts slower, tops out
+ * lower, and takes longer to reach its ceiling. */
 static void test_horizontal_pace_rebalance(void)
 {
     P3Runner practice;
@@ -60,9 +60,9 @@ static void test_horizontal_pace_rebalance(void)
     p3_fixed start[P3_RUN_DIFFICULTY_COUNT];
     p3_fixed middle[P3_RUN_DIFFICULTY_COUNT];
     p3_fixed finish[P3_RUN_DIFFICULTY_COUNT];
-    const int32_t ramp[P3_RUN_DIFFICULTY_COUNT] = {5000, 4000, 3200};
-    const int32_t base_start[P3_RUN_DIFFICULTY_COUNT] = {170, 210, 255};
-    const int32_t base_finish[P3_RUN_DIFFICULTY_COUNT] = {300, 410, 540};
+    const int32_t ramp[P3_RUN_DIFFICULTY_COUNT] = {8000, 7000, 6000};
+    const int32_t base_start[P3_RUN_DIFFICULTY_COUNT] = {150, 180, 215};
+    const int32_t base_finish[P3_RUN_DIFFICULTY_COUNT] = {230, 300, 390};
     int d;
 
     for (d = 0; d < P3_RUN_DIFFICULTY_COUNT; d++) {
@@ -91,7 +91,7 @@ static void test_horizontal_pace_rebalance(void)
 
     p3_runner_init_level1(&practice, P3_RUN_STANDARD);
     EXPECT_TRUE(practice.player.vx == scale_pace_70_percent(
-        p3_fixed_from_int(190)));
+        p3_fixed_from_int(160)));
     {
         p3_fixed x_before = practice.player.x;
         set_input(&input, 0, 0, 0);
@@ -101,6 +101,73 @@ static void test_horizontal_pace_rebalance(void)
         EXPECT_TRUE(practice.player.x - x_before ==
                     P3_TICKS_PER_SEC * p3_fixed_per_tick(practice.player.vx));
     }
+}
+
+/* Low-stress generation has bounded gaps, genuinely quiet stretches, and a
+ * difficulty ordering that is visible in aggregate rather than only in labels. */
+static void test_low_stress_course_pressure(void)
+{
+    const int gap_limit[P3_RUN_DIFFICULTY_COUNT] = {2, 3, 4};
+    uint64_t gap_tiles[P3_RUN_DIFFICULTY_COUNT] = {0u};
+    uint64_t bad_encounters[P3_RUN_DIFFICULTY_COUNT] = {0u};
+    uint64_t treats[P3_RUN_DIFFICULTY_COUNT] = {0u};
+    int d;
+
+    for (d = 0; d < P3_RUN_DIFFICULTY_COUNT; d++) {
+        uint64_t seed;
+        for (seed = 1u; seed <= 100u; seed++) {
+            P3Runner r;
+            int gap_run = 0;
+            int tx;
+            uint16_t i;
+
+            p3_runner_init(&r, seed, (P3RunDifficulty)d);
+            for (tx = 0; tx < (int)r.course.width_tiles; tx++) {
+                if (r.course.roof[tx] >= r.course.rows) {
+                    gap_run++;
+                    gap_tiles[d]++;
+                    EXPECT_TRUE(gap_run <= gap_limit[d]);
+                } else {
+                    gap_run = 0;
+                }
+            }
+
+            /* A static hazard always leaves four same-height roof tiles before
+             * it and three after it, giving the player landing and takeoff room. */
+            for (i = 0u; i < r.course.obstacle_count; i++) {
+                int col = (p3_fixed_floor(r.course.obstacles[i].x) - 2) /
+                          P3_RUN_TILE;
+                int roof = r.course.roof[col];
+                int n;
+                for (n = 1; n <= 4; n++) {
+                    EXPECT_TRUE(col - n >= 0);
+                    if (col - n >= 0) {
+                        EXPECT_TRUE(r.course.roof[col - n] == roof);
+                    }
+                }
+                for (n = 1; n <= 3; n++) {
+                    EXPECT_TRUE(col + n < (int)r.course.width_tiles);
+                    if (col + n < (int)r.course.width_tiles) {
+                        EXPECT_TRUE(r.course.roof[col + n] == roof);
+                    }
+                }
+            }
+
+            EXPECT_TRUE(r.course.obstacle_count <= P3_RUN_MAX_OBSTACLES);
+            EXPECT_TRUE(r.course.treat_count <= P3_RUN_MAX_TREATS);
+            EXPECT_TRUE(r.course.bird_count <= P3_RUN_MAX_BIRDS);
+            bad_encounters[d] += r.course.obstacle_count + r.course.bird_count;
+            treats[d] += r.course.treat_count;
+        }
+    }
+
+    EXPECT_TRUE(gap_tiles[P3_RUN_CRUISE] < gap_tiles[P3_RUN_STANDARD]);
+    EXPECT_TRUE(gap_tiles[P3_RUN_STANDARD] < gap_tiles[P3_RUN_FRANTIC]);
+    EXPECT_TRUE(bad_encounters[P3_RUN_CRUISE] <
+                bad_encounters[P3_RUN_STANDARD]);
+    EXPECT_TRUE(bad_encounters[P3_RUN_STANDARD] <
+                bad_encounters[P3_RUN_FRANTIC]);
+    EXPECT_TRUE(treats[P3_RUN_CRUISE] > bad_encounters[P3_RUN_CRUISE]);
 }
 
 /* Peak height (px above spawn) reached over `ticks`, given a jump policy. */
@@ -760,6 +827,7 @@ static void test_shell(void)
 
     p3_runner_shell_init(&sh);
     EXPECT_TRUE(sh.state == P3RS_TITLE);
+    EXPECT_TRUE(sh.difficulty == P3_RUN_CRUISE);
     EXPECT_TRUE(sh.munchii_outline_enabled == 0u);
     EXPECT_TRUE((P3_RENDER_SPRITE_FIDELITY_MASK &
                  (P3_RENDER_SPRITE_MUNCHII_OUTLINE_MASK |
@@ -1423,6 +1491,7 @@ static void test_zero_seed(void)
 int main(void)
 {
     test_horizontal_pace_rebalance();
+    test_low_stress_course_pressure();
     test_jump_feel();
     test_coyote_grace();
     test_autorun_falls();

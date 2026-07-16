@@ -23,7 +23,7 @@
 #define P3_RUN_ROWS 14              /* course height in tiles (fixed horizon) */
 #define P3_RUN_PLAYER_W 12
 #define P3_RUN_PLAYER_H 16
-#define P3_RUN_HIT_GRACE 75u        /* i-frames after a hit, in ticks */
+#define P3_RUN_HIT_GRACE 120u       /* two seconds of i-frames after a hit */
 #define P3_RUN_MAX_FIDELITY 4u      /* tier 4 = sharpest, tier 1 = mono, 0 = dead */
 
 /* Sized to decorate a whole COURSE_TILES course without truncation: worst case

@@ -246,7 +246,7 @@ void p3_runner_shell_init(P3RunnerShell *s)
 {
     memset(s, 0, sizeof(*s));
     s->state = P3RS_TITLE;
-    s->difficulty = P3_RUN_STANDARD;
+    s->difficulty = P3_RUN_CRUISE;
     s->mode = P3RS_MODE_ENDLESS;
     s->seed = 1u;
     s->last_rank = -1;
