@@ -16,6 +16,7 @@ extern uint16_t test_spu_vol_l[8];
 extern uint16_t test_spu_vol_r[8];
 extern uint16_t test_spu_adsr_1[8];
 extern uint16_t test_spu_adsr_2[8];
+extern uint32_t test_spu_dma_chcr;
 
 #define SPU_KEY_OFF1 test_spu_key_off_1
 #define SPU_KEY_OFF2 test_spu_key_off_2
@@ -27,6 +28,7 @@ extern uint16_t test_spu_adsr_2[8];
 #define SPU_CH_VOL_R(voice) test_spu_vol_r[(voice)]
 #define SPU_CH_ADSR1(voice) test_spu_adsr_1[(voice)]
 #define SPU_CH_ADSR2(voice) test_spu_adsr_2[(voice)]
+#define DMA_CHCR(channel) test_spu_dma_chcr
 
 #define getSPUAddr(address) ((uint16_t)((address) >> 3u))
 #define getSPUSampleRate(rate) ((uint16_t)(((uint32_t)(rate) << 12u) / 44100u))

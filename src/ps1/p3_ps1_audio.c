@@ -12,6 +12,23 @@ typedef char P3Ps1AudioBankSizeCheck[
      (P3_PS1_AUDIO_RESIDENT_BANK_BYTES % 64u) == 0u) ? 1 : -1
 ];
 
+#define P3_PS1_AUDIO_DMA4_CHANNEL 4u
+#define P3_PS1_AUDIO_DMA_BUSY (1u << 24u)
+#define P3_PS1_AUDIO_DMA_POLL_LIMIT 400000u
+#define P3_PS1_AUDIO_DMA_ABORT 0x00000201u
+
+static int wait_for_spu_dma(void)
+{
+    for (uint32_t poll = 0u; poll < P3_PS1_AUDIO_DMA_POLL_LIMIT; poll++) {
+        if ((DMA_CHCR(P3_PS1_AUDIO_DMA4_CHANNEL) & P3_PS1_AUDIO_DMA_BUSY) == 0u) {
+            return 1;
+        }
+    }
+
+    DMA_CHCR(P3_PS1_AUDIO_DMA4_CHANNEL) = P3_PS1_AUDIO_DMA_ABORT;
+    return 0;
+}
+
 static void key_off(uint32_t voice_mask)
 {
     SPU_KEY_OFF1 = (uint16_t)voice_mask;
@@ -65,7 +82,7 @@ void p3_ps1_audio_upload(P3Ps1Audio *audio)
 {
     uint32_t spu_addr;
     uint32_t planned_bytes = 0u;
-    uint8_t loaded_count = 0u;
+    size_t written;
 
     if (audio == 0 || audio->initialized == 0u) {
         return;
@@ -78,10 +95,10 @@ void p3_ps1_audio_upload(P3Ps1Audio *audio)
         const P3Ps1AudioResidentSample *sample = &p3_ps1_audio_resident_bank[slot];
         const char *expected_id = p3_audio_sfx_id_for_slot(slot);
 
-        if (sample->words == 0 || sample->id == 0 || expected_id == 0 ||
+        if (sample->id == 0 || expected_id == 0 ||
             strcmp(sample->id, expected_id) != 0 || sample->byte_count == 0u ||
             (sample->byte_count % 64u) != 0u || sample->sample_rate < 4000u ||
-            sample->sample_rate > 44100u ||
+            sample->sample_rate > 44100u || sample->bank_offset != planned_bytes ||
             sample->byte_count > P3_PS1_AUDIO_RESIDENT_BANK_BYTES - planned_bytes) {
             audio->dropped_events++;
             return;
@@ -95,25 +112,34 @@ void p3_ps1_audio_upload(P3Ps1Audio *audio)
         return;
     }
 
+    if (SpuSetTransferMode(SPU_TRANSFER_BY_DMA) != SPU_TRANSFER_BY_DMA ||
+        SpuSetTransferStartAddr(P3_PS1_AUDIO_SPU_DATA_START) !=
+            P3_PS1_AUDIO_SPU_DATA_START) {
+        audio->dropped_events++;
+        return;
+    }
+    /* One descriptor prevents a later sample from being kicked while DMA4 is
+     * still busy. The SDK's SPU status wait does not prove DMA4 completed. */
+    written = SpuWrite(p3_ps1_audio_bank_words, P3_PS1_AUDIO_RESIDENT_BANK_BYTES);
+    if (!wait_for_spu_dma() || written != P3_PS1_AUDIO_RESIDENT_BANK_BYTES ||
+        SpuIsTransferCompleted(SPU_TRANSFER_WAIT) == 0) {
+        audio->dropped_events++;
+        return;
+    }
+
     spu_addr = P3_PS1_AUDIO_SPU_DATA_START;
     for (uint8_t slot = 0u; slot < (uint8_t)P3_AUDIO_SFX_SLOT_COUNT; slot++) {
         const P3Ps1AudioResidentSample *sample = &p3_ps1_audio_resident_bank[slot];
-
-        SpuSetTransferMode(SPU_TRANSFER_BY_DMA);
-        SpuSetTransferStartAddr(spu_addr);
-        SpuWrite(sample->words, sample->byte_count);
-        SpuIsTransferCompleted(SPU_TRANSFER_WAIT);
 
         audio->sample_spu_addr[slot] = spu_addr;
         audio->sample_pitch[slot] = getSPUSampleRate(sample->sample_rate);
         audio->sample_loaded[slot] = 1u;
         spu_addr += sample->byte_count;
-        loaded_count++;
     }
 
     audio->spu_end = spu_addr;
     audio->bank_bytes = (uint32_t)(spu_addr - P3_PS1_AUDIO_SPU_DATA_START);
-    audio->uploaded = loaded_count == (uint8_t)P3_AUDIO_SFX_SLOT_COUNT ? 1u : 0u;
+    audio->uploaded = 1u;
 }
 
 void p3_ps1_audio_play_slot(P3Ps1Audio *audio, uint8_t slot, uint8_t volume, int8_t pan)

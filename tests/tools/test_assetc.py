@@ -115,11 +115,16 @@ def main(argv: list[str]) -> int:
             encoded = resident_sfx_source.parent / sample["encoded_file"]
             assert sample["sha256"] == hashlib.sha256(encoded.read_bytes()).hexdigest()
         assert actual_manifest["stats"]["bank_bytes"] <= actual_manifest["budgets"]["max_bank_bytes"]
-        assert "p3_ps1_audio_resident_bank" in c_out.read_text(encoding="utf-8")
-        assert "_size_check" in c_out.read_text(encoding="utf-8")
+        generated_c = c_out.read_text(encoding="utf-8")
+        generated_h = h_out.read_text(encoding="utf-8")
+        assert "p3_ps1_audio_bank_words" in generated_c
+        assert "p3_ps1_audio_resident_bank" in generated_c
+        assert "P3Ps1AudioBankByteCountCheck" in generated_c
+        assert "p3_ps1_audio_sample_oops_1950s" not in generated_c
         assert "#define P3_PS1_AUDIO_BANK_BYTES 54080u" in h_out.read_text(encoding="utf-8")
         assert "#define P3_PS1_AUDIO_BANK_MAX_BYTES 65536u" in h_out.read_text(encoding="utf-8")
-        assert "uint32_t byte_count;" in h_out.read_text(encoding="utf-8")
+        assert "uint32_t bank_offset;" in generated_h
+        assert "uint32_t byte_count;" in generated_h
 
     with tempfile.TemporaryDirectory() as tmp:
         tmp_path = Path(tmp)

@@ -1478,15 +1478,17 @@ def _emit_resident_sfx_header(path: Path, bank_bytes: int) -> None:
 #define P3_PS1_AUDIO_BANK_FORMAT "{RESIDENT_SFX_BANK_FORMAT}"
 #define P3_PS1_AUDIO_BANK_SLOT_COUNT {len(RESIDENT_SFX_IDS)}u
 #define P3_PS1_AUDIO_BANK_BYTES {bank_bytes}u
+#define P3_PS1_AUDIO_BANK_WORDS (P3_PS1_AUDIO_BANK_BYTES / sizeof(uint32_t))
 #define P3_PS1_AUDIO_BANK_MAX_BYTES {RESIDENT_SFX_BUDGET_BYTES}u
 
 typedef struct P3Ps1AudioResidentSample {{
-    const uint32_t *words;
     const char *id;
+    uint32_t bank_offset;
     uint32_t byte_count;
     uint32_t sample_rate;
 }} P3Ps1AudioResidentSample;
 
+extern const uint32_t p3_ps1_audio_bank_words[P3_PS1_AUDIO_BANK_WORDS];
 extern const P3Ps1AudioResidentSample p3_ps1_audio_resident_bank[P3_AUDIO_SFX_SLOT_COUNT];
 
 #endif
@@ -1505,35 +1507,31 @@ def _emit_resident_sfx_c(path: Path, header_path: Path, samples: list[dict[str, 
         "];",
         "",
     ]
-    for sample in samples:
-        words = sample["words"]  # type: ignore[assignment]
-        symbol = _sample_symbol(str(sample["id"]))
-        lines.append(_c_array_u32(symbol, words))
-        lines.append(
-            f"typedef char {symbol}_size_check["
-            f"(sizeof({symbol}) == {sample['byte_count']}u) ? 1 : -1];"
-        )
-        lines.append("")
-
-    size_expression = " +\n        ".join(
-        f"sizeof({_sample_symbol(str(sample['id']))})" for sample in samples
-    )
+    bank_words = [
+        word
+        for sample in samples
+        for word in sample["words"]  # type: ignore[union-attr]
+    ]
+    lines.append(_c_array_u32("p3_ps1_audio_bank_words", bank_words))
+    lines.append("")
     lines.extend(
         [
             "typedef char P3Ps1AudioBankByteCountCheck[",
-            f"    ({size_expression} == P3_PS1_AUDIO_BANK_BYTES) ? 1 : -1",
+            "    (sizeof(p3_ps1_audio_bank_words) == P3_PS1_AUDIO_BANK_BYTES) ? 1 : -1",
             "];",
             "",
         ]
     )
     lines.append("const P3Ps1AudioResidentSample p3_ps1_audio_resident_bank[P3_AUDIO_SFX_SLOT_COUNT] = {")
+    bank_offset = 0
     for sample in samples:
         sample_id = str(sample["id"])
         slot_name = f"P3_AUDIO_SFX_SLOT_{sample_id.upper()}"
         lines.append(
-            f'    [{slot_name}] = {{{_sample_symbol(sample_id)}, "{sample_id}", '
+            f'    [{slot_name}] = {{"{sample_id}", {bank_offset}u, '
             f'{sample["byte_count"]}u, {sample["sample_rate"]}u}},'
         )
+        bank_offset += int(sample["byte_count"])
     lines.extend(["};", ""])
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(lines), encoding="utf-8")

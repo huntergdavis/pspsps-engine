@@ -24,6 +24,7 @@ uint16_t test_spu_vol_l[8];
 uint16_t test_spu_vol_r[8];
 uint16_t test_spu_adsr_1[8];
 uint16_t test_spu_adsr_2[8];
+uint32_t test_spu_dma_chcr;
 
 static TestUpload uploads[TEST_MAX_UPLOADS];
 static uint32_t transfer_address;
@@ -32,6 +33,10 @@ static int transfer_mode_calls;
 static int transfer_wait_calls;
 static int init_calls;
 static int failures;
+static int fake_transfer_mode_result;
+static uint32_t fake_transfer_start_result;
+static int fake_write_result;
+static int fake_transfer_wait_result;
 
 #define EXPECT_TRUE(expression) do { \
     if (!(expression)) { \
@@ -70,6 +75,11 @@ static void fake_reset(void)
     transfer_mode_calls = 0;
     transfer_wait_calls = 0;
     init_calls = 0;
+    test_spu_dma_chcr = 0u;
+    fake_transfer_mode_result = SPU_TRANSFER_BY_DMA;
+    fake_transfer_start_result = UINT32_MAX;
+    fake_write_result = -1;
+    fake_transfer_wait_result = 1;
 }
 
 void SpuInit(void)
@@ -93,13 +103,13 @@ int SpuSetTransferMode(int mode)
 {
     EXPECT_EQ(mode, SPU_TRANSFER_BY_DMA);
     transfer_mode_calls++;
-    return mode;
+    return fake_transfer_mode_result;
 }
 
 uint32_t SpuSetTransferStartAddr(uint32_t address)
 {
     transfer_address = address;
-    return address;
+    return fake_transfer_start_result == UINT32_MAX ? address : fake_transfer_start_result;
 }
 
 int SpuWrite(const uint32_t *data, uint32_t size)
@@ -111,14 +121,14 @@ int SpuWrite(const uint32_t *data, uint32_t size)
         uploads[upload_count].size = size;
     }
     upload_count++;
-    return (int)size;
+    return fake_write_result < 0 ? (int)size : fake_write_result;
 }
 
 int SpuIsTransferCompleted(int mode)
 {
     EXPECT_EQ(mode, SPU_TRANSFER_WAIT);
     transfer_wait_calls++;
-    return 1;
+    return fake_transfer_wait_result;
 }
 
 static void test_bank_upload_contract(void)
@@ -137,15 +147,16 @@ static void test_bank_upload_contract(void)
     EXPECT_EQ(test_spu_key_off_2, 0x00ffu);
     EXPECT_EQ(audio.initialized, 1u);
     EXPECT_EQ(audio.uploaded, 1u);
-    EXPECT_EQ(upload_count, P3_AUDIO_SFX_SLOT_COUNT);
-    EXPECT_EQ(transfer_mode_calls, P3_AUDIO_SFX_SLOT_COUNT);
-    EXPECT_EQ(transfer_wait_calls, P3_AUDIO_SFX_SLOT_COUNT);
+    EXPECT_EQ(upload_count, 1);
+    EXPECT_EQ(transfer_mode_calls, 1);
+    EXPECT_EQ(transfer_wait_calls, 1);
+    EXPECT_TRUE(uploads[0].data == p3_ps1_audio_bank_words);
+    EXPECT_EQ(uploads[0].address, P3_PS1_AUDIO_SPU_DATA_START);
+    EXPECT_EQ(uploads[0].size, P3_PS1_AUDIO_BANK_BYTES);
 
     for (slot = 0u; slot < (uint8_t)P3_AUDIO_SFX_SLOT_COUNT; slot++) {
         const P3Ps1AudioResidentSample *sample = &p3_ps1_audio_resident_bank[slot];
-        EXPECT_TRUE(uploads[slot].data == sample->words);
-        EXPECT_EQ(uploads[slot].address, expected_address);
-        EXPECT_EQ(uploads[slot].size, sample->byte_count);
+        EXPECT_EQ(sample->bank_offset, expected_bytes);
         EXPECT_EQ(audio.sample_spu_addr[slot], expected_address);
         EXPECT_EQ(audio.sample_pitch[slot], getSPUSampleRate(sample->sample_rate));
         EXPECT_EQ(audio.sample_loaded[slot], 1u);
@@ -155,6 +166,48 @@ static void test_bank_upload_contract(void)
     EXPECT_EQ(expected_bytes, P3_PS1_AUDIO_BANK_BYTES);
     EXPECT_EQ(audio.bank_bytes, P3_PS1_AUDIO_BANK_BYTES);
     EXPECT_EQ(audio.spu_end, P3_PS1_AUDIO_SPU_DATA_START + P3_PS1_AUDIO_BANK_BYTES);
+}
+
+static void expect_upload_failed(P3Ps1Audio *audio)
+{
+    EXPECT_EQ(audio->uploaded, 0u);
+    EXPECT_EQ(audio->dropped_events, 1u);
+    for (uint8_t slot = 0u; slot < (uint8_t)P3_AUDIO_SFX_SLOT_COUNT; slot++) {
+        EXPECT_EQ(audio->sample_loaded[slot], 0u);
+    }
+}
+
+static void test_bank_upload_failures_are_not_marked_loaded(void)
+{
+    P3Ps1Audio audio;
+
+    fake_reset();
+    p3_ps1_audio_init(&audio);
+    fake_transfer_start_result = 0u;
+    p3_ps1_audio_upload(&audio);
+    expect_upload_failed(&audio);
+    EXPECT_EQ(upload_count, 0);
+
+    fake_reset();
+    p3_ps1_audio_init(&audio);
+    fake_write_result = (int)P3_PS1_AUDIO_BANK_BYTES - 64;
+    p3_ps1_audio_upload(&audio);
+    expect_upload_failed(&audio);
+    EXPECT_EQ(upload_count, 1);
+
+    fake_reset();
+    p3_ps1_audio_init(&audio);
+    fake_transfer_wait_result = 0;
+    p3_ps1_audio_upload(&audio);
+    expect_upload_failed(&audio);
+    EXPECT_EQ(upload_count, 1);
+
+    fake_reset();
+    p3_ps1_audio_init(&audio);
+    test_spu_dma_chcr = 1u << 24u;
+    p3_ps1_audio_upload(&audio);
+    expect_upload_failed(&audio);
+    EXPECT_EQ(test_spu_dma_chcr, 0x00000201u);
 }
 
 static void test_all_takeover_slots_key_expected_voices(void)
@@ -206,6 +259,7 @@ static void test_all_takeover_slots_key_expected_voices(void)
 int main(void)
 {
     test_bank_upload_contract();
+    test_bank_upload_failures_are_not_marked_loaded();
     test_all_takeover_slots_key_expected_voices();
 
     if (failures != 0) {

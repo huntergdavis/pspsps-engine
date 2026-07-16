@@ -427,13 +427,9 @@ if [ -f build-ps1/pspsps.map ]; then
     require_text "p3_ps1_audio_upload" build-ps1/pspsps.map
     require_text "p3_ps1_audio_play_list" build-ps1/pspsps.map
     require_text "p3_ps1_audio_play_slot" build-ps1/pspsps.map
+    require_text "p3_ps1_audio_bank_words" build-ps1/pspsps.map
     require_text "p3_ps1_audio_resident_bank" build-ps1/pspsps.map
-    require_text "p3_ps1_audio_sample_ui_move" build-ps1/pspsps.map
-    for event in \
-        oops_1950s oops_1980s oops_2000s oops_modern \
-        good_boy_1950s good_boy_1980s good_boy_2000s good_boy_modern; do
-        require_text "p3_ps1_audio_sample_${event}" build-ps1/pspsps.map
-    done
+    reject_text "p3_ps1_audio_sample_oops_1950s" build-ps1/pspsps.map
     reject_text "p3_ps1_audio_stream" build-ps1/pspsps.map
     reject_text "p3_ps1_audio_load_from_cd" build-ps1/pspsps.map
     reject_text "p3_ps1_sprite_atlas_words" build-ps1/pspsps.map

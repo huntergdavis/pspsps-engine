@@ -4,55 +4,23 @@ typedef char P3Ps1AudioBankSlotCountCheck[
     (P3_PS1_AUDIO_BANK_SLOT_COUNT == P3_AUDIO_SFX_SLOT_COUNT) ? 1 : -1
 ];
 
-const uint32_t p3_ps1_audio_sample_ui_move[16] = {
+const uint32_t p3_ps1_audio_bank_words[13520] = {
     0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x23300013u, 0xFDDDDE01u, 0x0000061Fu, 0x00000000u,
     0x00000500u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u,
-};
-typedef char p3_ps1_audio_sample_ui_move_size_check[(sizeof(p3_ps1_audio_sample_ui_move) == 64u) ? 1 : -1];
-
-const uint32_t p3_ps1_audio_sample_ui_confirm[16] = {
     0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x46700014u, 0x0DA99BD1u, 0x00F87763u, 0x00000000u,
     0x00000500u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u,
-};
-typedef char p3_ps1_audio_sample_ui_confirm_size_check[(sizeof(p3_ps1_audio_sample_ui_confirm) == 64u) ? 1 : -1];
-
-const uint32_t p3_ps1_audio_sample_ui_back[16] = {
     0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x41600034u, 0x03213333u, 0x00000000u, 0x00000000u,
     0x00000500u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u,
-};
-typedef char p3_ps1_audio_sample_ui_back_size_check[(sizeof(p3_ps1_audio_sample_ui_back) == 64u) ? 1 : -1];
-
-const uint32_t p3_ps1_audio_sample_jump[16] = {
     0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x23400013u, 0x420DCCDEu, 0x00009144u, 0x00000000u,
     0x00000500u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u,
-};
-typedef char p3_ps1_audio_sample_jump_size_check[(sizeof(p3_ps1_audio_sample_jump) == 64u) ? 1 : -1];
-
-const uint32_t p3_ps1_audio_sample_pickup[16] = {
     0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0xE2600013u, 0xC1563EBAu, 0x0000000Du, 0x00000000u,
     0x00000500u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u,
-};
-typedef char p3_ps1_audio_sample_pickup_size_check[(sizeof(p3_ps1_audio_sample_pickup) == 64u) ? 1 : -1];
-
-const uint32_t p3_ps1_audio_sample_stomp[16] = {
     0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x11200033u, 0x007B2222u, 0x00000000u, 0x00000000u,
     0x00000500u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u,
-};
-typedef char p3_ps1_audio_sample_stomp_size_check[(sizeof(p3_ps1_audio_sample_stomp) == 64u) ? 1 : -1];
-
-const uint32_t p3_ps1_audio_sample_respawn[16] = {
     0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x11300033u, 0x0005D212u, 0x00000000u, 0x00000000u,
     0x00000500u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u,
-};
-typedef char p3_ps1_audio_sample_respawn_size_check[(sizeof(p3_ps1_audio_sample_respawn) == 64u) ? 1 : -1];
-
-const uint32_t p3_ps1_audio_sample_goal[16] = {
     0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x03500013u, 0x542FDBCEu, 0x06DBCE23u, 0x00000000u,
     0x00000500u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u,
-};
-typedef char p3_ps1_audio_sample_goal_size_check[(sizeof(p3_ps1_audio_sample_goal) == 64u) ? 1 : -1];
-
-const uint32_t p3_ps1_audio_sample_oops_1950s[1904] = {
     0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x0000000Bu, 0x00000000u, 0x00000000u, 0x00000000u,
     0x00000042u, 0x00000000u, 0x67200000u, 0x020111B8u, 0x01220043u, 0x13002012u, 0x00101011u, 0x101ECAF2u,
     0x45250025u, 0xF01F2134u, 0xCACBCDDFu, 0x14EADABAu, 0xCACC0045u, 0x70DCCADBu, 0xEAF13136u, 0xFDF33342u,
@@ -291,10 +259,6 @@ const uint32_t p3_ps1_audio_sample_oops_1950s[1904] = {
     0x4445000Cu, 0x11333344u, 0x00000001u, 0x00000000u, 0x0000000Bu, 0x00000000u, 0x00000000u, 0x00000000u,
     0x00000500u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u,
     0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u,
-};
-typedef char p3_ps1_audio_sample_oops_1950s_size_check[(sizeof(p3_ps1_audio_sample_oops_1950s) == 7616u) ? 1 : -1];
-
-const uint32_t p3_ps1_audio_sample_oops_1980s[1344] = {
     0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x0000000Bu, 0x00000000u, 0x10000000u, 0x9F38B000u,
     0x10F10037u, 0xE3DD31F0u, 0xD031ED20u, 0x5BEDE151u, 0x1FF10043u, 0xF001FF10u, 0xF4B9570Eu, 0x2110010Du,
     0x22120025u, 0xFCCBBEC0u, 0x1765641Fu, 0xFEAA9CEEu, 0x35420045u, 0xFEEE2103u, 0x510EFCDEu, 0xDE0F4434u,
@@ -463,10 +427,6 @@ const uint32_t p3_ps1_audio_sample_oops_1980s[1344] = {
     0x0000000Bu, 0x00000000u, 0x00000000u, 0x00000000u, 0x0000000Bu, 0x00000000u, 0x00000000u, 0x00000000u,
     0x0000000Bu, 0x00000000u, 0x00000000u, 0x00000000u, 0x0000000Bu, 0x00000000u, 0x00000000u, 0x00000000u,
     0x0000000Bu, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000500u, 0x00000000u, 0x00000000u, 0x00000000u,
-};
-typedef char p3_ps1_audio_sample_oops_1980s_size_check[(sizeof(p3_ps1_audio_sample_oops_1980s) == 5376u) ? 1 : -1];
-
-const uint32_t p3_ps1_audio_sample_oops_2000s[1760] = {
     0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x0000003Au, 0x3FF10F1Fu, 0x60C1020Du, 0x51E60EF0u,
     0x001F0046u, 0xF1E0101Fu, 0x51C1FE21u, 0x48D07CD2u, 0xE4C20036u, 0xEFE5EC2Bu, 0x1F33DD54u, 0xF00001E0u,
     0x2DF10036u, 0xF1F22EE5u, 0x1DB2CD50u, 0x3FED837Fu, 0x01010012u, 0xB9F0FE00u, 0x0100FF03u, 0x000110FFu,
@@ -687,10 +647,6 @@ const uint32_t p3_ps1_audio_sample_oops_2000s[1760] = {
     0xFD1F001Au, 0x12221100u, 0x33333332u, 0x33453534u, 0x10360029u, 0x21212113u, 0xD2102111u, 0x0001002Eu,
     0x5556004Bu, 0x13151442u, 0x83021022u, 0xDFFFC129u, 0xCFDC002Cu, 0x74C3CFE0u, 0x1D3FF10Fu, 0x10020FF2u,
     0x00ED000Cu, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000500u, 0x00000000u, 0x00000000u, 0x00000000u,
-};
-typedef char p3_ps1_audio_sample_oops_2000s_size_check[(sizeof(p3_ps1_audio_sample_oops_2000s) == 7040u) ? 1 : -1];
-
-const uint32_t p3_ps1_audio_sample_oops_modern[2128] = {
     0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0xF0D0002Cu, 0xDD1F0C2Eu, 0x2CED00F0u, 0x0E00AC0Du,
     0xE1FB004Bu, 0xB0DDFEBEu, 0x4CAE0B0Du, 0xEBC1AB09u, 0x00000011u, 0x55000000u, 0x000F0001u, 0x00F0000Fu,
     0xF0090026u, 0xFFFFFF0Fu, 0x0FEFE0FFu, 0xFE0D0FEFu, 0x809D0028u, 0xCDCECAECu, 0x1980BC09u, 0xF080CBC9u,
@@ -957,10 +913,6 @@ const uint32_t p3_ps1_audio_sample_oops_modern[2128] = {
     0x0000000Cu, 0x00000000u, 0xFFFFFF00u, 0xFFFFFFFFu, 0xFFFF000Cu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu,
     0xFFFF000Cu, 0xFFFFFFFFu, 0x0FFFFFFFu, 0x00000000u, 0x00000500u, 0x00000000u, 0x00000000u, 0x00000000u,
     0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u,
-};
-typedef char p3_ps1_audio_sample_oops_modern_size_check[(sizeof(p3_ps1_audio_sample_oops_modern) == 8512u) ? 1 : -1];
-
-const uint32_t p3_ps1_audio_sample_good_boy_1950s[1136] = {
     0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x0000000Cu, 0x01200FF0u, 0x3FE0ED01u, 0xAC0EF101u,
     0x0F100038u, 0xFF11F010u, 0x0C030FF1u, 0x32FF0CE5u, 0xD2F00016u, 0x32FF46FAu, 0x41F219A3u, 0x8EFC0423u,
     0x01100023u, 0xDF23262Fu, 0xF001F10Fu, 0xFE00E0F0u, 0xDBDE0045u, 0xDAEFDBF1u, 0xEDEDDCCBu, 0xF031DFEBu,
@@ -1103,10 +1055,6 @@ const uint32_t p3_ps1_audio_sample_good_boy_1950s[1136] = {
     0xCBEF004Au, 0xBC243310u, 0x013EDE1Eu, 0x42CF120Fu, 0x1214002Au, 0x1EEEF012u, 0x0351210Fu, 0xF11FEF02u,
     0x23340007u, 0x0000BDF0u, 0x00000000u, 0x00000000u, 0x00000500u, 0x00000000u, 0x00000000u, 0x00000000u,
     0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u,
-};
-typedef char p3_ps1_audio_sample_good_boy_1950s_size_check[(sizeof(p3_ps1_audio_sample_good_boy_1950s) == 4544u) ? 1 : -1];
-
-const uint32_t p3_ps1_audio_sample_good_boy_1980s[1280] = {
     0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x0000000Bu, 0x00000000u, 0x00000000u, 0x00000000u,
     0x00000026u, 0x00000000u, 0x00000000u, 0x90621F00u, 0x00EF0045u, 0x0ECF1412u, 0xDF101E13u, 0x8375231Fu,
     0x609A0023u, 0xF032EB06u, 0x00100110u, 0x000FF010u, 0xEBE30046u, 0xDE24FFFDu, 0xCD034FDFu, 0xEED37740u,
@@ -1267,10 +1215,6 @@ const uint32_t p3_ps1_audio_sample_good_boy_1980s[1280] = {
     0x0000000Bu, 0x00000000u, 0x00000000u, 0x00000000u, 0x0000000Bu, 0x00000000u, 0x00000000u, 0x00000000u,
     0x0000000Bu, 0x00000000u, 0x00000000u, 0x00000000u, 0x0000000Bu, 0x00000000u, 0x00000000u, 0x00000000u,
     0x00000500u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u,
-};
-typedef char p3_ps1_audio_sample_good_boy_1980s_size_check[(sizeof(p3_ps1_audio_sample_good_boy_1980s) == 5120u) ? 1 : -1];
-
-const uint32_t p3_ps1_audio_sample_good_boy_2000s[1760] = {
     0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x0000000Bu, 0xF00FF000u, 0xC3FEEE00u, 0xD4CB0DEBu,
     0x00010048u, 0x12D2F01Fu, 0x10F2FF2Eu, 0x3E33903Eu, 0x10FF0036u, 0x02003D10u, 0xED21A31Eu, 0x10F041B3u,
     0xE13E0016u, 0xDD0122BAu, 0x74FF2E67u, 0xFB4FDF08u, 0x00000032u, 0x10000000u, 0x000F010Eu, 0x4B750100u,
@@ -1491,10 +1435,6 @@ const uint32_t p3_ps1_audio_sample_good_boy_2000s[1760] = {
     0x4340002Cu, 0x56546444u, 0x64655746u, 0x22414343u, 0xF3F0002Cu, 0x0DF0FE00u, 0xEFDEEFFDu, 0xEF00D1DFu,
     0xFFDD001Cu, 0x64534411u, 0x00000256u, 0x00000000u, 0x00000500u, 0x00000000u, 0x00000000u, 0x00000000u,
     0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u,
-};
-typedef char p3_ps1_audio_sample_good_boy_2000s_size_check[(sizeof(p3_ps1_audio_sample_good_boy_2000s) == 7040u) ? 1 : -1];
-
-const uint32_t p3_ps1_audio_sample_good_boy_modern[2080] = {
     0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x0000002Cu, 0xF011E200u, 0xEF2E21E3u, 0xFCE1C0D1u,
     0xFFEE004Bu, 0xEE0EFEEFu, 0x2111F1E1u, 0x55252240u, 0x3533004Bu, 0x02D34253u, 0xEDDED010u, 0xABABBD9Cu,
     0xC0DE004Au, 0x201E0E0Eu, 0x24331220u, 0x32343334u, 0xEDFF002Au, 0xD9BCACCCu, 0xDDCCBBB9u, 0x51211FEFu,
@@ -1756,42 +1696,26 @@ const uint32_t p3_ps1_audio_sample_good_boy_modern[2080] = {
     0x00000500u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u,
     0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u, 0x00000000u,
 };
-typedef char p3_ps1_audio_sample_good_boy_modern_size_check[(sizeof(p3_ps1_audio_sample_good_boy_modern) == 8320u) ? 1 : -1];
 
 typedef char P3Ps1AudioBankByteCountCheck[
-    (sizeof(p3_ps1_audio_sample_ui_move) +
-        sizeof(p3_ps1_audio_sample_ui_confirm) +
-        sizeof(p3_ps1_audio_sample_ui_back) +
-        sizeof(p3_ps1_audio_sample_jump) +
-        sizeof(p3_ps1_audio_sample_pickup) +
-        sizeof(p3_ps1_audio_sample_stomp) +
-        sizeof(p3_ps1_audio_sample_respawn) +
-        sizeof(p3_ps1_audio_sample_goal) +
-        sizeof(p3_ps1_audio_sample_oops_1950s) +
-        sizeof(p3_ps1_audio_sample_oops_1980s) +
-        sizeof(p3_ps1_audio_sample_oops_2000s) +
-        sizeof(p3_ps1_audio_sample_oops_modern) +
-        sizeof(p3_ps1_audio_sample_good_boy_1950s) +
-        sizeof(p3_ps1_audio_sample_good_boy_1980s) +
-        sizeof(p3_ps1_audio_sample_good_boy_2000s) +
-        sizeof(p3_ps1_audio_sample_good_boy_modern) == P3_PS1_AUDIO_BANK_BYTES) ? 1 : -1
+    (sizeof(p3_ps1_audio_bank_words) == P3_PS1_AUDIO_BANK_BYTES) ? 1 : -1
 ];
 
 const P3Ps1AudioResidentSample p3_ps1_audio_resident_bank[P3_AUDIO_SFX_SLOT_COUNT] = {
-    [P3_AUDIO_SFX_SLOT_UI_MOVE] = {p3_ps1_audio_sample_ui_move, "ui_move", 64u, 14000u},
-    [P3_AUDIO_SFX_SLOT_UI_CONFIRM] = {p3_ps1_audio_sample_ui_confirm, "ui_confirm", 64u, 16000u},
-    [P3_AUDIO_SFX_SLOT_UI_BACK] = {p3_ps1_audio_sample_ui_back, "ui_back", 64u, 9000u},
-    [P3_AUDIO_SFX_SLOT_JUMP] = {p3_ps1_audio_sample_jump, "jump", 64u, 15000u},
-    [P3_AUDIO_SFX_SLOT_PICKUP] = {p3_ps1_audio_sample_pickup, "pickup", 64u, 12000u},
-    [P3_AUDIO_SFX_SLOT_STOMP] = {p3_ps1_audio_sample_stomp, "stomp", 64u, 8000u},
-    [P3_AUDIO_SFX_SLOT_RESPAWN] = {p3_ps1_audio_sample_respawn, "respawn", 64u, 7000u},
-    [P3_AUDIO_SFX_SLOT_GOAL] = {p3_ps1_audio_sample_goal, "goal", 64u, 18000u},
-    [P3_AUDIO_SFX_SLOT_OOPS_1950S] = {p3_ps1_audio_sample_oops_1950s, "oops_1950s", 7616u, 22050u},
-    [P3_AUDIO_SFX_SLOT_OOPS_1980S] = {p3_ps1_audio_sample_oops_1980s, "oops_1980s", 5376u, 22050u},
-    [P3_AUDIO_SFX_SLOT_OOPS_2000S] = {p3_ps1_audio_sample_oops_2000s, "oops_2000s", 7040u, 22050u},
-    [P3_AUDIO_SFX_SLOT_OOPS_MODERN] = {p3_ps1_audio_sample_oops_modern, "oops_modern", 8512u, 32000u},
-    [P3_AUDIO_SFX_SLOT_GOOD_BOY_1950S] = {p3_ps1_audio_sample_good_boy_1950s, "good_boy_1950s", 4544u, 22050u},
-    [P3_AUDIO_SFX_SLOT_GOOD_BOY_1980S] = {p3_ps1_audio_sample_good_boy_1980s, "good_boy_1980s", 5120u, 22050u},
-    [P3_AUDIO_SFX_SLOT_GOOD_BOY_2000S] = {p3_ps1_audio_sample_good_boy_2000s, "good_boy_2000s", 7040u, 22050u},
-    [P3_AUDIO_SFX_SLOT_GOOD_BOY_MODERN] = {p3_ps1_audio_sample_good_boy_modern, "good_boy_modern", 8320u, 32000u},
+    [P3_AUDIO_SFX_SLOT_UI_MOVE] = {"ui_move", 0u, 64u, 14000u},
+    [P3_AUDIO_SFX_SLOT_UI_CONFIRM] = {"ui_confirm", 64u, 64u, 16000u},
+    [P3_AUDIO_SFX_SLOT_UI_BACK] = {"ui_back", 128u, 64u, 9000u},
+    [P3_AUDIO_SFX_SLOT_JUMP] = {"jump", 192u, 64u, 15000u},
+    [P3_AUDIO_SFX_SLOT_PICKUP] = {"pickup", 256u, 64u, 12000u},
+    [P3_AUDIO_SFX_SLOT_STOMP] = {"stomp", 320u, 64u, 8000u},
+    [P3_AUDIO_SFX_SLOT_RESPAWN] = {"respawn", 384u, 64u, 7000u},
+    [P3_AUDIO_SFX_SLOT_GOAL] = {"goal", 448u, 64u, 18000u},
+    [P3_AUDIO_SFX_SLOT_OOPS_1950S] = {"oops_1950s", 512u, 7616u, 22050u},
+    [P3_AUDIO_SFX_SLOT_OOPS_1980S] = {"oops_1980s", 8128u, 5376u, 22050u},
+    [P3_AUDIO_SFX_SLOT_OOPS_2000S] = {"oops_2000s", 13504u, 7040u, 22050u},
+    [P3_AUDIO_SFX_SLOT_OOPS_MODERN] = {"oops_modern", 20544u, 8512u, 32000u},
+    [P3_AUDIO_SFX_SLOT_GOOD_BOY_1950S] = {"good_boy_1950s", 29056u, 4544u, 22050u},
+    [P3_AUDIO_SFX_SLOT_GOOD_BOY_1980S] = {"good_boy_1980s", 33600u, 5120u, 22050u},
+    [P3_AUDIO_SFX_SLOT_GOOD_BOY_2000S] = {"good_boy_2000s", 38720u, 7040u, 22050u},
+    [P3_AUDIO_SFX_SLOT_GOOD_BOY_MODERN] = {"good_boy_modern", 45760u, 8320u, 32000u},
 };
