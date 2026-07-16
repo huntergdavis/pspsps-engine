@@ -174,6 +174,7 @@ fi
 
 gh auth status >/dev/null 2>&1 || die "gh is not authenticated"
 GH_REPO="$(gh repo view --json nameWithOwner --jq .nameWithOwner)"
+PUBLIC_GH_REPO="${ZOOMIES_PUBLIC_REPO:-huntergdavis/zoomies}"
 if gh release view "$TAG_NAME" --repo "$GH_REPO" >/dev/null 2>&1; then
     die "GitHub Release already exists: $TAG_NAME"
 fi
@@ -446,12 +447,12 @@ users can place it in their cover directory under the serial \`ZOOM-00001\`.
 ## Music credits
 
 Recording provenance and rights notes are maintained in
-[\`docs/MUSIC_CREDITS.md\`](https://github.com/$GH_REPO/blob/$TAG_NAME/docs/MUSIC_CREDITS.md).
+[\`docs/MUSIC_CREDITS.md\`](https://github.com/$PUBLIC_GH_REPO/blob/main/docs/MUSIC_CREDITS.md).
 
 ## Sound effects credits
 
 Event-sound provenance, modifications, and CC0 source links are maintained in
-[\`docs/SOUND_EFFECTS_CREDITS.md\`](https://github.com/$GH_REPO/blob/$TAG_NAME/docs/SOUND_EFFECTS_CREDITS.md).
+[\`docs/SOUND_EFFECTS_CREDITS.md\`](https://github.com/$PUBLIC_GH_REPO/blob/main/docs/SOUND_EFFECTS_CREDITS.md).
 EOF
 } > "$NOTES_PATH"
 cp "$NOTES_PATH" "$STAGING_DIR/RELEASE_NOTES.md"
