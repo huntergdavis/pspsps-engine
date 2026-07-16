@@ -21,7 +21,9 @@ typedef enum P3Ps1MusicError {
 typedef enum P3Ps1MusicVolume {
     P3_PS1_MUSIC_VOLUME_UNKNOWN = 0,
     P3_PS1_MUSIC_VOLUME_MUTED,
-    P3_PS1_MUSIC_VOLUME_NORMAL
+    P3_PS1_MUSIC_VOLUME_NORMAL,
+    P3_PS1_MUSIC_VOLUME_DUCKED,
+    P3_PS1_MUSIC_VOLUME_RELEASING
 } P3Ps1MusicVolume;
 
 typedef struct P3Ps1Music {
@@ -33,6 +35,9 @@ typedef struct P3Ps1Music {
     uint8_t startup_retry_delay;
     uint8_t restart_retry_delay;
     uint8_t last_error;
+    uint8_t duck_requested;
+    uint8_t duck_release_frames;
+    uint16_t output_volume;
     uint32_t play_requests;
     uint32_t loop_restarts;
     uint32_t restart_requests;
@@ -41,6 +46,7 @@ typedef struct P3Ps1Music {
 } P3Ps1Music;
 
 void p3_ps1_music_init(P3Ps1Music *music);
+void p3_ps1_music_set_takeover_duck(P3Ps1Music *music, uint8_t ducked);
 void p3_ps1_music_update_for_fidelity(P3Ps1Music *music, uint8_t fidelity);
 uint8_t p3_ps1_music_channel_for_fidelity(uint8_t fidelity);
 uint8_t p3_ps1_music_fidelity_for_shell_state(uint8_t shell_state, uint8_t runner_fidelity);

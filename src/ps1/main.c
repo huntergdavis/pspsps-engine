@@ -48,11 +48,16 @@ int main(void)
             p3_ps1_input_read(&input);
         }
         p3_runner_shell_step(&shell, &input);
+        /* Key the source-era event before a same-field XA filter command can
+         * wait on the CD controller. Ducking then gives the short cue room. */
+        p3_ps1_audio_play_list(&audio, &shell.audio);
+        p3_ps1_music_set_takeover_duck(
+            &music, shell.takeover_kind != P3_RENDER_EFFECT_NONE
+        );
         p3_ps1_music_update_for_fidelity(
             &music,
             p3_ps1_music_fidelity_for_shell_state(shell.state, shell.runner.fidelity)
         );
-        p3_ps1_audio_play_list(&audio, &shell.audio);
         p3_runner_shell_build_render_list(&shell, &render_list, renderer.frame_counter);
         p3_ps1_renderer_render(&renderer, &render_list);
     }

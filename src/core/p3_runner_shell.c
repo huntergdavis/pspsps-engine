@@ -10,7 +10,7 @@
 #define SCREEN_W 320
 #define SCREEN_H 240
 #define TEXT_ADVANCE 8   /* matches the PS1 renderer's text advance */
-#define TAKEOVER_SFX_VOLUME 200u
+#define TAKEOVER_SFX_VOLUME P3_AUDIO_VOLUME_MAX
 
 /* Credits roll. One editable table; emphasis picks the colour (2=title,
  * 1=accent, 0=dim), blank strings are spacers. */

@@ -271,6 +271,19 @@ PY
 require_text 'P3_EMBEDDED_PAD_SCRIPT.*= "";' src/ps1/p3_padscript_embedded.h
 require_text "P3RS_TAKEOVER_DURATION 45u" src/core/p3_runner_shell.h
 require_text "p3_ps1_audio_play_list(&audio, &shell.audio)" src/ps1/main.c
+python3 - <<'PY'
+from pathlib import Path
+
+source = Path("src/ps1/main.c").read_text(encoding="ascii")
+ordered_calls = (
+    "p3_ps1_audio_play_list(&audio, &shell.audio)",
+    "p3_ps1_music_set_takeover_duck(",
+    "p3_ps1_music_update_for_fidelity(",
+)
+positions = [source.index(call) for call in ordered_calls]
+if positions != sorted(positions) or len(set(positions)) != len(positions):
+    raise SystemExit("PS1 event SFX must key on before XA duck/filter updates")
+PY
 require_text "P3_AUDIO_SFX_OOPS_1950S" src/core/p3_runner_shell.c
 require_text "P3_AUDIO_SFX_GOOD_BOY_MODERN" src/core/p3_runner_shell.c
 require_text "upload_resident_presentation_assets" src/ps1/p3_ps1_renderer.c

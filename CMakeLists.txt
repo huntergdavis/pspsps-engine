@@ -118,6 +118,26 @@ if(PSPSPS_BUILD_TESTS)
 
     add_test(NAME p3_ps1_music_tests COMMAND p3_ps1_music_tests)
 
+    add_executable(p3_ps1_audio_tests
+        src/core/p3_audio.c
+        src/ps1/generated/p3_ps1_audio_bank.c
+        src/ps1/p3_ps1_audio.c
+        tests/ps1_audio/test_ps1_audio_main.c
+    )
+    target_include_directories(p3_ps1_audio_tests BEFORE PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/ps1_audio/fakes
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/ps1
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/core
+    )
+
+    if(MSVC)
+        target_compile_options(p3_ps1_audio_tests PRIVATE /W4)
+    else()
+        target_compile_options(p3_ps1_audio_tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    endif()
+
+    add_test(NAME p3_ps1_audio_tests COMMAND p3_ps1_audio_tests)
+
     add_test(
         NAME assetc_initial_sprites
         COMMAND

@@ -28,7 +28,7 @@ static void expect_shell_sfx(const P3RunnerShell *shell, const char *id)
     if (shell->audio.count == 1u) {
         EXPECT_TRUE(shell->audio.events[0].type == P3_AUDIO_SFX);
         EXPECT_TRUE(strcmp(shell->audio.events[0].id, id) == 0);
-        EXPECT_TRUE(shell->audio.events[0].volume == 200u);
+        EXPECT_TRUE(shell->audio.events[0].volume == P3_AUDIO_VOLUME_MAX);
         EXPECT_TRUE(shell->audio.events[0].pan == 0);
     }
 }

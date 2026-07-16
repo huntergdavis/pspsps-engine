@@ -23,7 +23,9 @@
 #define P3_PS1_MUSIC_STARTUP_RETRY_FRAMES 60u
 #define P3_PS1_MUSIC_RESTART_RETRY_FRAMES 6u
 #define P3_PS1_MUSIC_MONITOR_REARM_FRAMES 40u
-#define P3_PS1_MUSIC_SPU_CD_VOLUME 0x3000
+#define P3_PS1_MUSIC_SPU_CD_VOLUME_NORMAL 0x3000
+#define P3_PS1_MUSIC_SPU_CD_VOLUME_DUCKED 0x1100
+#define P3_PS1_MUSIC_DUCK_RELEASE_FRAMES 9u
 #define P3_PS1_MUSIC_SPU_CD_ENABLE 0x0001u
 #define P3_PS1_MUSIC_DATA_SECTOR_WORDS (2048u / sizeof(uint32_t))
 #define P3_PS1_MUSIC_COMMAND_RESULT_BYTES 8u
@@ -269,19 +271,13 @@ static int checked_command(
     return 1;
 }
 
-static void set_output_volume(P3Ps1Music *music, uint8_t volume_state)
+static void set_output_volume(P3Ps1Music *music, uint16_t volume, uint8_t volume_state)
 {
-    int16_t volume;
-
-    if (music->volume_state == volume_state) {
+    if (music->volume_state == volume_state && music->output_volume == volume) {
         return;
     }
-
-    volume = (volume_state == P3_PS1_MUSIC_VOLUME_NORMAL)
-        ? P3_PS1_MUSIC_SPU_CD_VOLUME
-        : 0;
-
-    SpuSetCommonCDVolume(volume, volume);
+    SpuSetCommonCDVolume((int16_t)volume, (int16_t)volume);
+    music->output_volume = volume;
     music->volume_state = volume_state;
 }
 
@@ -421,7 +417,7 @@ static int try_startup(P3Ps1Music *music)
     p3_ps1_music_xa_loc = file.pos;
 
     SPU_CTRL |= P3_PS1_MUSIC_SPU_CD_ENABLE;
-    set_output_volume(music, P3_PS1_MUSIC_VOLUME_MUTED);
+    set_output_volume(music, 0u, P3_PS1_MUSIC_VOLUME_MUTED);
     mix.val0 = 128u;
     mix.val1 = 0u;
     mix.val2 = 128u;
@@ -442,7 +438,19 @@ static int try_startup(P3Ps1Music *music)
 
     music->initialized = 1u;
     music->startup_retry_delay = 0u;
-    set_output_volume(music, P3_PS1_MUSIC_VOLUME_NORMAL);
+    if (music->duck_requested != 0u) {
+        set_output_volume(
+            music,
+            P3_PS1_MUSIC_SPU_CD_VOLUME_DUCKED,
+            P3_PS1_MUSIC_VOLUME_DUCKED
+        );
+    } else {
+        set_output_volume(
+            music,
+            P3_PS1_MUSIC_SPU_CD_VOLUME_NORMAL,
+            P3_PS1_MUSIC_VOLUME_NORMAL
+        );
+    }
     music->last_error = P3_PS1_MUSIC_OK;
     MUSIC_LOG(
         "XA init ok lba=%ld size=%ld channel=%u\n",
@@ -483,10 +491,64 @@ void p3_ps1_music_init(P3Ps1Music *music)
     music->applied_channel = P3_PS1_MUSIC_CHANNEL_INVALID;
     music->requested_channel = P3_PS1_MUSIC_CHANNEL_GFX4;
     music->volume_state = P3_PS1_MUSIC_VOLUME_UNKNOWN;
+    music->output_volume = 0xffffu;
     monitor_reset();
     if (!try_startup(music)) {
         music->startup_retry_delay = P3_PS1_MUSIC_STARTUP_RETRY_FRAMES;
     }
+}
+
+void p3_ps1_music_set_takeover_duck(P3Ps1Music *music, uint8_t ducked)
+{
+    uint16_t next_volume;
+    uint16_t remaining;
+
+    if (music == 0) {
+        return;
+    }
+    music->duck_requested = ducked != 0u ? 1u : 0u;
+    if (music->initialized == 0u) {
+        return;
+    }
+    if (music->duck_requested != 0u) {
+        music->duck_release_frames = 0u;
+        set_output_volume(
+            music,
+            P3_PS1_MUSIC_SPU_CD_VOLUME_DUCKED,
+            P3_PS1_MUSIC_VOLUME_DUCKED
+        );
+        return;
+    }
+    if (music->volume_state == P3_PS1_MUSIC_VOLUME_NORMAL) {
+        return;
+    }
+    if (music->volume_state != P3_PS1_MUSIC_VOLUME_RELEASING) {
+        music->duck_release_frames = P3_PS1_MUSIC_DUCK_RELEASE_FRAMES;
+    }
+    remaining = music->duck_release_frames;
+    if (remaining == 0u || music->output_volume >= P3_PS1_MUSIC_SPU_CD_VOLUME_NORMAL) {
+        music->duck_release_frames = 0u;
+        set_output_volume(
+            music,
+            P3_PS1_MUSIC_SPU_CD_VOLUME_NORMAL,
+            P3_PS1_MUSIC_VOLUME_NORMAL
+        );
+        return;
+    }
+
+    next_volume = (uint16_t)(
+        music->output_volume +
+        (P3_PS1_MUSIC_SPU_CD_VOLUME_NORMAL - music->output_volume + remaining - 1u) /
+            remaining
+    );
+    music->duck_release_frames--;
+    set_output_volume(
+        music,
+        next_volume,
+        music->duck_release_frames == 0u
+            ? P3_PS1_MUSIC_VOLUME_NORMAL
+            : P3_PS1_MUSIC_VOLUME_RELEASING
+    );
 }
 
 void p3_ps1_music_update_for_fidelity(P3Ps1Music *music, uint8_t fidelity)

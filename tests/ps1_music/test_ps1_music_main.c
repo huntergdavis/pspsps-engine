@@ -8,6 +8,8 @@
 
 #define TEST_MAX_EVENTS 256
 #define TEST_CD_VOLUME_NORMAL 0x3000
+#define TEST_CD_VOLUME_DUCKED 0x1100
+#define TEST_DUCK_RELEASE_FRAMES 9
 #define TEST_MUSIC_MODE (CdlModeSpeed | CdlModeRT | CdlModeSF)
 
 typedef struct FakePs1 {
@@ -397,6 +399,45 @@ static void test_same_update_transition_rapid_changes_and_result_policy(void)
     EXPECT_EQ(fake.volume_history_count, 0);
 }
 
+static void test_takeover_duck_and_release(void)
+{
+    P3Ps1Music music;
+    int previous_volume;
+    int i;
+
+    fake_reset();
+    p3_ps1_music_init(&music);
+    fake_clear_histories();
+
+    p3_ps1_music_set_takeover_duck(&music, 1u);
+    EXPECT_EQ(music.duck_requested, 1u);
+    EXPECT_EQ(music.volume_state, P3_PS1_MUSIC_VOLUME_DUCKED);
+    EXPECT_EQ(music.output_volume, TEST_CD_VOLUME_DUCKED);
+    EXPECT_EQ(fake.volume_history_count, 1);
+    EXPECT_EQ(fake.volume_history[0], TEST_CD_VOLUME_DUCKED);
+    EXPECT_EQ(fake.command_history_count, 0);
+
+    /* Holding the takeover does not rewrite the SPU mixer every field. */
+    p3_ps1_music_set_takeover_duck(&music, 1u);
+    EXPECT_EQ(fake.volume_history_count, 1);
+
+    previous_volume = TEST_CD_VOLUME_DUCKED;
+    for (i = 0; i < TEST_DUCK_RELEASE_FRAMES; i++) {
+        p3_ps1_music_set_takeover_duck(&music, 0u);
+        EXPECT_TRUE((int)music.output_volume > previous_volume);
+        EXPECT_TRUE(music.output_volume <= TEST_CD_VOLUME_NORMAL);
+        previous_volume = music.output_volume;
+    }
+    EXPECT_EQ(music.duck_requested, 0u);
+    EXPECT_EQ(music.duck_release_frames, 0u);
+    EXPECT_EQ(music.volume_state, P3_PS1_MUSIC_VOLUME_NORMAL);
+    EXPECT_EQ(music.output_volume, TEST_CD_VOLUME_NORMAL);
+    EXPECT_EQ(fake.volume_history_count, 1 + TEST_DUCK_RELEASE_FRAMES);
+
+    p3_ps1_music_set_takeover_duck(&music, 0u);
+    EXPECT_EQ(fake.volume_history_count, 1 + TEST_DUCK_RELEASE_FRAMES);
+}
+
 static void test_streamed_filter_survives_result_pointer_theft(void)
 {
     P3Ps1Music music;
@@ -655,6 +696,7 @@ int main(void)
     test_channel_and_shell_mapping();
     test_checked_startup_and_stable_frames();
     test_same_update_transition_rapid_changes_and_result_policy();
+    test_takeover_duck_and_release();
     test_streamed_filter_survives_result_pointer_theft();
     test_filter_int5_recovery();
     test_startup_int5_and_getparam_mismatch_recover();
