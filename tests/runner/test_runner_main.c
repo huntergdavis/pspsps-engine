@@ -1382,7 +1382,12 @@ static void test_shell_takeovers(void)
                         P3_RENDER_SPRITE_MUNCHII_OUTLINE_PHASE_SHIFT));
     }
     sh.munchii_outline_enabled = 0u;
-    sh.state = P3RS_PAUSED;
+    shell_input(&in, P3_BUTTON_START);
+    p3_runner_shell_step(&sh, &in);
+    EXPECT_TRUE(sh.state == P3RS_PAUSED);
+    EXPECT_TRUE(sh.rainbow_outline_ticks == P3RS_RAINBOW_OUTLINE_TAIL);
+    EXPECT_TRUE(sh.runner.invuln == P3RS_RAINBOW_OUTLINE_TAIL);
+    shell_input(&in, 0u);
     for (age = 0; age < 120; age++) {
         p3_runner_shell_step(&sh, &in);
     }
@@ -1392,7 +1397,12 @@ static void test_shell_takeovers(void)
     expect_munchii_outline(
         &render, P3_RENDER_SPRITE_MUNCHII_OUTLINE_RAINBOW
     );
-    sh.state = P3RS_PLAYING;
+    shell_input(&in, P3_BUTTON_START);
+    p3_runner_shell_step(&sh, &in);
+    EXPECT_TRUE(sh.state == P3RS_PLAYING);
+    EXPECT_TRUE(sh.rainbow_outline_ticks == P3RS_RAINBOW_OUTLINE_TAIL);
+    EXPECT_TRUE(sh.runner.invuln == P3RS_RAINBOW_OUTLINE_TAIL);
+    shell_input(&in, 0u);
 
     for (age = 0; age < (int)P3RS_RAINBOW_OUTLINE_TAIL; age++) {
         uint16_t flags;

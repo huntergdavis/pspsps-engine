@@ -339,11 +339,10 @@ void p3_runner_shell_step(P3RunnerShell *s, const P3Input *input)
         }
         break;
 
-    case P3RS_PLAYING:
-        if (s->takeover_kind == P3_RENDER_EFFECT_NONE &&
-                s->rainbow_outline_ticks > 0u) {
-            s->rainbow_outline_ticks--;
-        }
+    case P3RS_PLAYING: {
+        uint8_t takeover_was_active = (uint8_t)(
+            s->takeover_kind != P3_RENDER_EFFECT_NONE
+        );
         /* A takeover is true hit-stop: ignore all input and do not step any
          * runner-owned state. The shell/music/render clocks continue. Age 0 is
          * drawn on the triggering field, then the remaining ages are frozen. */
@@ -373,6 +372,12 @@ void p3_runner_shell_step(P3RunnerShell *s, const P3Input *input)
             ri.jump_pressed = (uint8_t)pressed(input, P3_BUTTON_CROSS);
             ri.jump_held = (input->held & P3_BUTTON_CROSS) != 0u ? 1u : 0u;
             ri.down_held = (input->held & P3_BUTTON_DOWN) != 0u ? 1u : 0u;
+            /* Count only fields that actually advance the runner. The field
+             * that exits a takeover consumes the +1 protection seed instead,
+             * keeping this timer synchronized through both hit-stop and pause. */
+            if (!takeover_was_active && s->rainbow_outline_ticks > 0u) {
+                s->rainbow_outline_ticks--;
+            }
             p3_runner_step(&s->runner, &ri);
             if (s->runner.event_hit != 0u) {
                 /* The impact belongs to the era visible immediately before
@@ -391,6 +396,7 @@ void p3_runner_shell_step(P3RunnerShell *s, const P3Input *input)
             finish_run(s);
         }
         break;
+    }
 
     case P3RS_PAUSED: {
         uint8_t idx;
