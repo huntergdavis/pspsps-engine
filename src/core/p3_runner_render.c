@@ -19,6 +19,7 @@
 #define CRT_VIEWPORT_WORLD_INSET 24
 #define FIFTIES_VIEWPORT_WORLD_Y_OFFSET (-12)
 #define CRT_VIEWPORT_WORLD_Y_OFFSET (-8)
+#define SKYLINE_BASE_Y (SCREEN_H + TILE)
 /* Roof parity and the five-column facade rhythm repeat every ten columns.
  * Keeping the continuous key in this range also prevents a long-running
  * practice loop from wrapping the render-command field arbitrarily. */
@@ -116,8 +117,9 @@ static uint16_t rgb15_scale(uint16_t c, int pct)
  * building so they sit in front of it (earlier-pushed draws nearer within a
  * band), and layers are pushed near-first so nearer layers occlude farther. */
 static void draw_sky_layer(P3RenderList *out, int32_t scroll, int num, int den,
-                           int spacing, int base_h, int var_h, int base_w, int var_w,
-                           int horizon, uint16_t body, uint16_t win, int windows)
+                           int spacing, int top_anchor, int var_h,
+                           int base_w, int var_w,
+                           uint16_t body, uint16_t win, int windows)
 {
     int32_t par = (scroll * num) / den;
     int32_t first = par / spacing - 1;
@@ -126,10 +128,12 @@ static void draw_sky_layer(P3RenderList *out, int32_t scroll, int num, int den,
 
     for (i = first; i <= last; i++) {
         uint32_t h = ((uint32_t)i * 2654435761u) ^ ((uint32_t)num * 40503u);
-        int bh = base_h + (int)((h >> 24) % (unsigned)(var_h > 0 ? var_h : 1));
+        int16_t sy = (int16_t)(
+            top_anchor - (int)((h >> 24) % (unsigned)(var_h > 0 ? var_h : 1))
+        );
+        int bh = SKYLINE_BASE_Y - sy;
         int bw = base_w + (int)((h >> 16) % (unsigned)(var_w > 0 ? var_w : 1));
         int16_t sx = (int16_t)(i * spacing - par);
-        int16_t sy = (int16_t)(horizon - bh);
         if (windows) {
             /* Sparse lit windows on a fixed grid inside the building. The
              * lit/dark choice hashes the building id (h, stable per building)
@@ -139,7 +143,7 @@ static void draw_sky_layer(P3RenderList *out, int32_t scroll, int num, int den,
              * skyline stays well under the 512-command render-list budget. */
             int wr = 0;
             int wy;
-            for (wy = sy + 5; wy <= horizon - 6; wy += 10, wr++) {
+            for (wy = sy + 5; wy <= SCREEN_H - 6; wy += 10, wr++) {
                 int wc = 0;
                 int wx;
                 for (wx = (int)sx + 4; wx <= (int)sx + bw - 6; wx += 9, wc++) {
@@ -161,9 +165,12 @@ static void draw_skyline(P3RenderList *out, int32_t scroll, uint16_t tier)
     uint16_t win = window_color(tier);
     /* Layer speeds are num/den of the camera scroll. den 8 (was 5) slows every
      * layer to ~62% -- a calmer, more distant-feeling drift. */
-    draw_sky_layer(out, scroll, 3, 8, 68, 42, 34, 32, 20, 158, rgb15_scale(base, 100), win, 1); /* near/fast */
-    draw_sky_layer(out, scroll, 2, 8, 52, 30, 26, 26, 16, 142, rgb15_scale(base, 74), win, 1);  /* mid */
-    draw_sky_layer(out, scroll, 1, 8, 40, 20, 18, 22, 12, 126, rgb15_scale(base, 52), win, 0);  /* far/slow */
+    draw_sky_layer(out, scroll, 3, 8, 68, 116, 34, 32, 20,
+                   rgb15_scale(base, 100), win, 1); /* near/fast */
+    draw_sky_layer(out, scroll, 2, 8, 52, 112, 26, 26, 16,
+                   rgb15_scale(base, 74), win, 1);  /* mid */
+    draw_sky_layer(out, scroll, 1, 8, 40, 106, 18, 22, 12,
+                   rgb15_scale(base, 52), win, 0);  /* far/slow */
 }
 
 /* HUD Y and side margins kept inside the PS1 top/side overscan so nothing is

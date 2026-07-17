@@ -503,6 +503,41 @@ static void test_render_list(void)
     }
 }
 
+/* Distant buildings keep their existing roof silhouettes but extend below the
+ * screen, so lowering the playable rooftops cannot expose floating body edges. */
+static void test_skyline_extends_below_screen(void)
+{
+    P3Runner r;
+    P3RenderList list;
+    int fidelity;
+
+    p3_runner_init_level1(&r, P3_RUN_CRUISE);
+    for (fidelity = 1; fidelity <= 4; fidelity++) {
+        int body_count = 0;
+        uint32_t i;
+
+        r.fidelity = (uint8_t)fidelity;
+        p3_runner_build_render_list(
+            &r, &list, 0u, P3_RENDER_SPRITE_MUNCHII_OUTLINE_NONE
+        );
+        for (i = 0u; i < list.count; i++) {
+            const P3RenderCommand *command = &list.commands[i];
+            if (command->type != P3_RENDER_RECT ||
+                    (command->flags & P3_RENDER_LAYER_BACKDROP) == 0u) {
+                continue;
+            }
+            if (command->w > 2) {
+                EXPECT_TRUE(command->y + command->h == 240 + P3_RUN_TILE);
+                body_count++;
+            } else {
+                EXPECT_TRUE(command->y + command->h <= 240);
+            }
+        }
+        EXPECT_TRUE(body_count > 0);
+        EXPECT_TRUE(list.overflowed == 0u);
+    }
+}
+
 static const P3RenderCommand *find_building_screen_x(const P3RenderList *list,
                                                      int16_t screen_x)
 {
@@ -1597,6 +1632,7 @@ int main(void)
     test_finish_no_softlock();
     test_post_end_is_noop();
     test_render_list();
+    test_skyline_extends_below_screen();
     test_viewport_vertical_framing();
     test_building_column_render_commands();
     test_practice();
