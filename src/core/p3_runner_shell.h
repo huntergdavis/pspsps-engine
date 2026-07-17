@@ -46,7 +46,7 @@ typedef struct P3RunnerShell {
     uint8_t options_index;
     uint8_t pause_index;
     uint8_t munchii_outline_enabled; /* manual white R1 override; defaults off */
-    uint16_t rainbow_outline_ticks; /* active gameplay fields remaining */
+    uint16_t rainbow_outline_ticks; /* active invincible gameplay fields left */
     uint8_t takeover_kind;  /* P3RenderEffectKind, or NONE */
     uint8_t takeover_age;   /* rendered ages 0..P3RS_TAKEOVER_DURATION-1 */
     uint8_t takeover_style; /* zero-based source/destination fidelity art */

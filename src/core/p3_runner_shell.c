@@ -164,7 +164,16 @@ static void begin_takeover(P3RunnerShell *s, P3RenderEffectKind kind, uint8_t fi
     s->takeover_age = 0u;
     s->takeover_style = (uint8_t)(fidelity - 1u);
     if (kind == P3_RENDER_EFFECT_GOOD_BOY) {
+        uint16_t reward_invuln = (uint16_t)(
+            P3RS_RAINBOW_OUTLINE_TAIL + 1u
+        );
         s->rainbow_outline_ticks = P3RS_RAINBOW_OUTLINE_TAIL;
+        /* The takeover-exit field steps the runner before the rainbow tail
+         * starts decrementing. Seed one extra tick so both timers become 600
+         * together, then expire on the same first non-rainbow gameplay field. */
+        if (s->runner.invuln < reward_invuln) {
+            s->runner.invuln = reward_invuln;
+        }
     } else if (kind == P3_RENDER_EFFECT_OOPS) {
         s->rainbow_outline_ticks = 0u;
     }

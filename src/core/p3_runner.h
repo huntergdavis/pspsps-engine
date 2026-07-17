@@ -127,9 +127,9 @@ typedef struct P3Runner {
     int32_t loop_shift;    /* total px wrapped so far; added back for the parallax
                             * backdrop so it scrolls continuously across wraps */
     int32_t camera_x;      /* px, never backtracks */
-    /* One-shot feedback flags for this tick. Hit/heal normally accompany a
-     * fidelity change; practice also asserts them for its level-1/level-4
-     * boundary showcases without exceeding the valid fidelity range. */
+    /* One-shot feedback flags for this tick. A full-fidelity treat still emits
+     * heal as a reward event even though fidelity cannot increase. Practice
+     * also asserts hit at its level-1 boundary without dropping below tier 1. */
     uint8_t event_hit;
     uint8_t event_heal;
     uint8_t event_jumped;

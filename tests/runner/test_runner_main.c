@@ -385,6 +385,25 @@ static void test_treat_heals(void)
     EXPECT_TRUE(r.fidelity == 3u);
     EXPECT_TRUE(r.event_heal == 1u);
     EXPECT_TRUE(r.course.treats[0].taken == 1u);
+
+    /* At full fidelity a bone remains a reward and wins same-field collision
+     * priority over a hazard, even in Endless where fidelity cannot increase. */
+    r.practice = 0u;
+    r.fidelity = P3_RUN_MAX_FIDELITY;
+    r.invuln = 0u;
+    r.course.treats[0].x = r.player.x;
+    r.course.treats[0].y = r.player.y;
+    r.course.treats[0].taken = 0u;
+    r.course.obstacle_count = 1u;
+    r.course.obstacles[0].x = r.player.x;
+    r.course.obstacles[0].y = r.player.y;
+    r.course.obstacles[0].w = P3_RUN_PLAYER_W;
+    r.course.obstacles[0].h = P3_RUN_PLAYER_H;
+    p3_runner_step(&r, &in);
+    EXPECT_TRUE(r.fidelity == P3_RUN_MAX_FIDELITY);
+    EXPECT_TRUE(r.event_heal == 1u);
+    EXPECT_TRUE(r.event_hit == 0u);
+    EXPECT_TRUE(r.course.treats[0].taken == 1u);
 }
 
 /* The guaranteed finish platform must never trap a grounded auto-runner: put
@@ -1162,11 +1181,12 @@ static void shell_place_hit(P3RunnerShell *sh, uint8_t fidelity, int practice)
     obstacle->h = 96;
 }
 
-static void shell_place_heal(P3RunnerShell *sh, uint8_t fidelity)
+static void shell_place_heal(P3RunnerShell *sh, uint8_t fidelity, int practice)
 {
     P3RunTreat *treat;
     p3_runner_init_level1(&sh->runner, P3_RUN_STANDARD);
     sh->state = P3RS_PLAYING;
+    sh->runner.practice = (uint8_t)(practice != 0);
     sh->runner.fidelity = fidelity;
     sh->runner.course.obstacle_count = 0u;
     sh->runner.course.treat_count = 1u;
@@ -1279,7 +1299,7 @@ static void test_shell_takeovers(void)
     for (source_fidelity = 1u; source_fidelity < P3_RUN_MAX_FIDELITY;
          source_fidelity++) {
         p3_runner_shell_init(&sh);
-        shell_place_heal(&sh, source_fidelity);
+        shell_place_heal(&sh, source_fidelity, 1);
         p3_runner_shell_step(&sh, &in);
         EXPECT_TRUE(sh.runner.fidelity == source_fidelity + 1u);
         EXPECT_TRUE(sh.takeover_kind == P3_RENDER_EFFECT_GOOD_BOY);
@@ -1314,7 +1334,7 @@ static void test_shell_takeovers(void)
     /* Rainbow is driven by takeover age, not the frozen renderer animation
      * clock, and overrides any remaining white hit grace. */
     p3_runner_shell_init(&sh);
-    shell_place_heal(&sh, 2u);
+    shell_place_heal(&sh, 2u, 1);
     sh.runner.invuln = 10u;
     p3_runner_shell_step(&sh, &in);
     EXPECT_TRUE(sh.takeover_kind == P3_RENDER_EFFECT_GOOD_BOY);
@@ -1333,15 +1353,21 @@ static void test_shell_takeovers(void)
         expect_shell_sfx_empty(&sh);
     }
     EXPECT_TRUE(sh.takeover_kind == P3_RENDER_EFFECT_NONE);
-    EXPECT_TRUE(sh.runner.invuln == 8u);
+    EXPECT_TRUE(sh.runner.invuln == P3RS_RAINBOW_OUTLINE_TAIL);
     EXPECT_TRUE(sh.rainbow_outline_ticks == P3RS_RAINBOW_OUTLINE_TAIL);
 
     /* The card clears into ten active seconds of rainbow, continuing at the
      * next logical phase. It overrides residual hit grace and the manual white
      * toggle, but freezes while paused. */
-    sh.runner.course.obstacle_count = 0u;
+    sh.runner.course.obstacle_count = 1u;
     sh.runner.course.treat_count = 0u;
     sh.runner.course.bird_count = 0u;
+    sh.runner.course.obstacles[0].x =
+        sh.runner.player.x - p3_fixed_from_int(32);
+    sh.runner.course.obstacles[0].y =
+        sh.runner.player.y - p3_fixed_from_int(32);
+    sh.runner.course.obstacles[0].w = 96;
+    sh.runner.course.obstacles[0].h = 96;
     sh.munchii_outline_enabled = 1u;
     p3_runner_shell_build_render_list(&sh, &render, 77u);
     {
@@ -1361,6 +1387,7 @@ static void test_shell_takeovers(void)
         p3_runner_shell_step(&sh, &in);
     }
     EXPECT_TRUE(sh.rainbow_outline_ticks == P3RS_RAINBOW_OUTLINE_TAIL);
+    EXPECT_TRUE(sh.runner.invuln == P3RS_RAINBOW_OUTLINE_TAIL);
     p3_runner_shell_build_render_list(&sh, &render, 77u);
     expect_munchii_outline(
         &render, P3_RENDER_SPRITE_MUNCHII_OUTLINE_RAINBOW
@@ -1369,11 +1396,14 @@ static void test_shell_takeovers(void)
 
     for (age = 0; age < (int)P3RS_RAINBOW_OUTLINE_TAIL; age++) {
         uint16_t flags;
+        uint8_t protected_fidelity = sh.runner.fidelity;
         uint16_t expected_phase = (uint16_t)(
             ((P3RS_TAKEOVER_DURATION + (uint16_t)age) >> 1u) & 7u
         );
         EXPECT_TRUE(sh.rainbow_outline_ticks ==
                     (uint16_t)(P3RS_RAINBOW_OUTLINE_TAIL - age));
+        EXPECT_TRUE(sh.runner.invuln == sh.rainbow_outline_ticks);
+        EXPECT_TRUE(sh.takeover_kind == P3_RENDER_EFFECT_NONE);
         p3_runner_shell_build_render_list(&sh, &render, 77u);
         flags = expect_munchii_outline(
             &render, P3_RENDER_SPRITE_MUNCHII_OUTLINE_RAINBOW
@@ -1381,31 +1411,33 @@ static void test_shell_takeovers(void)
         EXPECT_TRUE((flags & P3_RENDER_SPRITE_MUNCHII_OUTLINE_PHASE_MASK) ==
                     (uint16_t)(expected_phase <<
                         P3_RENDER_SPRITE_MUNCHII_OUTLINE_PHASE_SHIFT));
+        sh.runner.course.obstacles[0].x =
+            sh.runner.player.x - p3_fixed_from_int(32);
+        sh.runner.course.obstacles[0].y =
+            sh.runner.player.y - p3_fixed_from_int(32);
         p3_runner_shell_step(&sh, &in);
+        if (age + 1 < (int)P3RS_RAINBOW_OUTLINE_TAIL) {
+            EXPECT_TRUE(sh.runner.fidelity == protected_fidelity);
+            EXPECT_TRUE(sh.runner.event_hit == 0u);
+            EXPECT_TRUE(sh.takeover_kind == P3_RENDER_EFFECT_NONE);
+        }
     }
     EXPECT_TRUE(sh.rainbow_outline_ticks == 0u);
-    EXPECT_TRUE(sh.runner.invuln == 0u);
-    p3_runner_shell_build_render_list(&sh, &render, 77u);
-    expect_munchii_outline(
-        &render, P3_RENDER_SPRITE_MUNCHII_OUTLINE_NONE
-    );
-
-    /* A later hit immediately cancels celebration and restores white impact
-     * feedback. Restarting a run also clears any unfinished rainbow tail. */
-    shell_place_heal(&sh, 2u);
-    p3_runner_shell_step(&sh, &in);
-    EXPECT_TRUE(sh.rainbow_outline_ticks == P3RS_RAINBOW_OUTLINE_TAIL);
-    sh.takeover_kind = P3_RENDER_EFFECT_NONE;
-    sh.takeover_age = 0u;
-    shell_place_hit(&sh, 3u, 1);
-    p3_runner_shell_step(&sh, &in);
+    EXPECT_TRUE(sh.runner.invuln == P3_RUN_HIT_GRACE);
+    EXPECT_TRUE(sh.runner.event_hit == 1u);
+    EXPECT_TRUE(sh.runner.fidelity == 2u);
     EXPECT_TRUE(sh.takeover_kind == P3_RENDER_EFFECT_OOPS);
-    EXPECT_TRUE(sh.rainbow_outline_ticks == 0u);
     expect_shell_sfx(&sh, P3_AUDIO_SFX_OOPS_2000S);
     p3_runner_shell_build_render_list(&sh, &render, 77u);
     expect_munchii_outline(
         &render, P3_RENDER_SPRITE_MUNCHII_OUTLINE_WHITE
     );
+
+    /* Restarting a run clears any unfinished rainbow reward and protection. */
+    p3_runner_shell_init(&sh);
+    shell_place_heal(&sh, 2u, 1);
+    p3_runner_shell_step(&sh, &in);
+    EXPECT_TRUE(sh.rainbow_outline_ticks == P3RS_RAINBOW_OUTLINE_TAIL);
     sh.takeover_kind = P3_RENDER_EFFECT_NONE;
     sh.rainbow_outline_ticks = 42u;
     sh.state = P3RS_PAUSED;
@@ -1414,10 +1446,10 @@ static void test_shell_takeovers(void)
     p3_runner_shell_step(&sh, &in);
     EXPECT_TRUE(sh.state == P3RS_PLAYING);
     EXPECT_TRUE(sh.rainbow_outline_ticks == 0u);
+    EXPECT_TRUE(sh.runner.invuln == 0u);
     shell_input(&in, 0u);
 
-    /* Practice adds one clamped item at each boundary so the remaining source
-     * era cards are visible without changing fidelity. */
+    /* Practice adds one clamped hit at tier 1. */
     p3_runner_shell_init(&sh);
     shell_place_hit(&sh, 1u, 1);
     p3_runner_shell_step(&sh, &in);
@@ -1432,12 +1464,15 @@ static void test_shell_takeovers(void)
         &render, P3_RENDER_SPRITE_MUNCHII_OUTLINE_WHITE
     );
 
+    /* A full-fidelity bone in Endless triggers the modern GOOD BOY reward even
+     * though it cannot raise fidelity any further. */
     p3_runner_shell_init(&sh);
-    shell_place_heal(&sh, P3_RUN_MAX_FIDELITY);
+    shell_place_heal(&sh, P3_RUN_MAX_FIDELITY, 0);
     p3_runner_shell_step(&sh, &in);
     EXPECT_TRUE(sh.runner.fidelity == P3_RUN_MAX_FIDELITY);
     EXPECT_TRUE(sh.takeover_kind == P3_RENDER_EFFECT_GOOD_BOY);
     EXPECT_TRUE(sh.takeover_style == 3u);
+    EXPECT_TRUE(sh.runner.invuln == P3RS_RAINBOW_OUTLINE_TAIL + 1u);
     expect_shell_sfx(&sh, P3_AUDIO_SFX_GOOD_BOY_MODERN);
     p3_runner_shell_build_render_list(&sh, &render, 0u);
     EXPECT_TRUE(render_effect_count(

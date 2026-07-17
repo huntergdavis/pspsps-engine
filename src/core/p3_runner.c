@@ -849,12 +849,10 @@ void p3_runner_step(P3Runner *r, const P3RunInput *input)
             healed = 1;
             if (r->fidelity < P3_RUN_MAX_FIDELITY) {
                 r->fidelity++;
-                r->event_heal = 1;
-            } else if (r->practice) {
-                /* Boundary showcase: consume the fourth treat and display the
-                 * level 4 GOOD BOY card without exceeding max fidelity. */
-                r->event_heal = 1;
             }
+            /* Full-fidelity treats are still rewards: the shell turns this
+             * event into GOOD BOY, rainbow outline, and timed invulnerability. */
+            r->event_heal = 1;
             break;
         }
     }
