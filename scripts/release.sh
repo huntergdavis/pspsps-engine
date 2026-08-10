@@ -453,6 +453,12 @@ Recording provenance and rights notes are maintained in
 
 Event-sound provenance, modifications, and CC0 source links are maintained in
 [\`docs/SOUND_EFFECTS_CREDITS.md\`](https://github.com/$PUBLIC_GH_REPO/blob/main/docs/SOUND_EFFECTS_CREDITS.md).
+
+## Physics credits
+
+Debris physics is a fixed-point port of Kazade's picophysics (CC0);
+provenance, ported scope, and author support links are maintained in
+[\`docs/PHYSICS_CREDITS.md\`](https://github.com/$PUBLIC_GH_REPO/blob/main/docs/PHYSICS_CREDITS.md).
 EOF
 } > "$NOTES_PATH"
 cp "$NOTES_PATH" "$STAGING_DIR/RELEASE_NOTES.md"
