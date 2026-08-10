@@ -354,3 +354,13 @@ void p3_runner_build_render_list(const P3Runner *r, P3RenderList *out,
         p3_render_push_text(out, 92, 120, "PRESS CROSS", RGB15(232, 232, 255));
     }
 }
+
+int32_t p3_runner_render_camera(const P3Runner *r)
+{
+    return r->camera_x - viewport_world_inset(r->fidelity);
+}
+
+int32_t p3_runner_render_world_y_offset(const P3Runner *r)
+{
+    return viewport_world_y_offset(r->fidelity);
+}

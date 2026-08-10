@@ -30,6 +30,13 @@ static const struct { const char *t; uint8_t emph; } CREDITS[] = {
     { "MKPSXISO", 1 },
     { "", 0 },
     { "", 0 },
+    { "DEBRIS PHYSICS", 0 },
+    { "PICOPHYSICS", 1 },
+    { "KAZADE", 0 },
+    { "CC0 PUBLIC DOMAIN", 0 },
+    { "GITLAB.COM SLASH KAZADE", 0 },
+    { "", 0 },
+    { "", 0 },
     { "MUSIC", 0 },
     { "FEATURED MUSIC", 1 },
     { "", 0 },
@@ -143,6 +150,7 @@ static void start_run(P3RunnerShell *s)
         s->seed++;
         p3_runner_init(&s->runner, s->seed, s->difficulty);
     }
+    p3_debris_reset(&s->debris, s->seed);
 }
 
 static void finish_run(P3RunnerShell *s)
@@ -379,6 +387,7 @@ void p3_runner_shell_step(P3RunnerShell *s, const P3Input *input)
                 s->rainbow_outline_ticks--;
             }
             p3_runner_step(&s->runner, &ri);
+            p3_debris_step(&s->debris, &s->runner);
             if (s->runner.event_hit != 0u) {
                 /* The impact belongs to the era visible immediately before
                  * damage. This keeps all four OOPS cards reachable. */
@@ -592,6 +601,7 @@ void p3_runner_shell_build_render_list(const P3RunnerShell *s, P3RenderList *out
             p3_runner_build_render_list(
                 &s->runner, out, anim_frame, outline_flags
             );
+            p3_debris_render(&s->debris, &s->runner, out);
         }
         break;
     case P3RS_PAUSED:

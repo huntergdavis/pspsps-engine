@@ -1662,6 +1662,64 @@ static void test_zero_seed(void)
     EXPECT_TRUE(r.outcome == P3_RUN_RUNNING);
 }
 
+/* The debris layer (p3_physics, the fixed-point picophysics port) must be
+ * deterministic and strictly one-way: identical runs produce identical chip
+ * state, and stepping debris never perturbs the runner's own state hash. */
+static void test_debris_determinism_and_isolation(void)
+{
+    P3Runner ra, rb;
+    P3Debris da, db;
+    P3RunInput in;
+    uint32_t hash_without_debris;
+    int t;
+
+    memset(&in, 0, sizeof(in));
+
+    /* Baseline: runner stepped alone. */
+    p3_runner_init(&ra, 77u, P3_RUN_STANDARD);
+    for (t = 0; t < 600; t++) {
+        in.jump_pressed = (uint8_t)((t % 47) == 0);
+        in.jump_held = (uint8_t)((t % 47) < 8);
+        p3_runner_step(&ra, &in);
+    }
+    hash_without_debris = p3_runner_state_hash(&ra);
+
+    /* Two identical runs with debris stepped alongside. */
+    p3_runner_init(&ra, 77u, P3_RUN_STANDARD);
+    p3_runner_init(&rb, 77u, P3_RUN_STANDARD);
+    p3_debris_reset(&da, 77u);
+    p3_debris_reset(&db, 77u);
+    for (t = 0; t < 600; t++) {
+        in.jump_pressed = (uint8_t)((t % 47) == 0);
+        in.jump_held = (uint8_t)((t % 47) < 8);
+        p3_runner_step(&ra, &in);
+        p3_debris_step(&da, &ra);
+        p3_runner_step(&rb, &in);
+        p3_debris_step(&db, &rb);
+    }
+
+    /* Determinism: identical seeds and inputs give identical debris. */
+    EXPECT_TRUE(p3_phys_hash(&da.world) == p3_phys_hash(&db.world));
+    /* The run actually exercised the physics: jumps landed, chips flew. */
+    EXPECT_TRUE(p3_phys_hash(&da.world) != p3_phys_hash(&(P3PhysWorld){0}));
+    /* Isolation: debris never feeds back into the simulation. */
+    EXPECT_TRUE(p3_runner_state_hash(&ra) == hash_without_debris);
+    EXPECT_TRUE(p3_runner_state_hash(&ra) == p3_runner_state_hash(&rb));
+
+    /* Chips must never end up inside a solid tile once settled: probe every
+     * live body against the course. */
+    for (t = 0; t < P3_PHYS_MAX_BODIES; t++) {
+        const P3PhysBody *b = &da.world.bodies[t];
+        int32_t tx, ty;
+        if (!b->alive) {
+            continue;
+        }
+        tx = p3_fixed_floor(b->x) / P3_RUN_TILE;
+        ty = p3_fixed_floor(b->y) / P3_RUN_TILE;
+        EXPECT_TRUE(!p3_runner_is_solid(&ra.course, tx, ty));
+    }
+}
+
 int main(void)
 {
     test_horizontal_pace_rebalance();
@@ -1687,6 +1745,7 @@ int main(void)
     test_practice_takeover_sequence();
     test_high_scores();
     test_zero_seed();
+    test_debris_determinism_and_isolation();
 
     if (failures == 0) {
         printf("all runner tests passed\n");

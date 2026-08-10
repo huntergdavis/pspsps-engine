@@ -25,10 +25,12 @@ option(PSPSPS_BUILD_PS1 "Build pspsps PS1 target" OFF)
 add_library(pspsps_core
     src/core/p3_audio.c
     src/core/p3_game.c
+    src/core/p3_debris.c
     src/core/p3_input.c
     src/core/p3_level.c
     src/core/p3_munchii.c
     src/core/p3_p2d.c
+    src/core/p3_physics.c
     src/core/p3_render.c
     src/core/p3_runner.c
     src/core/p3_runner_render.c

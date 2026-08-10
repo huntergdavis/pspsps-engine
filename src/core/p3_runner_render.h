@@ -20,4 +20,10 @@ void p3_runner_build_render_list(const P3Runner *r, P3RenderList *out,
                                  uint32_t anim_frame,
                                  uint16_t munchii_outline_flags);
 
+/* The world-to-screen transform this adapter uses (screen_x = world_px - cam,
+ * screen_y = world_px + offset), exposed so overlays simulated outside the
+ * runner (e.g. p3_debris) land in the same viewport. */
+int32_t p3_runner_render_camera(const P3Runner *r);
+int32_t p3_runner_render_world_y_offset(const P3Runner *r);
+
 #endif

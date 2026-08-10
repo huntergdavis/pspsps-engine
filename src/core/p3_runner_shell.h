@@ -10,6 +10,7 @@
  */
 
 #include "p3_audio.h"
+#include "p3_debris.h"
 #include "p3_input.h"
 #include "p3_render.h"
 #include "p3_runner.h"
@@ -54,6 +55,7 @@ typedef struct P3RunnerShell {
     uint32_t credits_scroll;  /* film-roll offset while on the credits screen */
     uint64_t seed;            /* advanced per endless run for variety */
     P3Runner runner;
+    P3Debris debris;          /* cosmetic physics chips; never affects sim */
     uint32_t scores[P3_RUN_DIFFICULTY_COUNT][P3RS_TOP_N];
     uint32_t last_score;
     uint8_t last_outcome;     /* P3RunOutcome of the finished run */

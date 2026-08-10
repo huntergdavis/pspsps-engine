@@ -33,7 +33,9 @@ The four fidelity tiers (health 4 → 1):
 
 The visual identity, art pipeline, and animation-frame guidance live in
 [`docs/ART_BIBLE.md`](docs/ART_BIBLE.md). Each visual era has its own licensed
-soundtrack track; see [`docs/MUSIC_CREDITS.md`](docs/MUSIC_CREDITS.md).
+soundtrack track; see [`docs/MUSIC_CREDITS.md`](docs/MUSIC_CREDITS.md). Debris
+physics is a fixed-point port of Kazade's picophysics; see
+[`docs/PHYSICS_CREDITS.md`](docs/PHYSICS_CREDITS.md).
 Release packages also include a high-resolution Munchii preview and the PS1
 disc stores the same artwork as `COVER.PNG`.
 
